@@ -9,7 +9,9 @@
 墨荆是一款以中华传统术数为主题的 Android 应用：紫微斗数、子平八字、吠陀占星与二十多门术数排盘**全部在本机完成**，离线也能排盘；联网时可使用 AI 解读、国风音乐、古籍知识库与人生 K 线等能力。
 
 - 官网：<https://shushu.cyou>
-- 当前版本：`2.1.1`（versionCode `2000011`）
+- 官方邮箱：support@shushu.cyou
+- 官方 QQ：2629932694　·　QQ 群：586147774
+- 当前版本：`2.2.0`（versionCode `2000020`）
 - 平台：Android（Flutter 原生客户端，非 WebView 套壳）
 - 包名：`com.mojing.app`
 

@@ -8,6 +8,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:mojing_hot_update/mojing_hot_update.dart'
     show MojingHotUpdate, ResourceVersionPage;
 
@@ -654,6 +655,50 @@ class _ProfilePageState extends State<ProfilePage> {
             ),
           ),
           const SizedBox(height: MjGrid.s4),
+
+          // ── 联系我们 ──────────────────────────────────────────────
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                '联系我们',
+                style: TextStyle(
+                  fontFamily: MjFont.serif,
+                  fontSize: 17,
+                  letterSpacing: 1,
+                  color: MjColors.textPrimary,
+                ),
+              ),
+              const Spacer(),
+              Text(
+                'CONTACT',
+                style: TextStyle(
+                  fontFamily: MjFont.mono,
+                  fontSize: 8,
+                  letterSpacing: 1.4,
+                  color: MjColors.textMuted,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: MjGrid.s2),
+          MjPaperCard(
+            padding: EdgeInsets.zero,
+            child: Column(
+              children: [
+                _ContactRow(label: '客服邮箱', value: kSupportEmail),
+                _ContactRow(label: '官方 QQ', value: kSupportQq),
+                _ContactRow(label: 'QQ 群', value: kSupportQqGroup),
+                _ContactRow(
+                  label: '官方网站',
+                  value: kOfficialSite,
+                  copyValue: 'https://$kOfficialSite',
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: MjGrid.s4),
+
           Text(
             '内容仅供传统文化研究与娱乐参考，不构成医疗、投资、法律或重大决策建议。'
             '当前客户端 ${_codeVersion.isEmpty ? 'V$kAppVersion' : 'V$_codeVersion'} · 墨荆 MOJING。',
@@ -1337,6 +1382,67 @@ class _LedgerRow extends StatelessWidget {
             ),
             const Spacer(),
             Text('→', style: TextStyle(color: MjColors.goldLine)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ContactRow extends StatelessWidget {
+  const _ContactRow({
+    required this.label,
+    required this.value,
+    this.copyValue,
+  });
+
+  final String label;
+  final String value;
+  final String? copyValue;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: () async {
+        await Clipboard.setData(ClipboardData(text: copyValue ?? value));
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('已复制 $label：$value'),
+            duration: const Duration(seconds: 2),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      },
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: MjGrid.s4,
+          vertical: MjGrid.s3,
+        ),
+        child: Row(
+          children: [
+            Text(
+              label,
+              style: TextStyle(
+                fontFamily: MjFont.sans,
+                fontSize: 12.5,
+                color: MjColors.textSecondary,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                value,
+                textAlign: TextAlign.right,
+                style: TextStyle(
+                  fontFamily: MjFont.mono,
+                  fontSize: 11.5,
+                  color: MjColors.goldBright,
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+            Icon(Icons.copy_rounded, size: 12, color: MjColors.goldLine),
           ],
         ),
       ),

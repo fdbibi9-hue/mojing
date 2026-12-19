@@ -1,7 +1,11 @@
 /// 服务条款与隐私政策（App 内展示版，与网页端 /terms、/privacy 同步）。
 library;
 
-const String kLegalUpdatedAt = '2026 年 12 月 17 日';
+const String kLegalUpdatedAt = '2026 年 12 月 20 日';
+const String kSupportEmail = 'support@shushu.cyou';
+const String kSupportQq = '2629932694';
+const String kSupportQqGroup = '586147774';
+const String kOfficialSite = 'shushu.cyou';
 
 const String kTermsOfService = '''
 《墨荆服务条款》
@@ -38,8 +42,10 @@ const String kTermsOfService = '''
 我们可能不时更新本条条款，更新后将在应用内公示并自公示之日起生效。你可随时在「我的」中退出登录，或联系我们注销账户。
 
 八、联系我们
-客服邮箱：support@shushu.cyou
-官网：https://shushu.cyou
+客服邮箱：$kSupportEmail
+官方 QQ：$kSupportQq
+QQ 群：$kSupportQqGroup
+官网：https://$kOfficialSite
 ''';
 
 const String kPrivacyPolicy = '''
@@ -79,6 +85,8 @@ const String kPrivacyPolicy = '''
 未满 14 周岁的未成年人请在监护人陪同下使用本应用；若我们发现在未获监护人同意的情况下收集了未成年人信息，会尽快删除。
 
 七、联系我们
-如对本政策有任何疑问或投诉，请联系：support@shushu.cyou
-官网：https://shushu.cyou
+如对本政策有任何疑问或投诉，请联系：$kSupportEmail
+官方 QQ：$kSupportQq
+QQ 群：$kSupportQqGroup
+官网：https://$kOfficialSite
 ''';
