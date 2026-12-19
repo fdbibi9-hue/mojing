@@ -1,0 +1,19 @@
+[package]
+name = "mojing_core"
+description = "Mojing hot-update core primitives shared by the FFI library and the packaging CLI (same hash / zip / diff code on both sides)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+hex.workspace = true
+zip.workspace = true
+bsdiff.workspace = true
+fs2.workspace = true
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+
+[dev-dependencies]
+tempfile.workspace = true

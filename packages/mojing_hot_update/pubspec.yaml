@@ -1,0 +1,26 @@
+name: mojing_hot_update
+description: >-
+  Mojing static-resource hot update - Flutter layer: UI widgets (dialog,
+  progress, version page, settings), resource loader with built-in fallback,
+  SharedPreferences / connectivity adapters and bootstrap. Business flow lives
+  in mojing_hot_update_core, low-level work in the Rust library mojing_ffi.
+version: 1.0.0
+publish_to: none
+
+environment:
+  sdk: ">=3.3.0 <4.0.0"
+  flutter: ">=3.19.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  mojing_hot_update_core:
+    path: ../mojing_hot_update_core
+  shared_preferences: ^2.2.0
+  path_provider: ^2.1.0
+  connectivity_plus: ">=6.0.0 <8.0.0"
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0

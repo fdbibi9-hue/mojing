@@ -1,0 +1,27 @@
+[workspace]
+resolver = "2"
+members = ["mojing_core", "mojing_ffi", "mojing_cli"]
+
+[workspace.package]
+version = "1.0.0"
+edition = "2021"
+license = "Proprietary"
+
+[workspace.dependencies]
+mojing_core = { path = "mojing_core" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+hex = "0.4"
+zip = { version = "2.2", default-features = false, features = ["deflate"] }
+bsdiff = "0.2"
+fs2 = "0.4"
+tempfile = "3"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+# FFI must catch panics with catch_unwind, so panic=abort is NOT allowed.
+panic = "unwind"
+strip = true

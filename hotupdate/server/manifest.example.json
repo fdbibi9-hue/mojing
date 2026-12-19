@@ -1,0 +1,77 @@
+{
+  "schemaVersion": 1,
+  "app": "mojing",
+  "channel": "prod",
+  "updatedAt": "2026-12-19T02:10:00Z",
+  "minResourceVersion": "2026.12.17.1",
+  "disabledVersions": ["2026.12.18.2"],
+  "releases": [
+    {
+      "resourceVersion": "2026.12.19.1",
+      "minAppVersion": "1.7.10",
+      "publishedAt": "2026-12-19T02:10:00Z",
+      "expiresAt": "2027-06-30T00:00:00Z",
+      "disabled": false,
+      "forceUpdate": false,
+      "rollout": {
+        "percent": 20,
+        "salt": "2026.12.19.1",
+        "allowDevices": ["8f3c0d9e2b7a41c5a0e1f2d3c4b5a697"],
+        "denyDevices": []
+      },
+      "notes": {
+        "en": "New glossary entries and school perspectives.",
+        "zh-CN": "新增 6 门词条资料与流派视角，修正 MBTI 模板错别字。"
+      },
+      "full": {
+        "url": "https://your-server.example/res/v2/packages/mojing-res-2026.12.19.1.zip",
+        "size": 15342,
+        "sha256": "3b1f5c0e7a9d2c4b6e8f0a1b3c5d7e9f2a4c6e8b0d1f3a5c7e9b1d3f5a7c9e1b",
+        "fileCount": 214,
+        "unpackedSize": 1288740
+      },
+      "patches": [
+        {
+          "fromVersion": "2026.12.18.1",
+          "url": "https://your-server.example/res/v2/packages/mojing-res-2026.12.18.1-to-2026.12.19.1.patch.zip",
+          "size": 2210,
+          "sha256": "9e8d7c6b5a4f3e2d1c0b9a8f7e6d5c4b3a2f1e0d9c8b7a6f5e4d3c2b1a0f9e8d"
+        }
+      ]
+    },
+    {
+      "resourceVersion": "2026.12.18.2",
+      "minAppVersion": "1.7.10",
+      "publishedAt": "2026-12-18T09:00:00Z",
+      "disabled": true,
+      "forceUpdate": false,
+      "rollout": { "percent": 100, "salt": "2026.12.18.2", "allowDevices": [], "denyDevices": [] },
+      "notes": { "zh-CN": "（已下线）模板排版错误" },
+      "full": {
+        "url": "https://your-server.example/res/v2/packages/mojing-res-2026.12.18.2.zip",
+        "size": 15110,
+        "sha256": "aa11bb22cc33dd44ee55ff66aa77bb88cc99dd00ee11ff22aa33bb44cc55dd66",
+        "fileCount": 210,
+        "unpackedSize": 1270002
+      },
+      "patches": []
+    },
+    {
+      "resourceVersion": "2026.12.18.1",
+      "minAppVersion": "1.7.10",
+      "publishedAt": "2026-12-18T01:00:00Z",
+      "disabled": false,
+      "forceUpdate": true,
+      "rollout": { "percent": 100, "salt": "2026.12.18.1", "allowDevices": [], "denyDevices": [] },
+      "notes": { "zh-CN": "修正紫微星曜释义错误（重要）。" },
+      "full": {
+        "url": "https://your-server.example/res/v2/packages/mojing-res-2026.12.18.1.zip",
+        "size": 14980,
+        "sha256": "0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c4b5a69788796a5b4c3d2e1f0",
+        "fileCount": 208,
+        "unpackedSize": 1260310
+      },
+      "patches": []
+    }
+  ]
+}

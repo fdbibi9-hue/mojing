@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ic_launcher_background">#8C2B22</color>
+    <!-- 窗口背景：与 App 墨底一致。未被 Flutter 视图盖住的边缘会露出它，白色在护眼/色温下会变成一圈黄绿光 -->
+    <color name="mj_ink">#0F0A05</color>
+</resources>

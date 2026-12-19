@@ -1,0 +1,344 @@
+/// 通用状态组件：加载、错误、空、键值网格。
+///
+/// 这些是所有页面都会用到的最小集合。摆在一起而不是各页各写一份，
+/// 是因为"加载态长什么样"必须全局一致——否则 25 门术数会有 25 种转圈。
+library;
+
+import 'package:flutter/material.dart';
+
+import '../design/tokens.dart';
+import '../engine/shushu/models.dart';
+import 'surface.dart';
+
+/// 加载态：一条金色细线在呼吸，不用 CircularProgressIndicator
+/// （那个圆环在深墨底上太亮，破坏 95% 墨金的克制感）。
+class MjLoading extends StatefulWidget {
+  const MjLoading({super.key, this.message = '正在推算'});
+
+  final String message;
+
+  @override
+  State<MjLoading> createState() => _MjLoadingState();
+}
+
+class _MjLoadingState extends State<MjLoading>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c;
+
+  @override
+  void initState() {
+    super.initState();
+    _c = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1200),
+    )..repeat(reverse: true);
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AnimatedBuilder(
+            animation: _c,
+            builder: (_, __) => Container(
+              width: 120,
+              height: 1,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [
+                    MjColors.goldLine.withValues(alpha: 0.05),
+                    MjColors.goldLine.withValues(alpha: 0.25 + 0.55 * _c.value),
+                    MjColors.goldLine.withValues(alpha: 0.05),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: MjGrid.s4),
+          Text(
+            widget.message,
+            style: TextStyle(
+              fontFamily: MjFont.sans,
+              fontSize: MjFont.caption,
+              color: MjColors.textMuted,
+              letterSpacing: 1,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 错误态：永远给出可执行动作，不甩一段堆栈。
+class MjErrorView extends StatelessWidget {
+  const MjErrorView({
+    super.key,
+    required this.message,
+    this.detail,
+    this.onRetry,
+    this.retryLabel = '重试',
+  });
+
+  final String message;
+  final String? detail;
+  final VoidCallback? onRetry;
+  final String retryLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(MjGrid.s6),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.error_outline,
+              size: 28,
+              color: MjColors.error,
+            ),
+            const SizedBox(height: MjGrid.s4),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontFamily: MjFont.sans,
+                fontSize: MjFont.body,
+                height: MjFont.lineBody,
+                color: MjColors.textPrimary,
+              ),
+            ),
+            if (detail != null && detail!.isNotEmpty) ...[
+              const SizedBox(height: MjGrid.s3),
+              Text(
+                detail!,
+                textAlign: TextAlign.center,
+                maxLines: 4,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontFamily: MjFont.sans,
+                  fontSize: MjFont.tiny,
+                  height: 1.6,
+                  color: MjColors.textMuted,
+                ),
+              ),
+            ],
+            if (onRetry != null) ...[
+              const SizedBox(height: MjGrid.s6),
+              MjPillButton(
+                label: retryLabel,
+                onPressed: onRetry,
+                filled: false,
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 空态
+class MjEmptyView extends StatelessWidget {
+  const MjEmptyView({super.key, required this.message, this.hint});
+
+  final String message;
+  final String? hint;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(MjGrid.s8),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              message,
+              style: TextStyle(
+                fontFamily: MjFont.serif,
+                fontSize: MjFont.h,
+                color: MjColors.textSecondary,
+              ),
+            ),
+            if (hint != null) ...[
+              const SizedBox(height: MjGrid.s3),
+              Text(
+                hint!,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontFamily: MjFont.sans,
+                  fontSize: MjFont.caption,
+                  height: MjFont.lineBody,
+                  color: MjColors.textMuted,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 键值网格：把 [ShushuSection] 渲染成整齐的两列/单列。
+///
+/// 这是"一套渲染器跑 25 门术数"的关键件——各门只负责产出数据，不碰版式。
+class MjSectionBlock extends StatelessWidget {
+  const MjSectionBlock({super.key, required this.section});
+
+  final ShushuSection section;
+
+  @override
+  Widget build(BuildContext context) {
+    final columns = section.columns.clamp(1, 2);
+    return MjPaperCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            section.title,
+            style: TextStyle(
+              fontFamily: MjFont.serif,
+              fontSize: 17,
+              color: MjColors.textPrimary,
+              height: 1.3,
+            ),
+          ),
+          const SizedBox(height: MjGrid.s3),
+          const MjHairLine(),
+          const SizedBox(height: MjGrid.s3),
+          if (columns == 1)
+            Column(
+              children: [
+                for (final r in section.rows)
+                  _Row(row: r, full: true),
+              ],
+            )
+          else
+            Wrap(
+              runSpacing: MjGrid.s3,
+              children: [
+                for (final r in section.rows)
+                  FractionallySizedBox(
+                    widthFactor: 1 / columns,
+                    child: Padding(
+                      padding: EdgeInsets.only(
+                        right: r == section.rows.last ? 0 : MjGrid.s3,
+                      ),
+                      child: _Row(row: r, full: false),
+                    ),
+                  ),
+              ],
+            ),
+          if (section.note != null) ...[
+            const SizedBox(height: MjGrid.s4),
+            Text(
+              section.note!,
+              style: TextStyle(
+                fontFamily: MjFont.sans,
+                fontSize: MjFont.tiny,
+                height: 1.7,
+                color: MjColors.textMuted,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _Row extends StatelessWidget {
+  const _Row({required this.row, required this.full});
+
+  final ShushuRow row;
+  final bool full;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: full ? 76 : 64,
+          child: Text(
+            row.label,
+            style: TextStyle(
+              fontFamily: MjFont.sans,
+              fontSize: MjFont.caption,
+              color: MjColors.textMuted,
+              height: 1.5,
+            ),
+          ),
+        ),
+        Expanded(
+          child: Text(
+            row.value,
+            style: TextStyle(
+              fontFamily: MjFont.sans,
+              fontSize: MjFont.caption,
+              height: 1.5,
+              color: row.accent ? MjColors.goldBright : MjColors.textPrimary,
+              fontFeatures: MjFont.tabularNums,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// 口径声明块。**必须显示**，不能折叠进二级页。
+class MjDisclaimer extends StatelessWidget {
+  const MjDisclaimer(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(MjGrid.s4),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(MjRadius.inner),
+        color: MjColors.inkCard,
+        border: Border.all(color: const Color(0x26C8A96A), width: 1),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '口径',
+            style: TextStyle(
+              fontFamily: MjFont.sans,
+              fontSize: MjFont.tiny,
+              color: MjColors.goldLine,
+              letterSpacing: 1.2,
+            ),
+          ),
+          const SizedBox(width: MjGrid.s3),
+          Expanded(
+            child: Text(
+              text,
+              style: TextStyle(
+                fontFamily: MjFont.sans,
+                fontSize: MjFont.tiny,
+                height: 1.75,
+                color: MjColors.textMuted,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

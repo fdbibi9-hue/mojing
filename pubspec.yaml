@@ -1,0 +1,134 @@
+name: mojing_app
+description: 墨荆 · 东方术数研习（Flutter 原生客户端）
+publish_to: 'none'
+version: 2.1.1+2000011
+
+environment:
+  sdk: '>=3.14.0 <4.0.0'
+  flutter: '>=3.50.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # ── 排盘引擎依赖（Dart 侧）────────────────────────────────────────
+  # 农历：6tail 官方 Flutter 版，替代 lunar-javascript（MIT）
+  lunar: ^1.8.0
+  # 星历：`lib/engine/astro/ephemeris.dart` 是自包含实现（Meeus + JPL 近似根数），
+  # **不依赖第三方星历包**——pub 上的 astro_ephemeris 只有 0.1.0，并非
+  # Astronomy Engine v2.1.19 的移植，与文档口径不符，故不引。
+  # 换实现时改 Ephemeris 接口的实现类即可，调用方不动。
+  # 紫微斗数：不用 dart_iztro（发布者未验证、一年零提交、依赖臃肿），
+  # 直接移植 iztro 源码到 lib/engine/iztro/（MIT），见 docs/ENGINE_PORT.md。
+
+  # 状态与存储
+  shared_preferences: ^2.5.6
+  # 网络
+  http: ^1.7.0
+  # 文件与路径（音乐 / 资源热更解压 / 本地缓存）
+  path_provider: ^2.1.6
+  path: ^1.9.1
+
+  # ── 热更新链路 ────────────────────────────────────────────────────
+  # 资源包解压（zip）。Flutter 不带 zip 解码，必须自己带。
+  archive: ^3.6.1
+  # 包校验：资源包 sha256 必须核对，坏包要能拒绝。
+  crypto: ^3.0.8
+  # 版本信息（开屏时显示"当前版本"）
+  package_info_plus: ^10.2.2
+  # 打开 APK 下载页 / 外部链接（代码热更兜底路径）
+  url_launcher: ^6.3.3
+  # 资源热更 v2：Rust FFI（sha256/安全解压/bsdiff/原子切换）+ Dart 调度 + Flutter UI
+  mojing_hot_update:
+    path: packages/mojing_hot_update
+
+  # ── 音频播放（音乐走服务器流式，不打包）──────────────────────────
+  just_audio: ^0.10.6
+  audio_session: ^0.2.4
+
+  # ── 手相 / 面相传图（与网页端同策略：选图 → 等比缩到最长边 1024 → JPEG 0.85）──
+  image_picker: ^1.1.2
+  image: ^4.3.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+  # 图标生成：从 assets/brand/app_icon.png 生成各密度 mipmap
+  flutter_launcher_icons: ^0.14.4
+
+# ── 应用图标 ─────────────────────────────────────────────────────────
+# 源图为用户提供的方图（墨底 + 朱红 + 「墨荆」二字 + MOJING）。
+# 用 flutter_launcher_icons 生成，避免手写多套 mipmap 造成尺寸不一致。
+flutter_launcher_icons:
+  android: true
+  ios: false
+  image_path: assets/brand/app_icon.png
+  # 自适应图标：背景取图面主色，前景留安全区
+  adaptive_icon_background: "#8C2B22"
+  adaptive_icon_foreground: assets/brand/app_icon.png
+  min_sdk_android: 23
+  remove_alpha_ios: true
+
+# =============================================================================
+# 资产策略（2026-12-13 定稿）
+#
+# 只在本地打包「不联网也必须存在」的东西：
+#   - 字体：否则首屏中文会掉字
+#   - 应用图标、开屏素材
+#
+# 一律走服务器，不进包：
+#   - 音乐（14M）        → /api/music/url + /api/music/stream
+#   - 知识库资料（4.1M）  → /api/knowledge/dataset?name=
+#   - 紫微知识库 / 倪海厦 / 古籍 → 同上或专用接口
+#   - v4.0 数据集（155M） → /api/v4/lookup
+#   - AI 模型与解读       → /api/models + /api/interpret
+#
+# 结果：包体从 30MB 降到约 12MB，且内容更新不需要发版。
+# =============================================================================
+flutter:
+  uses-material-design: true
+
+  assets:
+    - assets/brand/
+    # 字体的 OFL 许可证必须随包分发（OFL 1.1 要求）
+    - assets/legal/
+    # 公版古籍原典（紫微斗数全集 / 全书 / 骨髓赋，75 段 / 18KB）。
+    # 体量可忽略，进包后知识库与古籍库完全离线可读；
+    # 五套专题资料（八字/梅花/皇极/塔罗/面相，约 4MB）仍走服务器。
+    - assets/data/
+
+  # ── 字体（2026-12-13 落地）────────────────────────────────────────
+  #
+  # 上游全部为 GitHub 上的开源字体，网页版用的就是这三套（`public/fonts`
+  # 里带着对应的 OFL 许可证，可核对）：
+  #   ZWSansSC   ← Noto Sans SC（思源黑体）  notofonts/noto-cjk  Sans2.004
+  #   ZWWenKai   ← LXGW WenKai（霞鹜文楷）   lxgw/LxgwWenKai       v1.530
+  #   ZWMono     ← JetBrains Mono            JetBrains/JetBrainsMono v2.304
+  #
+  # 网页版用的是 woff2 子集（1.2–1.4MB）；Flutter **不支持 woff2**，
+  # 所以这里用 fontTools 从上游 TTF/OTF 重新子集为 TTF：
+  #   字符集 = GB2312 全集 + ASCII + 常用标点（共 7,561 字）
+  #   体积   = 3.5M×2（文楷常规/中等）+ 1.9M×2（黑体常规/中等）+ 0.1M ≈ 11M
+  #   标题用 500（文楷 Medium），正文用 400——网页版也是这么分的。
+  #
+  # 子集属于"修改版本"，按 OFL 的保留字体名条款**必须改名**（不得再用
+  # LXGW / 霞鹜等保留名），故内部族名统一为 ZW*——与网页版 CSS 的族名一致。
+  # 生成脚本：`tools/make_fonts.py`。
+  fonts:
+    - family: ZWSansSC
+      fonts:
+        - asset: assets/fonts/ZWSansSC-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/ZWSansSC-Medium.ttf
+          weight: 500
+    - family: ZWWenKai
+      fonts:
+        - asset: assets/fonts/ZWWenKai-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/ZWWenKai-Medium.ttf
+          weight: 500
+    - family: ZWMono
+      fonts:
+        - asset: assets/fonts/ZWMono.ttf
+          weight: 400

@@ -1,0 +1,20 @@
+[package]
+name = "mojing_ffi"
+description = "Mojing hot-update FFI library (Android .so / iOS staticlib+xcframework / desktop dylib for tests)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "mojing_ffi"
+# cdylib: Android .so, Windows/macOS/Linux dylib for dart tests
+# staticlib: iOS (packed into MojingFFI.xcframework)
+crate-type = ["cdylib", "staticlib", "rlib"]
+
+[dependencies]
+mojing_core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

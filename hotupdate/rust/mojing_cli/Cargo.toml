@@ -1,0 +1,19 @@
+[package]
+name = "mojing_cli"
+description = "Mojing resource packaging & operations tool (pack full/diff packages, generate manifest.json, verify, rollout, disable, clean)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "mojing-res"
+path = "src/main.rs"
+
+[dependencies]
+mojing_core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+clap = { version = "4.5", features = ["derive"] }
+
+[dev-dependencies]
+tempfile.workspace = true
