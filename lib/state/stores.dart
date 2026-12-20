@@ -132,9 +132,17 @@ class HistoryStore {
   /// 删除一条起课记录（method + at 唯一确定一条）。
   static Future<void> removeEntry(CastHistoryEntry entry,
       {String scope = 'guest'}) async {
+    await removeEntries([entry], scope: scope);
+  }
+
+  /// 批量删除起课记录（只读写一次本地存储）。
+  static Future<void> removeEntries(Iterable<CastHistoryEntry> entries,
+      {String scope = 'guest'}) async {
+    final keys = {for (final e in entries) '${e.method}|${e.at}'};
+    if (keys.isEmpty) return;
     final sp = await SharedPreferences.getInstance();
     final list = await load(scope: scope);
-    list.removeWhere((e) => e.method == entry.method && e.at == entry.at);
+    list.removeWhere((e) => keys.contains('${e.method}|${e.at}'));
     await sp.setString(_keyOf(scope), jsonEncode(list.map((e) => e.toJson()).toList()));
   }
 

@@ -627,6 +627,22 @@ class _RecordsSection extends StatefulWidget {
 class _RecordsSectionState extends State<_RecordsSection> {
   final _search = TextEditingController();
   String _query = '';
+  String? _scope;
+  Future<List<CastHistoryEntry>>? _castsFuture;
+
+  /// 批量管理：是否处于多选模式 + 已勾选的记录 key
+  bool _selecting = false;
+  final Set<String> _selected = {};
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final scope = AppScope.of(context).user?.id ?? 'guest';
+    if (_scope != scope || _castsFuture == null) {
+      _scope = scope;
+      _castsFuture = HistoryStore.load(scope: scope);
+    }
+  }
 
   @override
   void dispose() {
@@ -639,10 +655,160 @@ class _RecordsSectionState extends State<_RecordsSection> {
       '${b.day.toString().padLeft(2, '0')} · ${b.gender == 'male' ? '男' : '女'}'
       '${b.city != null && b.city!.isNotEmpty ? ' · ${b.city}' : ''}';
 
+  String _keyOfBirth(BirthInfo b) =>
+      'b:${b.year}-${b.month}-${b.day}-${b.hour}-${b.gender}';
+
+  String _keyOfCast(CastHistoryEntry c) => 'c:${c.method}|${c.at}';
+
+  void _reloadCasts() {
+    setState(() {
+      _castsFuture = HistoryStore.load(scope: _scope ?? 'guest');
+    });
+  }
+
+  void _toggleSelecting() {
+    setState(() {
+      if (_selecting) {
+        _selected.clear();
+        _selecting = false;
+      } else {
+        _selecting = true;
+      }
+    });
+  }
+
+  Future<bool> _confirmDelete({
+    required String title,
+    required String message,
+  }) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: MjColors.isLight
+            ? const Color(0xFFFFFBF2)
+            : const Color(0xFF1C150E),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: BorderSide(color: MjColors.goldLine.withValues(alpha: 0.28)),
+        ),
+        titlePadding: const EdgeInsets.fromLTRB(22, 20, 22, 6),
+        contentPadding: const EdgeInsets.fromLTRB(22, 0, 22, 8),
+        actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+        title: Text(
+          title,
+          style: TextStyle(
+            fontFamily: MjFont.serif,
+            fontSize: 17,
+            letterSpacing: 0.5,
+            color: MjColors.textPrimary,
+          ),
+        ),
+        content: Text(
+          message,
+          style: TextStyle(
+            fontFamily: MjFont.sans,
+            fontSize: 13,
+            height: 1.7,
+            color: MjColors.textSecondary,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(
+              '取消',
+              style: TextStyle(
+                fontFamily: MjFont.sans,
+                fontSize: 13,
+                color: MjColors.textSecondary,
+              ),
+            ),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            style: TextButton.styleFrom(
+              backgroundColor: MjColors.error.withValues(alpha: 0.16),
+              foregroundColor: MjColors.error,
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 7),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(MjRadius.outer),
+                side: BorderSide(
+                    color: MjColors.error.withValues(alpha: 0.45)),
+              ),
+            ),
+            child: Text(
+              '确认删除',
+              style: TextStyle(
+                fontFamily: MjFont.sans,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: MjColors.error,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    return ok == true;
+  }
+
+  Future<void> _deleteSingleBirth(BirthInfo b) async {
+    final state = AppScope.of(context);
+    final ok = await _confirmDelete(
+      title: '删除排盘记录',
+      message: '确定删除这条排盘记录吗？删除后无法恢复。',
+    );
+    if (!ok) return;
+    await state.removeHistory(b);
+  }
+
+  Future<void> _deleteSingleCast(CastHistoryEntry c) async {
+    final scope = _scope ?? 'guest';
+    final ok = await _confirmDelete(
+      title: '删除起课记录',
+      message: '确定删除这条起课记录吗？删除后无法恢复。',
+    );
+    if (!ok) return;
+    await HistoryStore.removeEntry(c, scope: scope);
+    if (!mounted) return;
+    setState(() => _selected.remove(_keyOfCast(c)));
+    _reloadCasts();
+  }
+
+  Future<void> _deleteSelected(
+    List<BirthInfo> births,
+    List<CastHistoryEntry> casts,
+  ) async {
+    final state = AppScope.of(context);
+    final scope = _scope ?? 'guest';
+    final pickedBirths =
+        births.where((b) => _selected.contains(_keyOfBirth(b))).toList();
+    final pickedCasts =
+        casts.where((c) => _selected.contains(_keyOfCast(c))).toList();
+    final n = pickedBirths.length + pickedCasts.length;
+    if (n == 0) return;
+    final ok = await _confirmDelete(
+      title: '批量删除记录',
+      message: '确定删除所选的 $n 条排盘记录吗？删除后无法恢复。',
+    );
+    if (!ok || !mounted) return;
+    if (pickedBirths.isNotEmpty) {
+      await state.removeHistories(pickedBirths);
+    }
+    if (pickedCasts.isNotEmpty) {
+      await HistoryStore.removeEntries(pickedCasts, scope: scope);
+    }
+    if (!mounted) return;
+    setState(() {
+      _selected.clear();
+      _selecting = false;
+      _castsFuture = HistoryStore.load(scope: scope);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
-    final scope = state.user?.id ?? 'guest';
     final births = state.history;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -700,9 +866,9 @@ class _RecordsSectionState extends State<_RecordsSection> {
           ),
         ),
         const SizedBox(height: MjGrid.s3),
-        // 出生档案
+        // 出生档案 + 起课记录
         FutureBuilder<List<CastHistoryEntry>>(
-          future: HistoryStore.load(scope: scope),
+          future: _castsFuture,
           builder: (context, snap) {
             final casts = snap.data ?? const <CastHistoryEntry>[];
             final q = _query.toLowerCase();
@@ -720,6 +886,13 @@ class _RecordsSectionState extends State<_RecordsSection> {
                   .toLowerCase();
               return text.contains(q);
             }).toList();
+            // 清理已被删除 / 被搜索过滤掉的选择项
+            final visibleKeys = <String>{
+              for (final b in filteredBirths) _keyOfBirth(b),
+              for (final c in filteredCasts) _keyOfCast(c),
+            };
+            _selected.removeWhere((k) => !visibleKeys.contains(k));
+
             final total = filteredBirths.length + filteredCasts.length;
             if (total == 0) {
               return Padding(
@@ -734,21 +907,76 @@ class _RecordsSectionState extends State<_RecordsSection> {
                 ),
               );
             }
+            final allSelected =
+                visibleKeys.isNotEmpty && visibleKeys.every(_selected.contains);
+            final selectedCount =
+                visibleKeys.where(_selected.contains).length;
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Padding(
                   padding: const EdgeInsets.only(bottom: MjGrid.s2),
-                  child: Text(
-                    '共 $total 条',
-                    style: TextStyle(
-                      fontFamily: MjFont.sans,
-                      fontSize: 10.5,
-                      letterSpacing: 1,
-                      color: MjColors.textMuted,
-                    ),
+                  child: Row(
+                    children: [
+                      Text(
+                        _selecting && selectedCount > 0
+                            ? '共 $total 条 · 已选 $selectedCount'
+                            : '共 $total 条',
+                        style: TextStyle(
+                          fontFamily: MjFont.sans,
+                          fontSize: 10.5,
+                          letterSpacing: 1,
+                          color: MjColors.textMuted,
+                        ),
+                      ),
+                      const Spacer(),
+                      GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: _toggleSelecting,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 4, vertical: 4),
+                          child: Text(
+                            _selecting ? '完成' : '批量删除',
+                            style: TextStyle(
+                              fontFamily: MjFont.sans,
+                              fontSize: 11.5,
+                              color: MjColors.goldBright,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
+                if (_selecting)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: MjGrid.s3),
+                    child: Row(
+                      children: [
+                        _RecordActionChip(
+                          label: allSelected ? '取消全选' : '全选',
+                          onTap: () => setState(() {
+                            if (allSelected) {
+                              _selected.removeAll(visibleKeys);
+                            } else {
+                              _selected.addAll(visibleKeys);
+                            }
+                          }),
+                        ),
+                        const SizedBox(width: MjGrid.s2),
+                        _RecordActionChip(
+                          label: selectedCount > 0
+                              ? '删除所选（$selectedCount）'
+                              : '删除所选',
+                          destructive: true,
+                          enabled: selectedCount > 0,
+                          onTap: () => _deleteSelected(
+                              filteredBirths, filteredCasts),
+                        ),
+                      ],
+                    ),
+                  ),
                 for (final b in filteredBirths)
                   _RecordTile(
                     icon: Icons.grid_on_rounded,
@@ -757,8 +985,19 @@ class _RecordsSectionState extends State<_RecordsSection> {
                         : b.name!,
                     subtitle: _dateOf(b),
                     tag: '命盘',
-                    onTap: () => widget.onOpenBirth(b),
-                    onDelete: () => state.removeHistory(b),
+                    selecting: _selecting,
+                    selected: _selected.contains(_keyOfBirth(b)),
+                    onTap: _selecting
+                        ? () => setState(() {
+                              final k = _keyOfBirth(b);
+                              if (!_selected.remove(k)) _selected.add(k);
+                            })
+                        : () => widget.onOpenBirth(b),
+                    onToggle: () => setState(() {
+                      final k = _keyOfBirth(b);
+                      if (!_selected.remove(k)) _selected.add(k);
+                    }),
+                    onDelete: () => _deleteSingleBirth(b),
                   ),
                 for (final c in filteredCasts)
                   _RecordTile(
@@ -769,21 +1008,74 @@ class _RecordsSectionState extends State<_RecordsSection> {
                     subtitle:
                         '${c.title} · ${DateTime.fromMillisecondsSinceEpoch(c.at).toString().substring(0, 16)}',
                     tag: '起课',
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => buildMethodPage(c.method),
-                      ),
-                    ),
-                    onDelete: () => HistoryStore.removeEntry(c, scope: scope)
-                        .then((_) {
-                      if (mounted) setState(() {});
+                    selecting: _selecting,
+                    selected: _selected.contains(_keyOfCast(c)),
+                    onTap: _selecting
+                        ? () => setState(() {
+                              final k = _keyOfCast(c);
+                              if (!_selected.remove(k)) _selected.add(k);
+                            })
+                        : () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => buildMethodPage(c.method),
+                              ),
+                            ),
+                    onToggle: () => setState(() {
+                      final k = _keyOfCast(c);
+                      if (!_selected.remove(k)) _selected.add(k);
                     }),
+                    onDelete: () => _deleteSingleCast(c),
                   ),
               ],
             );
           },
         ),
       ],
+    );
+  }
+}
+
+/// 排盘记录里的小胶囊操作按钮（全选 / 删除所选）。
+class _RecordActionChip extends StatelessWidget {
+  const _RecordActionChip({
+    required this.label,
+    required this.onTap,
+    this.destructive = false,
+    this.enabled = true,
+  });
+
+  final String label;
+  final VoidCallback onTap;
+  final bool destructive;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = !enabled
+        ? MjColors.textMuted.withValues(alpha: 0.5)
+        : (destructive ? MjColors.error : MjColors.goldBright);
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: enabled ? onTap : null,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(MjRadius.pill),
+          border: Border.all(color: color.withValues(alpha: 0.45)),
+          color: destructive && enabled
+              ? MjColors.error.withValues(alpha: 0.10)
+              : null,
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontFamily: MjFont.sans,
+            fontSize: 11.5,
+            fontWeight: FontWeight.w600,
+            color: color,
+          ),
+        ),
+      ),
     );
   }
 }
@@ -796,6 +1088,9 @@ class _RecordTile extends StatelessWidget {
     required this.tag,
     required this.onTap,
     required this.onDelete,
+    this.onToggle,
+    this.selecting = false,
+    this.selected = false,
   });
 
   final IconData icon;
@@ -804,6 +1099,9 @@ class _RecordTile extends StatelessWidget {
   final String tag;
   final VoidCallback onTap;
   final VoidCallback onDelete;
+  final VoidCallback? onToggle;
+  final bool selecting;
+  final bool selected;
 
   @override
   Widget build(BuildContext context) {
@@ -873,18 +1171,36 @@ class _RecordTile extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 4),
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: onDelete,
-              child: Padding(
-                padding: EdgeInsets.all(6),
-                child: Icon(
-                  Icons.delete_outline_rounded,
-                  size: 18,
-                  color: MjColors.textMuted,
+            if (selecting)
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: onToggle ?? onTap,
+                child: Padding(
+                  padding: const EdgeInsets.all(4),
+                  child: Icon(
+                    selected
+                        ? Icons.check_circle_rounded
+                        : Icons.radio_button_unchecked,
+                    size: 20,
+                    color: selected
+                        ? MjColors.goldBright
+                        : MjColors.textMuted,
+                  ),
+                ),
+              )
+            else
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: onDelete,
+                child: Padding(
+                  padding: const EdgeInsets.all(6),
+                  child: Icon(
+                    Icons.delete_outline_rounded,
+                    size: 18,
+                    color: MjColors.textMuted,
+                  ),
                 ),
               ),
-            ),
           ],
         ),
       ),

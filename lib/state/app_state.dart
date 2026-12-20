@@ -390,11 +390,15 @@ class AppState extends ChangeNotifier {
   }
 
   /// 删除一条排盘记录（按同一人 key 匹配）；若删的是上次排盘，顺延到最新一条。
-  Future<void> removeHistory(BirthInfo birth) async {
-    final key = _birthKey(birth);
-    final next = _history.where((b) => _birthKey(b) != key).toList();
+  Future<void> removeHistory(BirthInfo birth) => removeHistories([birth]);
+
+  /// 批量删除排盘记录；若上次排盘被删，顺延到剩余最新一条。
+  Future<void> removeHistories(Iterable<BirthInfo> births) async {
+    final keys = births.map(_birthKey).toSet();
+    if (keys.isEmpty) return;
+    final next = _history.where((b) => !keys.contains(_birthKey(b))).toList();
     _history = next;
-    if (_lastBirth != null && _birthKey(_lastBirth!) == key) {
+    if (_lastBirth != null && keys.contains(_birthKey(_lastBirth!))) {
       _lastBirth = next.isEmpty ? null : next.first;
       if (_lastBirth == null) {
         await _prefs?.remove('mj.lastBirth');

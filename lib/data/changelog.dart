@@ -19,6 +19,16 @@ class MjChangelogEntry {
 
 const List<MjChangelogEntry> kChangelog = [
   MjChangelogEntry(
+    version: '2.2.1',
+    date: '2026-12-20',
+    title: '排盘记录删除确认 · 批量管理',
+    items: [
+      '删除单条排盘记录前会先弹出确认框，确认后才会删除，避免误删',
+      '新增批量删除：可全选或逐条勾选多条记录后一起删除，删除前同样会弹窗确认',
+      '打开模型选择时会按账号最新的模型群组刷新可用模型，加入新群组后即可看到对应群组的模型',
+    ],
+  ),
+  MjChangelogEntry(
     version: '2.2.0',
     date: '2026-12-20',
     title: '官方联系方式上线 · 智能模型自动排序',
