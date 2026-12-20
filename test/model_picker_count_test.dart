@@ -13,9 +13,9 @@ void main() {
   test('款数只统计当前可见模型（群组过滤后）', () {
     final visible = [
       _m('✦ 智能', smart: true),
-      _m('GPT-6 Luna'),
+      _m('GPT 6.3 Astra'),
       _m('Claude Sonnet 4.5'),
-      _m('DeepSeek Flash'),
+      _m('DeepSeek V4.1 Flash 0731'),
       _m('未收录的新模型'),
     ];
     final groups = groupModelsByTier(visible);

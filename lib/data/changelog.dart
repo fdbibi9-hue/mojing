@@ -19,6 +19,15 @@ class MjChangelogEntry {
 
 const List<MjChangelogEntry> kChangelog = [
   MjChangelogEntry(
+    version: '2.2.2',
+    date: '2026-12-20',
+    title: '模型名称标准化 · 分类同步',
+    items: [
+      '模型显示名统一：DeepSeek V4.1 Flash 0731、Hy4 Flash、Mimo V2.6 Flash，GPT 6.3 Astra / GPT 6.1 Sol / GPT 6.2 Sol',
+      '模型档位同步最新命名，所有可用模型均归入对应档位，选择模型时分类更清晰',
+    ],
+  ),
+  MjChangelogEntry(
     version: '2.2.1',
     date: '2026-12-20',
     title: '排盘记录删除确认 · 批量管理',
