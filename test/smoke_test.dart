@@ -37,5 +37,7 @@ void main() {
 
     // 进入主界面后应看到底部导航的第一个标签
     expect(find.text('术数'), findsWidgets);
+    // 等版本号读取的 3 秒兜底计时器结束，避免无特效版快速进入时留下 pending timer。
+    await tester.pump(const Duration(seconds: 4));
   });
 }

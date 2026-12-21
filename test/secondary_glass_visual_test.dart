@@ -4,6 +4,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:mojing_app/app_flavor.dart';
 import 'package:mojing_app/design/tokens.dart';
 import 'package:mojing_app/engine/types.dart';
 import 'package:mojing_app/pages/chart_page.dart';
@@ -54,6 +55,10 @@ Future<void> _openSecondary(WidgetTester tester, WidgetBuilder builder) async {
 }
 
 void main() {
+  if (kNoEffectsBuild) {
+    test('secondary glass visual goldens', () {}, skip: '32 位无特效版无液态玻璃特效');
+    return;
+  }
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   testWidgets('visual secondary chart', (tester) async {
