@@ -49,6 +49,7 @@ dependencies:
   # ── 手相 / 面相传图（与网页端同策略：选图 → 等比缩到最长边 1024 → JPEG 0.85）──
   image_picker: ^1.1.2
   image: ^4.3.0
+  just_audio_windows: ^0.2.4
 
 dev_dependencies:
   flutter_test:

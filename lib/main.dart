@@ -12,6 +12,7 @@
 /// - 拖拽跟手、松手即跳、禁止回弹 → 用 PageView + 自定义滑块，不用 BottomNavigationBar
 library;
 
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mojing_hot_update/mojing_hot_update.dart'
@@ -45,20 +46,26 @@ import 'pages/methods/method_pages.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // 全局强制竖屏（UI 文档：人生 K 线取消强制横屏，全局强制竖屏）
-  SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
-  // 贴边铺满：系统栏透明，App 画到刘海与手势条后面。
-  // 之前没开这个，Flutter 视图与窗口之间会留边，露出窗口背景（白色）。
-  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-  SystemChrome.setSystemUIOverlayStyle(
-    const SystemUiOverlayStyle(
-      statusBarColor: Colors.transparent,
-      statusBarIconBrightness: Brightness.light,
-      systemNavigationBarColor: Colors.transparent,
-      systemNavigationBarIconBrightness: Brightness.light,
-      systemNavigationBarDividerColor: Colors.transparent,
-    ),
-  );
+  // 手机端全局强制竖屏并贴边铺满；Windows / macOS 桌面端没有系统栏与方向锁，
+  // 保留默认窗口行为，由下方根布局负责按竖屏版心居中展示。
+  final mobile = defaultTargetPlatform == TargetPlatform.android ||
+      defaultTargetPlatform == TargetPlatform.iOS;
+  if (mobile) {
+    // 全局强制竖屏（UI 文档：人生 K 线取消强制横屏，全局强制竖屏）
+    SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+    // 贴边铺满：系统栏透明，App 画到刘海与手势条后面。
+    // 之前没开这个，Flutter 视图与窗口之间会留边，露出窗口背景（白色）。
+    await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    SystemChrome.setSystemUIOverlayStyle(
+      const SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: Brightness.light,
+        systemNavigationBarColor: Colors.transparent,
+        systemNavigationBarIconBrightness: Brightness.light,
+        systemNavigationBarDividerColor: Colors.transparent,
+      ),
+    );
+  }
 
   // 资源热更 v2：必须在读取任何热更资源前初始化（恢复中断切换、崩溃保护、
   // 指向生效目录）。内部不抛异常；Rust 库加载失败时自动退回内置/legacy 资源。
@@ -144,7 +151,10 @@ class MojingApp extends StatelessWidget {
                       tickMs: state.perfFlags.tier == PerfTier.extreme
                           ? 33
                           : 40,
-                      child: child ?? const SizedBox.shrink(),
+                      child: _constrainDesktopWidth(
+                        child ?? const SizedBox.shrink(),
+                        clamped,
+                      ),
                     ),
                   ),
                 );
@@ -156,6 +166,29 @@ class MojingApp extends StatelessWidget {
       ),
     );
   }
+}
+
+/// 桌面端版心：手机 UI 按 390–430 逻辑像素设计，Windows / macOS 窗口放宽时
+/// 仍以 540 逻辑像素竖屏版心居中呈现，避免 Row / 固定宽度卡片被强行拉散。
+/// 手机与平板保持原样。
+Widget _constrainDesktopWidth(Widget child, MediaQueryData mq) {
+  if (defaultTargetPlatform != TargetPlatform.windows &&
+      defaultTargetPlatform != TargetPlatform.macOS) {
+    return child;
+  }
+  const maxWidth = 540.0;
+  if (mq.size.width <= maxWidth) return child;
+  final framed = mq.copyWith(size: Size(maxWidth, mq.size.height));
+  return ColoredBox(
+    color: MjColors.inkDeepest,
+    child: Center(
+      child: SizedBox(
+        width: maxWidth,
+        height: mq.size.height,
+        child: MediaQuery(data: framed, child: child),
+      ),
+    ),
+  );
 }
 
 /// 启动层：先开屏，再进主界面。

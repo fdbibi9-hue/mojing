@@ -15,6 +15,9 @@ analyzer:
     - android/**
     # 热更子包各自独立分析/测试（packages/*/ 下运行 flutter analyze / dart test）
     - packages/**
+    - ios/**
+    - windows/**
+    - macos/**
 
 linter:
   # The lint rules applied to this project can be customized in the
