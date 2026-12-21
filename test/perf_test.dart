@@ -2,9 +2,15 @@
 library;
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mojing_app/app_flavor.dart';
 import 'package:mojing_app/state/perf.dart';
 
 void main() {
+  // 32 位无特效版固定关闭液态玻璃与沉浸光感，特效档位用例仅适用于全特效构建。
+  if (kNoEffectsBuild) {
+    test('画质档位与液态玻璃参数', () {}, skip: '32 位无特效版固定关闭特效');
+    return;
+  }
   group('画质档位', () {
     test('自动 = 检测档位降三档', () {
       expect(kAutoDowngradeSteps, 3);
