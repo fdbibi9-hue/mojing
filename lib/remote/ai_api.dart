@@ -14,7 +14,9 @@
 /// 3. **积分不足返回 402**，要提示用户去签到或邀请，而不是干巴巴"失败"。
 library;
 
+import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'api_client.dart';
 import 'auth_api.dart' show MjRewards;
@@ -81,6 +83,34 @@ class InterpretResult {
   bool get ok => error == null && text.isNotEmpty;
 }
 
+/// AI 解读实时进度（供页面进度条与预计等待时间使用）。
+class AiProgress {
+  const AiProgress({
+    required this.fraction,
+    required this.etaSeconds,
+    this.elapsedSeconds = 0,
+    this.stage = '正在连接模型…',
+    this.chars = 0,
+  });
+
+  /// 0.0 ~ 1.0
+  final double fraction;
+
+  /// 预计还需等待秒数（服务端 meta 估算 + 已收字数动态修正）
+  final int etaSeconds;
+
+  /// 本次请求已等待秒数
+  final int elapsedSeconds;
+
+  /// 当前阶段文案
+  final String stage;
+
+  /// 已收到正文字数
+  final int chars;
+}
+
+typedef AiProgressCallback = void Function(AiProgress progress);
+
 class AiApi {
   const AiApi();
 
@@ -110,6 +140,7 @@ class AiApi {
     String? question,
     InterpretMode mode = InterpretMode.quick,
     String? modelId,
+    AiProgressCallback? onProgress,
   }) =>
       _sse('/api/interpret', token, {
         'chart': chart,
@@ -117,7 +148,7 @@ class AiApi {
         'messages': [_userMessage(question)],
         'mode': mode == InterpretMode.full ? 'full' : 'fast',
         if (modelId != null && modelId.isNotEmpty) 'model': modelId,
-      }, requestId: requestId);
+      }, requestId: requestId, onProgress: onProgress);
 
   /// 八字解读（`/api/bazi/interpret`，SSE）。
   ///
@@ -130,6 +161,7 @@ class AiApi {
     String? question,
     InterpretMode mode = InterpretMode.quick,
     String? modelId,
+    AiProgressCallback? onProgress,
   }) {
     final facts = baziFactsFromChart(chart);
     return _sse('/api/bazi/interpret', token, {
@@ -137,7 +169,7 @@ class AiApi {
       'messages': [_userMessage(question)],
       'mode': mode == InterpretMode.full ? 'full' : 'fast',
       if (modelId != null && modelId.isNotEmpty) 'model': modelId,
-    }, requestId: requestId);
+    }, requestId: requestId, onProgress: onProgress);
   }
 
   /// 吠陀解读（`/api/vedic/interpret`，SSE）。同八字：本地盘面 via `facts`。
@@ -148,6 +180,7 @@ class AiApi {
     String? question,
     InterpretMode mode = InterpretMode.quick,
     String? modelId,
+    AiProgressCallback? onProgress,
   }) {
     final facts = vedicFactsFromChart(chart);
     return _sse('/api/vedic/interpret', token, {
@@ -155,7 +188,7 @@ class AiApi {
       'messages': [_userMessage(question)],
       'mode': mode == InterpretMode.full ? 'full' : 'fast',
       if (modelId != null && modelId.isNotEmpty) 'model': modelId,
-    }, requestId: requestId);
+    }, requestId: requestId, onProgress: onProgress);
   }
 
   /// 术数解读（奇门/六爻/梅花等）。
@@ -176,6 +209,7 @@ class AiApi {
     String? facts,
     InterpretMode mode = InterpretMode.quick,
     String? modelId,
+    AiProgressCallback? onProgress,
   }) =>
       // `/api/shushu/interpret` 是 SSE 流式端点（`data: {"delta":{"text":…}}` … `data: [DONE]`），
       // 不是 JSON——早先按 JSON 解必抛 FormatException，解读其实一直失败。
@@ -189,7 +223,7 @@ class AiApi {
         'mode': mode == InterpretMode.full ? 'full' : 'fast',
         if (facts != null && facts.isNotEmpty) 'refsText': facts,
         if (modelId != null) 'model': modelId,
-      }, requestId: requestId);
+      }, requestId: requestId, onProgress: onProgress);
 
   /// 紫微合盘（/api/heming，SSE 流式响应，这里收完整文本再返回）。
   ///
@@ -203,6 +237,7 @@ class AiApi {
     String? question,
     List<Map<String, String>>? history,
     InterpretMode mode = InterpretMode.quick,
+    AiProgressCallback? onProgress,
   }) =>
       _sse('/api/heming', token, {
         'chartA': chartA,
@@ -211,7 +246,7 @@ class AiApi {
         if (model != null) 'model': model,
         if (question != null) 'question': question,
         if (history != null && history.isNotEmpty) 'history': history,
-      }, requestId: requestId);
+      }, requestId: requestId, onProgress: onProgress);
 
   /// 紫微卜卦（/api/shushu/ziwei-buqua，SSE 流式，同上收全文）。
   ///
@@ -228,6 +263,7 @@ class AiApi {
     InterpretMode mode = InterpretMode.quick,
     String? model,
     List<Map<String, String>>? history,
+    AiProgressCallback? onProgress,
   }) =>
       // 服务端 `app/api/shushu/ziwei-buqua/route.ts` 读的是 `input` + `messages`
       // （和 /api/shushu/interpret 同一口径），不是平铺字段——平铺会回「缺少卜卦输入」。
@@ -250,28 +286,102 @@ class AiApi {
         ],
         'mode': mode == InterpretMode.full ? 'full' : 'fast',
         if (model != null) 'model': model,
-      }, requestId: requestId);
+      }, requestId: requestId, onProgress: onProgress);
 
-  /// 调 SSE 端点并解析出全文；模型失败时自动切「智能」重试，前台只重试不报错。
+  /// 调 SSE 端点并解析出全文；任何模型失败 / 429 都静默切换下一个，不把上游报错甩给用户。
   ///
   /// 重试策略（同一 requestId：服务端按 (userId, type, reference) 去重，不重复扣分）：
   ///  1. 先按请求体原样发（选了模型就先试该模型，没选就是智能队列）；
-  ///  2. 空响应 / 可重试错误 → 去掉 model 切「智能」再试；
-  ///  3. 仍失败 → 间隔 700ms 再给智能队列一次机会（网络抖动兜底）；
-  ///  4. 全部失败只返回一句温和提示，不把上游报错原文甩给用户。
+  ///  2. 空响应 / 429 / 上游报错文本 / 5xx → 去掉 model 切「智能」队列换模型再试；
+  ///  3. 仍失败 → 间隔后继续给智能队列机会；
+  ///  4. 全部失败只返回一句温和提示，不显示 429、HTTP 状态码或上游报错原文。
   Future<InterpretResult> _sse(
     String path,
     String token,
     Map<String, dynamic> body, {
     String? requestId,
+    AiProgressCallback? onProgress,
   }) async {
     final hasModel = '${body['model'] ?? ''}'.trim().isNotEmpty;
     Map<String, dynamic> smartBody() =>
         Map<String, dynamic>.from(body)..remove('model');
 
-    /// 单次请求：返回 null 表示「可重试失败」（网络异常 / 5xx / 429 / 超时）。
+    final full = body['mode'] == 'full';
+    final defaultEta = _estimateWaitSeconds(path, full);
+    final sw = Stopwatch()..start();
+    int? serverEta;
+    var attemptNo = 0;
+    var chars = 0;
+    double firstTokenAt = 0;
+    var stage = hasModel ? '正在连接模型…' : '正在调度最佳模型…';
+    var finished = false;
+
+    void report({bool done = false}) {
+      if (onProgress == null || finished) return;
+      final elapsed = sw.elapsedMilliseconds / 1000.0;
+      final baseEta = (serverEta ?? defaultEta).toDouble();
+      double fraction;
+      int eta;
+      if (done) {
+        fraction = 1.0;
+        eta = 0;
+      } else if (chars <= 0) {
+        fraction =
+            (0.03 + 0.09 * (1 - math.exp(-elapsed / 8))).clamp(0.03, 0.12);
+        eta = math.max(2, (baseEta - elapsed).ceil());
+      } else {
+        final target = _targetChars(path, full);
+        fraction = (0.12 + 0.84 * (1 - math.exp(-2.2 * chars / target)))
+            .clamp(0.12, 0.96);
+        final activeSec = math.max(1.0, elapsed - firstTokenAt);
+        final rate = chars / activeSec;
+        final remain = math.max(0, target - chars);
+        eta = remain == 0
+            ? math.max(2, (baseEta - elapsed).ceil())
+            : (remain / math.max(rate, 14)).ceil();
+        eta = eta.clamp(2, 240);
+      }
+      onProgress(AiProgress(
+        fraction: fraction.toDouble(),
+        etaSeconds: eta,
+        elapsedSeconds: elapsed.floor(),
+        stage: stage,
+        chars: chars,
+      ));
+    }
+
+    final ticker = onProgress == null
+        ? null
+        : Timer.periodic(const Duration(milliseconds: 250), (_) {
+            if (!finished) report();
+          });
+    report();
+
+    Future<InterpretResult> end(InterpretResult result) async {
+      if (result.ok) report(done: true);
+      finished = true;
+      ticker?.cancel();
+      return result;
+    }
+
+    /// 单次请求：返回 null 表示「可重试失败」（网络异常 / 5xx / 429 / 空响应 / 上游报错文本）。
     /// 返回 InterpretResult 表示：成功文本、空文本、或不该重试的业务错误（登录 / 积分 / 4xx）。
-    Future<InterpretResult?> attempt(Map<String, dynamic> b) async {
+    Future<InterpretResult?> attempt(
+      Map<String, dynamic> b, {
+      bool switching = false,
+    }) async {
+      attemptNo += 1;
+      chars = 0;
+      firstTokenAt = 0;
+      stage = switching
+          ? '当前线路繁忙，正在自动切换模型…'
+          : (hasModel ? '正在连接模型…' : '正在调度最佳模型…');
+      report();
+      final attemptSw = Stopwatch()..start();
+      // 增量扫描 SSE 行：只解析新到的完整行，避免大响应反复全量解析拖慢进度更新。
+      var scanPos = 0;
+      var pendingLine = '';
+      var attemptChars = 0;
       try {
         final raw = await MjHttp.instance.postText(
           path,
@@ -279,16 +389,47 @@ class AiApi {
           token: token,
           requestId: requestId,
           timeout: const Duration(seconds: 180),
+          onData: (acc) {
+            if (acc.length <= scanPos) return;
+            final added = acc.substring(scanPos);
+            scanPos = acc.length;
+            pendingLine += added;
+            final lines = pendingLine.split('\n');
+            pendingLine = lines.removeLast();
+            for (final line in lines) {
+              final info = _parseSseProgressLine(line);
+              if (info.eta != null && info.eta! > 0) serverEta = info.eta;
+              attemptChars += info.chars;
+            }
+            if (attemptChars > chars) {
+              chars = attemptChars;
+              if (firstTokenAt <= 0) {
+                firstTokenAt = attemptSw.elapsedMilliseconds / 1000.0;
+              }
+              report();
+            }
+          },
         );
-        return _parseAnswer(raw);
+        final parsed = _parseAnswer(raw);
+        // 服务端或中转商把 429 / 限流 / 上游错误当正文或 meta 返回：一律当失败，静默换模型。
+        if (parsed.ok && isRetryableAnswerText(parsed.text)) return null;
+        if (parsed.error != null && isRetryableAnswerText(parsed.error!)) {
+          return null;
+        }
+        return parsed;
       } on MjApiException catch (e) {
         if (e.statusCode == 403) {
+          // 点选模型无权/不可用 → 直接换智能队列；智能队列本身无权才提示。
+          if (hasModel) return null;
           String msg = '当前账号无权使用该模型或功能。';
           try {
             final j = jsonDecode(e.body);
             if (j is Map && j['message'] != null) msg = '${j['message']}';
           } catch (_) {}
-          return InterpretResult(text: '', error: msg);
+          return InterpretResult(
+            text: '',
+            error: isRetryableAnswerText(msg) ? null : msg,
+          );
         }
         if (e.needsAuth) {
           return const InterpretResult(
@@ -302,40 +443,48 @@ class AiApi {
             error: '积分不足。可以在「我的账户」每日签到，或邀请好友注册获得积分。',
           );
         }
+        // 429 / 5xx / 网关超时：静默重试并切换模型，不向用户显示状态码。
         if (e.retryable) return null;
-        // 4xx：参数/权限类错误，重试也没用（但不要把上游原文直接甩给用户）
-        return InterpretResult(text: '', error: '请求未通过校验（${e.statusCode}），请重新排盘后再试。');
+        if (e.statusCode == 400 || e.statusCode == 422) {
+          return const InterpretResult(
+            text: '',
+            error: '请求未通过校验，请重新排盘后再试。',
+          );
+        }
+        return null;
       } catch (_) {
-        return null; // 网络异常 / 超时 → 交给重试
+        return null; // 网络异常 / 超时 / 断流 → 交给重试
       }
     }
 
-    // 1) 第一发：原样请求
+    // 1) 第一发：原样请求（点选模型先试所选；未选直接走智能队列）
     final first = await attempt(body);
     if (first != null) {
-      if (first.error != null) return first;
-      if (first.ok) return first;
+      if (first.error != null) return end(first);
+      if (first.ok) return end(first);
     }
-    // 2) 点选模型失败 or 空响应 → 自动切智能重试
+    // 2) 点选模型失败 / 429 / 空响应 → 自动切智能队列换下一个
     if (hasModel) {
-      await Future<void>.delayed(const Duration(milliseconds: 350));
-      final second = await attempt(smartBody());
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      final second = await attempt(smartBody(), switching: true);
       if (second != null) {
-        if (second.error != null) return second;
-        if (second.ok) return second;
+        if (second.error != null) return end(second);
+        if (second.ok) return end(second);
       }
     }
-    // 3) 最后再给智能队列一次机会（网络抖动 / 上游瞬断）
-    await Future<void>.delayed(const Duration(milliseconds: 700));
-    final third = await attempt(smartBody());
-    if (third != null) {
-      if (third.error != null) return third;
-      if (third.ok) return third;
+    // 3) 智能队列继续兜底（网络抖动 / 上游瞬断），全程不向用户展示 429 等上游报错
+    for (var i = 0; i < 2; i++) {
+      await Future<void>.delayed(Duration(milliseconds: i == 0 ? 700 : 1500));
+      final retry = await attempt(smartBody(), switching: true);
+      if (retry != null) {
+        if (retry.error != null) return end(retry);
+        if (retry.ok) return end(retry);
+      }
     }
-    return const InterpretResult(
+    return end(const InterpretResult(
       text: '',
-      error: 'AI 服务繁忙，已自动切换重试仍未完成，请稍后点「重试」（不重复扣分）。',
-    );
+      error: 'AI 服务繁忙，已自动切换模型重试，请稍后点「重试」。',
+    ));
   }
 
   /// 解析接口返回：兼容 SSE（`data: {...}` … `data: [DONE]`）与 JSON 两种形态。
@@ -393,6 +542,74 @@ class AiApi {
   }
 }
 
+
+/// 服务端未给 meta 时的初始预计等待秒数。
+int _estimateWaitSeconds(String path, bool full) {
+  if (path.contains('/heming')) return full ? 120 : 40;
+  if (path.contains('ziwei-buqua')) return full ? 70 : 32;
+  if (path.contains('/shushu/')) return full ? 75 : 32;
+  return full ? 110 : 25;
+}
+
+/// 用于计算进度条比例的预计正文字数。
+int _targetChars(String path, bool full) {
+  if (path.contains('/heming')) return full ? 2800 : 1300;
+  if (full) return 2300;
+  return 1000;
+}
+
+/// 解析单行 SSE：提取正文增量字数与服务端预计等待秒数。
+({int chars, int? eta}) _parseSseProgressLine(String line) {
+  var l = line.trim();
+  if (!l.startsWith('data:')) return (chars: 0, eta: null);
+  l = l.substring(5).trim();
+  if (l.isEmpty || l == '[DONE]') return (chars: 0, eta: null);
+  try {
+    final obj = jsonDecode(l);
+    if (obj is! Map) return (chars: 0, eta: null);
+    var chars = 0;
+    int? eta;
+    final delta = obj['delta'];
+    if (delta is Map && delta['text'] != null) {
+      chars = '${delta['text']}'.length;
+    }
+    final meta = obj['meta'];
+    if (meta is Map) {
+      final e = meta['eta'];
+      if (e is num && e > 0) eta = e.toInt();
+    }
+    return (chars: chars, eta: eta);
+  } catch (_) {
+    return (chars: 0, eta: null);
+  }
+}
+
+/// 判断一段文本是否其实是可重试的上游错误/限流提示（而不是正常解读正文）。
+bool isRetryableAnswerText(String text) {
+  final t = text.trim();
+  if (t.isEmpty) return true;
+  if (t.length > 320) return false;
+  return RegExp(
+    r'(429|rate[\s_-]?limit|too many requests|quota|限流|请求过于频繁|额度|上游错误|渠道忙|no available channel|服务繁忙|服务暂时|解读未完成|AI\s*服务响应超时|HTTP\s*5\d\d|bad gateway|gateway time-?out|timed? out)',
+    caseSensitive: false,
+  ).hasMatch(t);
+}
+
+/// 把网络层异常收口成用户可读的温和提示，绝不暴露 429、状态码或堆栈。
+String friendlyAiError(Object error, {String? fallback}) {
+  if (error is MjApiNotConfiguredException) {
+    return '联网功能尚未配置服务地址。';
+  }
+  if (error is MjApiException) {
+    if (error.statusCode == 401) {
+      return '登录状态已失效，请重新登录后再试。';
+    }
+    if (error.statusCode == 402) {
+      return '积分不足。可以在「我的账户」每日签到，或邀请好友注册获得积分。';
+    }
+  }
+  return fallback ?? 'AI 服务暂时繁忙，已自动重试，请稍后再试。';
+}
 
 /// 解读要扣多少积分（服务端口径：ziwei 用紫微价、heming 用合盘价、其余标准价）。
 /// [rw] 是 /rewards 汇总回来的定价；拿不到时用默认价（20 / 50 分）。

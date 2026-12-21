@@ -181,6 +181,11 @@ class _BuquaPageState extends State<BuquaPage> {
                 {'role': 'assistant', 'content': prev},
               ]
             : null,
+        onProgress: (p) {
+          if (mounted && _interp.isBusy(m)) {
+            setState(() => _interp.setProgress(m, p));
+          }
+        },
       );
       if (!mounted || _chart != chart || _castMeta != meta) return;
       ok = res.error == null;
@@ -207,7 +212,7 @@ class _BuquaPageState extends State<BuquaPage> {
       }
     } catch (e) {
       if (mounted && _chart == chart) {
-        setState(() => _interp.setError(m, '解卦失败：$e'));
+        setState(() => _interp.setError(m, friendlyAiError(e, fallback: '解卦暂时未完成，请稍后再试。')));
       }
     } finally {
       if (mounted) {
@@ -429,7 +434,11 @@ class _BuquaPageState extends State<BuquaPage> {
             ],
             if (analyzing) ...[
               const SizedBox(height: MjGrid.s3),
-              const MjLoading(message: '正在取用神宫与当下星象…'),
+              InterpretProgressCard(
+                progress: _interp.progressFor(_mode),
+                mode: _mode,
+                label: '紫微卜卦 · AI 解卦生成中',
+              ),
             ],
             if (analysis.isNotEmpty) ...[
               const SizedBox(height: MjGrid.s4),

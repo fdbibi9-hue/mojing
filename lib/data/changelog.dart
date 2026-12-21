@@ -19,6 +19,16 @@ class MjChangelogEntry {
 
 const List<MjChangelogEntry> kChangelog = [
   MjChangelogEntry(
+    version: '2.2.3',
+    date: '2026-12-21',
+    title: 'AI 解读进度条 · 自动切换模型',
+    items: [
+      'AI 解读新增实时进度条与预计等待时间，显示当前生成阶段、已等待时长与完成进度',
+      '模型遇到限流、429 或临时失败时不再显示报错，客户端自动静默切换下一个可用模型继续生成',
+      '进度条覆盖紫微斗数、子平八字、吠陀占星、二十余门术数、紫微卜卦与紫微合盘',
+    ],
+  ),
+  MjChangelogEntry(
     version: '2.2.2',
     date: '2026-12-20',
     title: '模型名称标准化 · 分类同步',

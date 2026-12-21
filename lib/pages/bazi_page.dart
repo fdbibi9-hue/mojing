@@ -113,6 +113,11 @@ class _BaziPageState extends State<BaziPage> {
         mode: m,
         modelId: state.selectedModelId?.toString(),
         requestId: reqId,
+        onProgress: (p) {
+          if (mounted && _interp.isBusy(m)) {
+            setState(() => _interp.setProgress(m, p));
+          }
+        },
       );
       if (!mounted || _chart != chart) return;
       ok = res.ok;
@@ -135,7 +140,7 @@ class _BaziPageState extends State<BaziPage> {
       }
     } catch (e) {
       if (mounted && _chart == chart) {
-        setState(() => _interp.setError(m, '解读失败：$e'));
+        setState(() => _interp.setError(m, friendlyAiError(e, fallback: '解读暂时未完成，请稍后再试。')));
       }
     } finally {
       if (mounted) {
@@ -341,9 +346,13 @@ class _BaziPageState extends State<BaziPage> {
             actionLabel: state.isLoggedIn ? null : '去登录',
           ),
         if (aiBusy)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: MjGrid.s8),
-            child: MjLoading(message: '正在解读'),
+          Padding(
+            padding: const EdgeInsets.only(bottom: MjGrid.s3),
+            child: InterpretProgressCard(
+              progress: _interp.progressFor(_mode),
+              mode: _mode,
+              label: '四柱八字 · AI 解读生成中',
+            ),
           )
         else if (aiText != null)
           InterpretResultCard(

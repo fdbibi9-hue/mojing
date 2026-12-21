@@ -122,6 +122,14 @@ class _HemingPageState extends State<HemingPage> {
                 {'role': 'assistant', 'content': prev},
               ]
             : null,
+        onProgress: (p) {
+          if (mounted &&
+              _interp.isBusy(m) &&
+              _chartA == chartA &&
+              _chartB == chartB) {
+            setState(() => _interp.setProgress(m, p));
+          }
+        },
       );
       if (!mounted || _chartA != chartA || _chartB != chartB) return;
       ok = res.error == null;
@@ -148,7 +156,7 @@ class _HemingPageState extends State<HemingPage> {
       }
     } catch (e) {
       if (mounted && _chartA == chartA && _chartB == chartB) {
-        setState(() => _interp.setError(m, '合盘失败：$e'));
+        setState(() => _interp.setError(m, friendlyAiError(e, fallback: '合盘暂时未完成，请稍后再试。')));
       }
     } finally {
       if (mounted) {
@@ -305,7 +313,11 @@ class _HemingPageState extends State<HemingPage> {
           ],
           if (analyzing) ...[
             const SizedBox(height: MjGrid.s4),
-            const MjLoading(message: '正在加载双方数据参考与本地资料…'),
+            InterpretProgressCard(
+              progress: _interp.progressFor(_mode),
+              mode: _mode,
+              label: '紫微合盘 · AI 解读生成中',
+            ),
           ],
           if (analysis.isNotEmpty) ...[
             const SizedBox(height: MjGrid.s4),

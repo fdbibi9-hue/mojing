@@ -125,6 +125,7 @@ class MjHttp {
     String? token,
     String? requestId,
     Duration timeout = const Duration(seconds: 120),
+    void Function(String accumulated)? onData,
   }) async {
     if (!isMjApiConfigured) throw const MjApiNotConfiguredException();
     final uri = Uri.parse('$mjApiBase$path');
@@ -135,7 +136,13 @@ class MjHttp {
       req.add(utf8.encode(jsonEncode(body)));
     }
     final res = await req.close().timeout(timeout);
-    final text = await res.transform(utf8.decoder).join();
+    // 逐块读取 SSE 正文：AI 解读页据此实时展示进度条与预计等待时间。
+    final sb = StringBuffer();
+    await for (final chunk in res.transform(utf8.decoder)) {
+      sb.write(chunk);
+      onData?.call(sb.toString());
+    }
+    final text = sb.toString();
     if (res.statusCode < 200 || res.statusCode >= 300) {
       throw MjApiException(res.statusCode, path, text);
     }
