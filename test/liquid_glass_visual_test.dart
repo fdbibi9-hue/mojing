@@ -3,6 +3,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mojing_app/app_flavor.dart';
 import 'package:mojing_app/design/tokens.dart';
 import 'package:mojing_app/main.dart';
 import 'package:mojing_app/pages/catalog_page.dart';
@@ -51,6 +52,11 @@ Future<void> _shoot(
 }
 
 void main() {
+  // 32 位无特效版在构建时关闭液态玻璃与沉浸光感，不参与全特效视觉快照比对。
+  if (kNoEffectsBuild) {
+    test('liquid glass visual goldens', () {}, skip: '32 位无特效版无液态玻璃特效');
+    return;
+  }
   testWidgets('visual home', (tester) async {
     await _shoot(
       tester,
