@@ -19,6 +19,16 @@ class MjChangelogEntry {
 
 const List<MjChangelogEntry> kChangelog = [
   MjChangelogEntry(
+    version: '2.2.4',
+    date: '2026-12-21',
+    title: '新版本自动提示 · 跳转系统浏览器下载',
+    items: [
+      '启动时自动检查新版本，发现更新会弹窗显示版本号与更新内容',
+      '点击「前往下载」直接跳转到系统默认浏览器下载安装包，不在应用内强制下载或安装',
+      '同一版本只自动提醒一次，之后可在「我的 → 软件与更新」手动检查；覆盖安装保留原有数据',
+    ],
+  ),
+  MjChangelogEntry(
     version: '2.2.3',
     date: '2026-12-21',
     title: 'AI 解读进度条 · 自动切换模型',

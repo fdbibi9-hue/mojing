@@ -60,6 +60,7 @@ class UpdateManifest {
   const UpdateManifest({
     required this.resourceVersion,
     required this.codeVersion,
+    this.versionCode = 0,
     this.packUrl,
     this.packSize = 0,
     this.packSha256,
@@ -69,6 +70,7 @@ class UpdateManifest {
 
   final String resourceVersion;
   final String codeVersion;
+  final int versionCode;
   final String? packUrl;
   final int packSize;
   final String? packSha256;
@@ -86,6 +88,7 @@ class UpdateManifest {
     return UpdateManifest(
       resourceVersion: rv,
       codeVersion: cv,
+      versionCode: (map['versionCode'] as num?)?.toInt() ?? 0,
       packUrl: map['packUrl'] as String? ?? map['webBundleUrl'] as String?,
       packSize: (map['packSize'] as num?)?.toInt() ?? 0,
       packSha256: map['packSha256'] as String? ?? map['sha256'] as String?,
@@ -95,14 +98,15 @@ class UpdateManifest {
   }
 
   Map<String, dynamic> toJson() => {
-        'resourceVersion': resourceVersion,
-        'codeVersion': codeVersion,
-        if (packUrl != null) 'packUrl': packUrl,
-        'packSize': packSize,
-        if (packSha256 != null) 'packSha256': packSha256,
-        if (apkUrl != null) 'apkUrl': apkUrl,
-        'notes': notes,
-      };
+    'resourceVersion': resourceVersion,
+    'codeVersion': codeVersion,
+    if (versionCode > 0) 'versionCode': versionCode,
+    if (packUrl != null) 'packUrl': packUrl,
+    'packSize': packSize,
+    if (packSha256 != null) 'packSha256': packSha256,
+    if (apkUrl != null) 'apkUrl': apkUrl,
+    'notes': notes,
+  };
 }
 
 /// 一次更新的状态快照（开屏页据此渲染）
@@ -135,16 +139,14 @@ class UpdateStatus {
     UpdateManifest? manifest,
     bool? codeUpdateAvailable,
     String? failureReason,
-  }) =>
-      UpdateStatus(
-        phase: phase ?? this.phase,
-        progress: progress ?? this.progress,
-        message: message ?? this.message,
-        manifest: manifest ?? this.manifest,
-        codeUpdateAvailable:
-            codeUpdateAvailable ?? this.codeUpdateAvailable,
-        failureReason: failureReason ?? this.failureReason,
-      );
+  }) => UpdateStatus(
+    phase: phase ?? this.phase,
+    progress: progress ?? this.progress,
+    message: message ?? this.message,
+    manifest: manifest ?? this.manifest,
+    codeUpdateAvailable: codeUpdateAvailable ?? this.codeUpdateAvailable,
+    failureReason: failureReason ?? this.failureReason,
+  );
 }
 
 /// 热更执行器。
@@ -216,13 +218,83 @@ class AppUpdater {
   /// 编译期常量走——宁可版本号显示不准，也不能卡住启动。
   Future<String> installedCodeVersion() async {
     try {
-      final info = await PackageInfo.fromPlatform()
-          .timeout(const Duration(seconds: 3));
+      final info = await PackageInfo.fromPlatform().timeout(
+        const Duration(seconds: 3),
+      );
       return info.version;
     } catch (_) {
       // 单元测试环境没有平台通道，或插件挂起——回退到编译期常量
       return kAppVersion;
     }
+  }
+
+  /// 已装安装包的 versionCode（Android buildNumber）。
+  ///
+  /// 与版本名同时校验：仅当服务端 versionCode 更高时才提示安装包更新，
+  /// 避免「2.2.10 与 2.2.9」这类字符串比较误差。
+  Future<int> installedBuildNumber() async {
+    try {
+      final info = await PackageInfo.fromPlatform().timeout(
+        const Duration(seconds: 3),
+      );
+      return int.tryParse(info.buildNumber) ?? 0;
+    } catch (_) {
+      return kAppBuildNumber;
+    }
+  }
+
+  /// 未处理的安装包更新提示（开屏检查发现新版本后由主界面弹出一次）。
+  UpdateManifest? _pendingCodeUpdate;
+
+  UpdateManifest? takePendingCodeUpdate() {
+    final m = _pendingCodeUpdate;
+    _pendingCodeUpdate = null;
+    return m;
+  }
+
+  static const String _codePromptedKey = 'mj.update.codePrompted';
+
+  /// 记住已经提醒过的版本：同一版本只自动提醒一次，手动检查仍会再次提示。
+  Future<void> markCodePrompted(String version) async {
+    final sp = await _sp;
+    await sp.setString(_codePromptedKey, version);
+  }
+
+  Future<bool> _canAutoPrompt(String version) async {
+    final sp = await _sp;
+    return sp.getString(_codePromptedKey) != version;
+  }
+
+  Future<void> _queueCodePrompt(UpdateManifest manifest, bool manual) async {
+    if (manual) return;
+    if (!await _canAutoPrompt(manifest.codeVersion)) return;
+    _pendingCodeUpdate = manifest;
+  }
+
+  /// 拉取安装包清单并判断是否需要更新。
+  ///
+  /// 清单与资源热更并行：资源包正常下载不阻塞版本检查，开屏超时也不会
+  /// 拖慢启动。拉取失败按「没有安装包更新」处理，不阻塞进入主界面。
+  Future<UpdateManifest?> _fetchCodeUpdate(Duration timeout) async {
+    for (final path in manifestPaths) {
+      try {
+        final json = await MjHttp.instance
+            .getJson(path, timeout: timeout)
+            .timeout(timeout);
+        final m = UpdateManifest.tryParse(json);
+        if (m == null) continue;
+        final installedVersion = await installedCodeVersion();
+        final installedBuild = await installedBuildNumber();
+        final newer = (m.versionCode > 0 && installedBuild > 0)
+            ? m.versionCode > installedBuild
+            : _isNewer(m.codeVersion, installedVersion);
+        if (newer) return m;
+        return null;
+      } catch (_) {
+        // 试下一个候选地址
+      }
+    }
+    return null;
   }
 
   /// 执行一次完整检查。
@@ -232,6 +304,7 @@ class AppUpdater {
   Future<UpdateStatus> run({
     void Function(UpdateStatus)? onStatus,
     Duration timeout = const Duration(seconds: 20),
+    bool manual = false,
   }) async {
     var status = const UpdateStatus(
       phase: UpdatePhase.checking,
@@ -245,11 +318,32 @@ class AppUpdater {
 
     emit(status);
 
-    // 资源热更 v2 可用时：启动 /「我的」手动检查都只走资源热更，
-    // 全程下载、校验、原子切换到热更目录，绝不触发安装包重装。
+    // 安装包版本检查与资源热更并行；v2 可用时也照样检查 codeVersion，
+    // 发现新版本后由主界面弹窗提示「前往下载」，点击后跳转系统默认浏览器。
+    final codeFuture = _fetchCodeUpdate(timeout);
     final hot = hu.MojingHotUpdate.instance;
     if (hot != null && hot.enabled) {
-      return status = await _runV2(hot.manager!, status, emit);
+      unawaited(
+        codeFuture.then((m) async {
+          if (m != null) await _queueCodePrompt(m, manual);
+        }, onError: (_) {}),
+      );
+      final v2 = await _runV2(hot.manager!, status, emit);
+      UpdateManifest? codeUpdate;
+      try {
+        codeUpdate = await codeFuture;
+      } catch (_) {
+        codeUpdate = null;
+      }
+      if (codeUpdate != null) {
+        await _queueCodePrompt(codeUpdate, manual);
+        return status = v2.copyWith(
+          manifest: codeUpdate,
+          codeUpdateAvailable: true,
+          message: '发现新版本 v${codeUpdate.codeVersion}',
+        );
+      }
+      return status = v2;
     }
 
     // ---- 1) 拉清单（多个候选地址，取第一个成功的）----
@@ -280,15 +374,23 @@ class AppUpdater {
     }
 
     final installedCode = await installedCodeVersion();
-    final codeNewer = _isNewer(manifest.codeVersion, installedCode);
+    final installedBuild = await installedBuildNumber();
+    final codeNewer = (manifest.versionCode > 0 && installedBuild > 0)
+        ? manifest.versionCode > installedBuild
+        : _isNewer(manifest.codeVersion, installedCode);
+    if (codeNewer) await _queueCodePrompt(manifest, manual);
 
-    emit(status.copyWith(
-      phase: UpdatePhase.checking,
-      progress: 0.15,
-      message: '清单 ${manifest.resourceVersion}',
-      manifest: manifest,
-      codeUpdateAvailable: codeNewer,
-    ));
+    emit(
+      status.copyWith(
+        phase: UpdatePhase.checking,
+        progress: 0.15,
+        message: codeNewer
+            ? '发现新版本 v${manifest.codeVersion}'
+            : '清单 ${manifest.resourceVersion}',
+        manifest: manifest,
+        codeUpdateAvailable: codeNewer,
+      ),
+    );
 
     // ---- 2) 资源包（legacy 目录，仅 v2 不可用时走这里）----
     final currentRes = await currentResourceVersion();
@@ -296,9 +398,7 @@ class AppUpdater {
       return status = status.copyWith(
         phase: UpdatePhase.upToDate,
         progress: 1,
-        message: currentRes.isEmpty
-            ? '使用内置资源'
-            : '资源已是最新 · $currentRes',
+        message: currentRes.isEmpty ? '使用内置资源' : '资源已是最新 · $currentRes',
       );
     }
 
@@ -312,11 +412,13 @@ class AppUpdater {
         expectedSize: manifest.packSize,
         onProgress: (received, total) {
           final ratio = total > 0 ? received / total : 0.0;
-          emit(status.copyWith(
-            phase: UpdatePhase.downloading,
-            progress: 0.15 + ratio * 0.65,
-            message: '下载资源 ${(ratio * 100).toStringAsFixed(0)}%',
-          ));
+          emit(
+            status.copyWith(
+              phase: UpdatePhase.downloading,
+              progress: 0.15 + ratio * 0.65,
+              message: '下载资源 ${(ratio * 100).toStringAsFixed(0)}%',
+            ),
+          );
         },
         timeout: const Duration(minutes: 5),
       );
@@ -331,11 +433,13 @@ class AppUpdater {
     }
 
     // ---- 4) 校验 sha256 ----
-    emit(status.copyWith(
-      phase: UpdatePhase.verifying,
-      progress: 0.82,
-      message: '校验资源完整性',
-    ));
+    emit(
+      status.copyWith(
+        phase: UpdatePhase.verifying,
+        progress: 0.82,
+        message: '校验资源完整性',
+      ),
+    );
 
     final expected = manifest.packSha256;
     if (expected != null && expected.isNotEmpty) {
@@ -353,11 +457,13 @@ class AppUpdater {
     }
 
     // ---- 5) 解压到新版本目录 ----
-    emit(status.copyWith(
-      phase: UpdatePhase.applying,
-      progress: 0.9,
-      message: '应用资源',
-    ));
+    emit(
+      status.copyWith(
+        phase: UpdatePhase.applying,
+        progress: 0.9,
+        message: '应用资源',
+      ),
+    );
 
     final targetDir = Directory(
       p.join(root.path, 'versions', manifest.resourceVersion),
@@ -378,7 +484,8 @@ class AppUpdater {
     await tmpZip.delete();
 
     // ---- 6) 切换 current（写标记文件，最后一步才生效）----
-    final dirOk = await File(p.join(targetDir.path, 'index.json')).exists() ||
+    final dirOk =
+        await File(p.join(targetDir.path, 'index.json')).exists() ||
         await Directory(targetDir.path).list().length > 0;
     if (!dirOk) {
       return status = status.copyWith(
@@ -440,24 +547,41 @@ class AppUpdater {
       switch (s.phase) {
         case hu.UpdatePhase.downloading:
           final r = s.progress ?? 0;
-          emit(status.copyWith(
-            phase: UpdatePhase.downloading,
-            progress: 0.15 + r * 0.65,
-            message: '下载资源 ${(r * 100).toStringAsFixed(0)}%',
-          ));
+          emit(
+            status.copyWith(
+              phase: UpdatePhase.downloading,
+              progress: 0.15 + r * 0.65,
+              message: '下载资源 ${(r * 100).toStringAsFixed(0)}%',
+            ),
+          );
         case hu.UpdatePhase.verifying:
-          emit(status.copyWith(phase: UpdatePhase.verifying, progress: 0.82, message: '校验资源完整性'));
+          emit(
+            status.copyWith(
+              phase: UpdatePhase.verifying,
+              progress: 0.82,
+              message: '校验资源完整性',
+            ),
+          );
         case hu.UpdatePhase.patching:
         case hu.UpdatePhase.extracting:
         case hu.UpdatePhase.switching:
-          emit(status.copyWith(phase: UpdatePhase.applying, progress: 0.9, message: '应用资源'));
+          emit(
+            status.copyWith(
+              phase: UpdatePhase.applying,
+              progress: 0.9,
+              message: '应用资源',
+            ),
+          );
         default:
           break;
       }
     });
     final bool ok;
     try {
-      ok = await m.apply(plan, userConfirmedCellular: plan.size <= smallPackOnCellular);
+      ok = await m.apply(
+        plan,
+        userConfirmedCellular: plan.size <= smallPackOnCellular,
+      );
     } finally {
       await sub.cancel();
     }
@@ -489,7 +613,8 @@ class AppUpdater {
     required void Function(int received, int total) onProgress,
     required Duration timeout,
   }) async {
-    final client = HttpClient()..connectionTimeout = const Duration(seconds: 20);
+    final client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 20);
     try {
       final uri = Uri.parse(url);
       final req = await client.getUrl(uri).timeout(timeout);
@@ -550,8 +675,7 @@ class AppUpdater {
     }
     entries.sort((a, b) => b.value.compareTo(a.value));
     for (var i = 1; i < entries.length; i++) {
-      await Directory(p.join(dir.path, entries[i].key))
-          .delete(recursive: true);
+      await Directory(p.join(dir.path, entries[i].key)).delete(recursive: true);
     }
   }
 
@@ -589,8 +713,8 @@ Future<String?> readHotText(String relativePath) async {
 
 /// 读内置 assets。抽成独立函数，便于测试里替换，也避免调用方直接依赖 Bundle。
 Future<String?> _readBundled(String relativePath) => rootBundle.loadString(
-      relativePath.startsWith('assets/') ? relativePath : 'assets/$relativePath',
-    );
+  relativePath.startsWith('assets/') ? relativePath : 'assets/$relativePath',
+);
 
 /// 清单 JSON 便于调试输出
 String debugManifest(UpdateManifest? m) =>

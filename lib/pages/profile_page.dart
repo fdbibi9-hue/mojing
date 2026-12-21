@@ -21,6 +21,7 @@ import '../remote/auth_api.dart' show AuthApi, MjPointTx, MjRewards;
 import '../state/app_state.dart';
 import '../state/perf.dart';
 import '../update/app_updater.dart';
+import '../update/code_update_dialog.dart';
 import '../update/hot_resource_reload.dart';
 import '../widgets/liquid_glass.dart';
 import '../widgets/page_shell.dart';
@@ -61,12 +62,12 @@ class _ProfilePageState extends State<ProfilePage> {
 
   Future<void> _loadVersions() async {
     try {
-      final rv = await AppUpdater.instance
-          .currentResourceVersion()
-          .timeout(const Duration(seconds: 3));
-      final cv = await AppUpdater.instance
-          .installedCodeVersion()
-          .timeout(const Duration(seconds: 3));
+      final rv = await AppUpdater.instance.currentResourceVersion().timeout(
+        const Duration(seconds: 3),
+      );
+      final cv = await AppUpdater.instance.installedCodeVersion().timeout(
+        const Duration(seconds: 3),
+      );
       if (!mounted) return;
       setState(() {
         _resourceVersion = rv;
@@ -88,13 +89,15 @@ class _ProfilePageState extends State<ProfilePage> {
       );
     });
     final status = await AppUpdater.instance.run(
+      manual: true,
       onStatus: (s) {
         if (mounted) setState(() => _update = s);
       },
     );
     // 资源热更只切换热更资源目录，不安装 APK；切换后把内存里的覆盖内容
     // 重新载入，并刷新页面上的资源版本号。
-    if (status.phase == UpdatePhase.ready || status.phase == UpdatePhase.upToDate) {
+    if (status.phase == UpdatePhase.ready ||
+        status.phase == UpdatePhase.upToDate) {
       await reloadHotResources();
     }
     if (!mounted) return;
@@ -103,6 +106,9 @@ class _ProfilePageState extends State<ProfilePage> {
       _checking = false;
     });
     await _loadVersions();
+    if (status.codeUpdateAvailable && status.manifest != null && mounted) {
+      await showCodeUpdateDialog(context, status.manifest!);
+    }
   }
 
   void _openAccount() {
@@ -206,10 +212,10 @@ class _ProfilePageState extends State<ProfilePage> {
                     GestureDetector(
                       onTap: user == null
                           ? () => Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (_) => const AuthPage(),
-                                ),
-                              )
+                              MaterialPageRoute(
+                                builder: (_) => const AuthPage(),
+                              ),
+                            )
                           : _openAccount,
                       child: Container(
                         padding: const EdgeInsets.symmetric(
@@ -242,8 +248,9 @@ class _ProfilePageState extends State<ProfilePage> {
                     fontSize: user == null ? 26 : 38,
                     height: 1.05,
                     letterSpacing: -0.5,
-                    color:
-                        user == null ? MjColors.textMuted : MjColors.goldBright,
+                    color: user == null
+                        ? MjColors.textMuted
+                        : MjColors.goldBright,
                     fontFeatures: MjFont.tabularNums,
                   ),
                 ),
@@ -261,8 +268,8 @@ class _ProfilePageState extends State<ProfilePage> {
                 GestureDetector(
                   onTap: user == null
                       ? () => Navigator.of(context).push(
-                            MaterialPageRoute(builder: (_) => const AuthPage()),
-                          )
+                          MaterialPageRoute(builder: (_) => const AuthPage()),
+                        )
                       : _openAccount,
                   child: Container(
                     width: double.infinity,
@@ -359,7 +366,7 @@ class _ProfilePageState extends State<ProfilePage> {
               Expanded(
                 child: _Quick(
                   title: '软件与更新',
-                  note: '开场动画结束后自动检查资源热更；也可随时手动检查',
+                  note: '开屏自动检查资源热更与安装包版本；有新版本会弹窗提示',
                   onTap: () => _openUpdateSheet(context),
                 ),
               ),
@@ -400,9 +407,9 @@ class _ProfilePageState extends State<ProfilePage> {
                 child: _Quick(
                   title: '音乐 · 搜索与播放',
                   note: '搜歌、换址、在线播放；也可点右下角 ♪ 徽标展开播放器',
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const MusicPage()),
-                  ),
+                  onTap: () => Navigator.of(
+                    context,
+                  ).push(MaterialPageRoute(builder: (_) => const MusicPage())),
                 ),
               ),
             ],
@@ -578,8 +585,7 @@ class _ProfilePageState extends State<ProfilePage> {
                         : _update?.progress,
                     minHeight: 2,
                     backgroundColor: MjColors.goldLine.withValues(alpha: 0.12),
-                    valueColor:
-                        AlwaysStoppedAnimation(MjColors.goldLine),
+                    valueColor: AlwaysStoppedAnimation(MjColors.goldLine),
                   ),
                 ],
                 const SizedBox(height: MjGrid.s2),
@@ -623,15 +629,17 @@ class _ProfilePageState extends State<ProfilePage> {
                   _LedgerRow(
                     label: '资源版本与更新设置',
                     onTap: () async {
-                      await Navigator.of(context).push(MaterialPageRoute<void>(
-                        builder: (_) => ResourceVersionPage(
-                          controller: MojingHotUpdate.instance!.controller!,
-                          onResourcesChanged: () async {
-                            await reloadHotResources();
-                            await _loadVersions();
-                          },
+                      await Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => ResourceVersionPage(
+                            controller: MojingHotUpdate.instance!.controller!,
+                            onResourcesChanged: () async {
+                              await reloadHotResources();
+                              await _loadVersions();
+                            },
+                          ),
                         ),
-                      ));
+                      );
                       _loadVersions();
                     },
                   ),
@@ -743,11 +751,12 @@ class _ProfilePageState extends State<ProfilePage> {
                       '资源版本',
                       _resourceVersion.isEmpty ? '内置资源' : _resourceVersion,
                     ),
-                    const _SheetRow('更新方式', '资源热更 · 原子切换，无需重装安装包'),
+                    const _SheetRow('更新方式', '资源热更 · 新安装包跳转系统浏览器下载'),
                     const SizedBox(height: MjGrid.s3),
                     Text(
-                      '点击「立即检查」后，如有新资源会在后台下载、校验并原子切换，'
-                      '不会下载或安装安装包；新词条、模板与样式立即生效。',
+                      '点击「立即检查」后，如有新资源会在后台下载、校验并原子切换；'
+                      '如有新版本安装包会弹窗提示，点击后跳转系统默认浏览器下载，'
+                      '不在应用内强制下载或安装，覆盖安装保留原有数据。',
                       style: TextStyle(
                         fontFamily: MjFont.sans,
                         fontSize: 12,
@@ -781,7 +790,8 @@ class _ProfilePageState extends State<ProfilePage> {
                       ),
                     ),
                     const SizedBox(height: MjGrid.s3),
-                    for (final entry in kChangelog) _ChangelogCard(entry: entry),
+                    for (final entry in kChangelog)
+                      _ChangelogCard(entry: entry),
                   ],
                 ),
               ),
@@ -806,11 +816,13 @@ class _ProfilePageState extends State<ProfilePage> {
             final perf = state.perfFlags;
             final fxNow = perf.hasAutoEffect
                 ? '检测${perf.detectedTier!.label} → 画质${tier.label} · '
-                    '${perf.glassFxEnabled ? '特效${perf.effectTier.label}（生效 ${(perf.effectiveStrength * 100).round()}%）' : '特效已关闭'}'
+                      '${perf.glassFxEnabled ? '特效${perf.effectTier.label}（生效 ${(perf.effectiveStrength * 100).round()}%）' : '特效已关闭'}'
                 : (auto ? '未读取到机型，按回退档位' : '手动档位 ${tier.label}');
-            final qualityNow = '当前：${tier.label}'
+            final qualityNow =
+                '当前：${tier.label}'
                 '${auto ? (detected != null && detected != tier ? '（自动，检测${detected.label} → ${tier.label}）' : '（自动）') : '（手动）'}';
-            final fpsNow = '当前：${fpsLabel(state.fps)}${state.fpsOverride == -1 ? '（自动）' : '（手动）'}';
+            final fpsNow =
+                '当前：${fpsLabel(state.fps)}${state.fpsOverride == -1 ? '（自动）' : '（手动）'}';
             return _FullPanel(
               title: '系统画质 · 帧率',
               children: [
@@ -824,13 +836,22 @@ class _ProfilePageState extends State<ProfilePage> {
                   ),
                 ),
                 const SizedBox(height: MjGrid.s3),
-                _SheetRow('设备', p == null ? '—' : (p.kind == 'tablet' ? '平板 / 触屏' : '手机')),
+                _SheetRow(
+                  '设备',
+                  p == null ? '—' : (p.kind == 'tablet' ? '平板 / 触屏' : '手机'),
+                ),
                 if (p != null && p.model.isNotEmpty) _SheetRow('型号', p.model),
-                _SheetRow('系统 / 版本', p == null ? '—' : '${p.osName} ${p.osVersion}'),
+                _SheetRow(
+                  '系统 / 版本',
+                  p == null ? '—' : '${p.osName} ${p.osVersion}',
+                ),
                 _SheetRow('CPU', p == null ? '—' : '${p.cores} 核'),
                 _SheetRow('屏幕', p?.screenText ?? '—'),
                 _SheetRow('排版', kScreenModeLabel[p?.screenMode] ?? '—'),
-                _SheetRow('刷新率', p == null ? '未公开' : '约 ${p.refreshHz.round()}Hz'),
+                _SheetRow(
+                  '刷新率',
+                  p == null ? '未公开' : '约 ${p.refreshHz.round()}Hz',
+                ),
                 _SheetRow('识别评分', p == null ? '—' : '${p.score} / 100'),
                 _SheetRow('自动特效', fxNow),
                 const SizedBox(height: MjGrid.s3),
@@ -902,9 +923,7 @@ class _ProfilePageState extends State<ProfilePage> {
             return _FullPanel(
               title: '液态玻璃 · 外观',
               children: [
-                const _SheetNote(
-                  '墨金玻璃全特效：实时模糊、镜面高光、色散描边、折射光带与底部内阴影；仅保存在本机。',
-                ),
+                const _SheetNote('墨金玻璃全特效：实时模糊、镜面高光、色散描边、折射光带与底部内阴影；仅保存在本机。'),
                 Padding(
                   padding: const EdgeInsets.only(top: MjGrid.s3),
                   child: Row(
@@ -925,11 +944,13 @@ class _ProfilePageState extends State<ProfilePage> {
                             Text(
                               g.autoAdapt
                                   ? (perf.hasAutoEffect
-                                      ? (perf.glassFxEnabled
-                                          ? '自动画质 · 检测${perf.detectedTier!.label} → ${perf.tier.label} · 特效${perf.effectTier.label} $effPct%'
-                                          : '自动画质 · 检测${perf.detectedTier!.label} → ${perf.tier.label} · 特效已关闭')
-                                      : '按当前档位自动决定全特效强度 · 当前生效 $effPct%')
-                                  : (perf.glassFxEnabled ? '手动强度 · 当前生效 $effPct%' : '低画质档已关闭特效 · 当前生效 0%'),
+                                        ? (perf.glassFxEnabled
+                                              ? '自动画质 · 检测${perf.detectedTier!.label} → ${perf.tier.label} · 特效${perf.effectTier.label} $effPct%'
+                                              : '自动画质 · 检测${perf.detectedTier!.label} → ${perf.tier.label} · 特效已关闭')
+                                        : '按当前档位自动决定全特效强度 · 当前生效 $effPct%')
+                                  : (perf.glassFxEnabled
+                                        ? '手动强度 · 当前生效 $effPct%'
+                                        : '低画质档已关闭特效 · 当前生效 0%'),
                               style: TextStyle(
                                 fontFamily: MjFont.sans,
                                 fontSize: 11,
@@ -958,11 +979,11 @@ class _ProfilePageState extends State<ProfilePage> {
                   divisions: 100,
                   text: g.autoAdapt
                       ? (perf.hasAutoEffect
-                          ? '自动·${perf.effectTier.label} · $effPct%'
-                          : '自动 · $effPct%')
+                            ? '自动·${perf.effectTier.label} · $effPct%'
+                            : '自动 · $effPct%')
                       : '${(g.strength * 100).round()}%',
-                  onChanged: (v) => state
-                      .setGlass(g.copyWith(strength: v, autoAdapt: false)),
+                  onChanged: (v) =>
+                      state.setGlass(g.copyWith(strength: v, autoAdapt: false)),
                 ),
                 _GlassSlider(
                   label: '玻璃不透明度',
@@ -1041,10 +1062,7 @@ class _ProfilePageState extends State<ProfilePage> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: Text(
-              '知道了',
-              style: TextStyle(color: MjColors.goldLine),
-            ),
+            child: Text('知道了', style: TextStyle(color: MjColors.goldLine)),
           ),
         ],
       ),
@@ -1071,9 +1089,15 @@ class _ThemeStyleOption extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isLight = style == MjThemeStyle.light;
-    final previewTop = isLight ? const Color(0xFFFDFDFE) : const Color(0xFF1C150E);
-    final previewBottom = isLight ? const Color(0xFFE7E9EB) : const Color(0xFF0B0704);
-    final previewLine = isLight ? const Color(0xFF6E757C) : const Color(0xFFE4C47F);
+    final previewTop = isLight
+        ? const Color(0xFFFDFDFE)
+        : const Color(0xFF1C150E);
+    final previewBottom = isLight
+        ? const Color(0xFFE7E9EB)
+        : const Color(0xFF0B0704);
+    final previewLine = isLight
+        ? const Color(0xFF6E757C)
+        : const Color(0xFFE4C47F);
     final previewSoft = isLight
         ? const Color(0xFFB3B8BD)
         : const Color(0x99F5E7C8);
@@ -1263,11 +1287,7 @@ class _ThemeStyleOption extends StatelessWidget {
 }
 
 class _Quick extends StatelessWidget {
-  const _Quick({
-    required this.title,
-    required this.note,
-    required this.onTap,
-  });
+  const _Quick({required this.title, required this.note, required this.onTap});
 
   final String title;
   final String note;
@@ -1390,11 +1410,7 @@ class _LedgerRow extends StatelessWidget {
 }
 
 class _ContactRow extends StatelessWidget {
-  const _ContactRow({
-    required this.label,
-    required this.value,
-    this.copyValue,
-  });
+  const _ContactRow({required this.label, required this.value, this.copyValue});
 
   final String label;
   final String value;
@@ -1633,314 +1649,323 @@ class _AccountSheetState extends State<_AccountSheet> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                MjGrid.s5,
-                MjGrid.s3,
-                MjGrid.s5,
-                MjGrid.s3,
-              ),
-              child: Row(
-                children: [
-                  Text(
-                    '账户面板',
-                    style: TextStyle(
-                      fontFamily: MjFont.serif,
-                      fontSize: 20,
-                      color: MjColors.textPrimary,
-                    ),
-                  ),
-                  const Spacer(),
-                  GestureDetector(
-                    onTap: () => Navigator.of(context).pop(),
-                    child: Icon(
-                      Icons.close,
-                      size: 18,
-                      color: MjColors.textMuted,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const MjHairLine(opacity: 0.14),
-            Expanded(
-              child: ListView(
+              Padding(
                 padding: const EdgeInsets.fromLTRB(
                   MjGrid.s5,
-                  MjGrid.s4,
+                  MjGrid.s3,
                   MjGrid.s5,
-                  MjGrid.s6,
+                  MjGrid.s3,
                 ),
-                children: [
-                  Text(
-                    user?.displayName ?? '未登录',
-                    style: TextStyle(
-                      fontFamily: MjFont.serif,
-                      fontSize: 18,
-                      color: MjColors.textPrimary,
+                child: Row(
+                  children: [
+                    Text(
+                      '账户面板',
+                      style: TextStyle(
+                        fontFamily: MjFont.serif,
+                        fontSize: 20,
+                        color: MjColors.textPrimary,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    user?.email ?? '登录后可签到、查看积分流水',
-                    style: TextStyle(
-                      fontFamily: MjFont.sans,
-                      fontSize: 11,
-                      color: MjColors.textMuted,
+                    const Spacer(),
+                    GestureDetector(
+                      onTap: () => Navigator.of(context).pop(),
+                      child: Icon(
+                        Icons.close,
+                        size: 18,
+                        color: MjColors.textMuted,
+                      ),
                     ),
+                  ],
+                ),
+              ),
+              const MjHairLine(opacity: 0.14),
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(
+                    MjGrid.s5,
+                    MjGrid.s4,
+                    MjGrid.s5,
+                    MjGrid.s6,
                   ),
-                  if (user != null) ...[
-                    const SizedBox(height: MjGrid.s2),
-                    Row(
-                      children: [
-                        Icon(
-                          (widget.state.rewards?.emailVerified ?? false)
-                              ? Icons.verified_rounded
-                              : Icons.mark_email_unread_outlined,
-                          size: 14,
-                          color: (widget.state.rewards?.emailVerified ?? false)
-                              ? MjColors.jade
-                              : MjColors.goldLine,
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          (widget.state.rewards?.emailVerified ?? false)
-                              ? '邮箱已验证 · AI 解读享折扣'
-                              : '邮箱未验证 · 验证后解读享折扣',
-                          style: TextStyle(
-                            fontFamily: MjFont.sans,
-                            fontSize: 11,
-                            color: (widget.state.rewards?.emailVerified ?? false)
+                  children: [
+                    Text(
+                      user?.displayName ?? '未登录',
+                      style: TextStyle(
+                        fontFamily: MjFont.serif,
+                        fontSize: 18,
+                        color: MjColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      user?.email ?? '登录后可签到、查看积分流水',
+                      style: TextStyle(
+                        fontFamily: MjFont.sans,
+                        fontSize: 11,
+                        color: MjColors.textMuted,
+                      ),
+                    ),
+                    if (user != null) ...[
+                      const SizedBox(height: MjGrid.s2),
+                      Row(
+                        children: [
+                          Icon(
+                            (widget.state.rewards?.emailVerified ?? false)
+                                ? Icons.verified_rounded
+                                : Icons.mark_email_unread_outlined,
+                            size: 14,
+                            color:
+                                (widget.state.rewards?.emailVerified ?? false)
                                 ? MjColors.jade
                                 : MjColors.goldLine,
                           ),
-                        ),
-                        if (!(widget.state.rewards?.emailVerified ?? false)) ...[
-                          const Spacer(),
-                          GestureDetector(
-                            onTap: () async {
-                              final ok = await Navigator.of(context).push<bool>(
-                                MaterialPageRoute(
-                                  builder: (_) => EmailVerifyPage(
-                                    email: user.email.isEmpty
-                                        ? ''
-                                        : user.email,
-                                  ),
-                                ),
-                              );
-                              if (!mounted) return;
-                              if (ok == true) {
-                                await widget.state.refreshUser();
-                                if (mounted) {
-                                  setState(() {
-                                    _notice = '邮箱验证成功，AI 解读已享折扣。';
-                                  });
+                          const SizedBox(width: 6),
+                          Text(
+                            (widget.state.rewards?.emailVerified ?? false)
+                                ? '邮箱已验证 · AI 解读享折扣'
+                                : '邮箱未验证 · 验证后解读享折扣',
+                            style: TextStyle(
+                              fontFamily: MjFont.sans,
+                              fontSize: 11,
+                              color:
+                                  (widget.state.rewards?.emailVerified ?? false)
+                                  ? MjColors.jade
+                                  : MjColors.goldLine,
+                            ),
+                          ),
+                          if (!(widget.state.rewards?.emailVerified ??
+                              false)) ...[
+                            const Spacer(),
+                            GestureDetector(
+                              onTap: () async {
+                                final ok = await Navigator.of(context)
+                                    .push<bool>(
+                                      MaterialPageRoute(
+                                        builder: (_) => EmailVerifyPage(
+                                          email: user.email.isEmpty
+                                              ? ''
+                                              : user.email,
+                                        ),
+                                      ),
+                                    );
+                                if (!mounted) return;
+                                if (ok == true) {
+                                  await widget.state.refreshUser();
+                                  if (mounted) {
+                                    setState(() {
+                                      _notice = '邮箱验证成功，AI 解读已享折扣。';
+                                    });
+                                  }
                                 }
-                              }
-                            },
+                              },
+                              child: Text(
+                                '去验证 →',
+                                style: TextStyle(
+                                  fontFamily: MjFont.sans,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: MjColors.goldBright,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ],
+                    const SizedBox(height: MjGrid.s4),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          '${widget.state.points}',
+                          style: TextStyle(
+                            fontFamily: MjFont.mono,
+                            fontSize: 32,
+                            height: 1,
+                            color: MjColors.goldBright,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Padding(
+                          padding: EdgeInsets.only(bottom: 3),
+                          child: Text(
+                            '积分',
+                            style: TextStyle(
+                              fontFamily: MjFont.sans,
+                              fontSize: 11,
+                              color: MjColors.textMuted,
+                            ),
+                          ),
+                        ),
+                        const Spacer(),
+                        GestureDetector(
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => const PurchasePage(),
+                            ),
+                          ),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 11,
+                              vertical: 6,
+                            ),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(
+                                MjRadius.pill,
+                              ),
+                              border: Border.all(
+                                color: MjColors.goldLine.withValues(
+                                  alpha: 0.35,
+                                ),
+                              ),
+                            ),
                             child: Text(
-                              '去验证 →',
+                              '充值',
                               style: TextStyle(
                                 fontFamily: MjFont.sans,
                                 fontSize: 11,
-                                fontWeight: FontWeight.w600,
                                 color: MjColors.goldBright,
                               ),
                             ),
                           ),
-                        ],
+                        ),
                       ],
                     ),
-                  ],
-                  const SizedBox(height: MjGrid.s4),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
+                    if (widget.state.rewards != null) ...[
+                      const SizedBox(height: MjGrid.s3),
+                      _PricingBlock(rewards: widget.state.rewards!),
+                    ],
+                    const SizedBox(height: MjGrid.s3),
+                    MjPillButton(
+                      label: _checkingIn ? '签到中…' : '每日签到',
+                      expand: true,
+                      filled: true,
+                      onPressed: user == null || _checkingIn ? null : _checkIn,
+                    ),
+                    if (_notice != null) ...[
+                      const SizedBox(height: MjGrid.s2),
                       Text(
-                        '${widget.state.points}',
+                        _notice!,
                         style: TextStyle(
-                          fontFamily: MjFont.mono,
-                          fontSize: 32,
-                          height: 1,
-                          color: MjColors.goldBright,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Padding(
-                        padding: EdgeInsets.only(bottom: 3),
-                        child: Text(
-                          '积分',
-                          style: TextStyle(
-                            fontFamily: MjFont.sans,
-                            fontSize: 11,
-                            color: MjColors.textMuted,
-                          ),
-                        ),
-                      ),
-                      const Spacer(),
-                      GestureDetector(
-                        onTap: () => Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => const PurchasePage(),
-                          ),
-                        ),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 11,
-                            vertical: 6,
-                          ),
-                          decoration: BoxDecoration(
-                            borderRadius:
-                                BorderRadius.circular(MjRadius.pill),
-                            border: Border.all(
-                              color: MjColors.goldLine.withValues(alpha: 0.35),
-                            ),
-                          ),
-                          child: Text(
-                            '充值',
-                            style: TextStyle(
-                              fontFamily: MjFont.sans,
-                              fontSize: 11,
-                              color: MjColors.goldBright,
-                            ),
-                          ),
+                          fontFamily: MjFont.sans,
+                          fontSize: 11.5,
+                          height: 1.7,
+                          color: MjColors.jade,
                         ),
                       ),
                     ],
-                  ),
-                  if (widget.state.rewards != null) ...[
-                    const SizedBox(height: MjGrid.s3),
-                    _PricingBlock(rewards: widget.state.rewards!),
-                  ],
-                  const SizedBox(height: MjGrid.s3),
-                  MjPillButton(
-                    label: _checkingIn ? '签到中…' : '每日签到',
-                    expand: true,
-                    filled: true,
-                    onPressed: user == null || _checkingIn ? null : _checkIn,
-                  ),
-                  if (_notice != null) ...[
-                    const SizedBox(height: MjGrid.s2),
-                    Text(
-                      _notice!,
-                      style: TextStyle(
-                        fontFamily: MjFont.sans,
-                        fontSize: 11.5,
-                        height: 1.7,
-                        color: MjColors.jade,
-                      ),
-                    ),
-                  ],
-                  if (_error != null) ...[
-                    const SizedBox(height: MjGrid.s2),
-                    Text(
-                      _error!,
-                      style: TextStyle(
-                        fontFamily: MjFont.sans,
-                        fontSize: 11.5,
-                        height: 1.7,
-                        color: MjColors.error,
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: MjGrid.s5),
-                  Text(
-                    '最近积分流水',
-                    style: TextStyle(
-                      fontFamily: MjFont.mono,
-                      fontSize: 9,
-                      letterSpacing: 1.6,
-                      color: MjColors.textMuted,
-                    ),
-                  ),
-                  const SizedBox(height: MjGrid.s2),
-                  if (_loading)
-                    Padding(
-                      padding: EdgeInsets.symmetric(vertical: MjGrid.s6),
-                      child: Center(
-                        child: SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 1.6,
-                            color: MjColors.goldLine,
-                          ),
-                        ),
-                      ),
-                    )
-                  else if (_ledger.isEmpty)
-                    Padding(
-                      padding: EdgeInsets.symmetric(vertical: MjGrid.s4),
-                      child: Text(
-                        '还没有流水。签到或做一次 AI 解读后会显示在这里。',
+                    if (_error != null) ...[
+                      const SizedBox(height: MjGrid.s2),
+                      Text(
+                        _error!,
                         style: TextStyle(
                           fontFamily: MjFont.sans,
-                          fontSize: 12,
-                          height: 1.8,
-                          color: MjColors.textMuted,
+                          fontSize: 11.5,
+                          height: 1.7,
+                          color: MjColors.error,
                         ),
                       ),
-                    )
-                  else
-                    for (final tx in _ledger)
-                      Container(
-                        padding: const EdgeInsets.symmetric(vertical: 10),
-                        decoration: BoxDecoration(
-                          border: Border(
-                            bottom: BorderSide(
-                              color:
-                                  MjColors.goldLine.withValues(alpha: 0.12),
+                    ],
+                    const SizedBox(height: MjGrid.s5),
+                    Text(
+                      '最近积分流水',
+                      style: TextStyle(
+                        fontFamily: MjFont.mono,
+                        fontSize: 9,
+                        letterSpacing: 1.6,
+                        color: MjColors.textMuted,
+                      ),
+                    ),
+                    const SizedBox(height: MjGrid.s2),
+                    if (_loading)
+                      Padding(
+                        padding: EdgeInsets.symmetric(vertical: MjGrid.s6),
+                        child: Center(
+                          child: SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 1.6,
+                              color: MjColors.goldLine,
                             ),
                           ),
                         ),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    tx.label,
-                                    style: TextStyle(
-                                      fontFamily: MjFont.sans,
-                                      fontSize: 12,
-                                      color: MjColors.textPrimary,
-                                    ),
-                                  ),
-                                  if (tx.createdAt != null || tx.balance != null)
+                      )
+                    else if (_ledger.isEmpty)
+                      Padding(
+                        padding: EdgeInsets.symmetric(vertical: MjGrid.s4),
+                        child: Text(
+                          '还没有流水。签到或做一次 AI 解读后会显示在这里。',
+                          style: TextStyle(
+                            fontFamily: MjFont.sans,
+                            fontSize: 12,
+                            height: 1.8,
+                            color: MjColors.textMuted,
+                          ),
+                        ),
+                      )
+                    else
+                      for (final tx in _ledger)
+                        Container(
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          decoration: BoxDecoration(
+                            border: Border(
+                              bottom: BorderSide(
+                                color: MjColors.goldLine.withValues(
+                                  alpha: 0.12,
+                                ),
+                              ),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
                                     Text(
-                                      [
-                                        if (tx.createdAt != null)
-                                          _fmtDate(tx.createdAt!),
-                                        if (tx.balance != null)
-                                          '余额 ${tx.balance}',
-                                      ].join(' · '),
+                                      tx.label,
                                       style: TextStyle(
                                         fontFamily: MjFont.sans,
-                                        fontSize: 10,
-                                        color: MjColors.textMuted,
+                                        fontSize: 12,
+                                        color: MjColors.textPrimary,
                                       ),
                                     ),
-                                ],
+                                    if (tx.createdAt != null ||
+                                        tx.balance != null)
+                                      Text(
+                                        [
+                                          if (tx.createdAt != null)
+                                            _fmtDate(tx.createdAt!),
+                                          if (tx.balance != null)
+                                            '余额 ${tx.balance}',
+                                        ].join(' · '),
+                                        style: TextStyle(
+                                          fontFamily: MjFont.sans,
+                                          fontSize: 10,
+                                          color: MjColors.textMuted,
+                                        ),
+                                      ),
+                                  ],
+                                ),
                               ),
-                            ),
-                            Text(
-                              '${tx.amount > 0 ? '+' : ''}${tx.amount}',
-                              style: TextStyle(
-                                fontFamily: MjFont.mono,
-                                fontSize: 13,
-                                color: tx.amount >= 0
-                                    ? MjColors.jade
-                                    : MjColors.error,
+                              Text(
+                                '${tx.amount > 0 ? '+' : ''}${tx.amount}',
+                                style: TextStyle(
+                                  fontFamily: MjFont.mono,
+                                  fontSize: 13,
+                                  color: tx.amount >= 0
+                                      ? MjColors.jade
+                                      : MjColors.error,
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
-                      ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
           ),
         ),
       ),
@@ -2349,7 +2374,6 @@ class _OptionGrid extends StatelessWidget {
   }
 }
 
-
 /// 积分定价与消耗（数据来自服务器 /rewards 汇总，不写死在界面里）。
 class _PricingBlock extends StatelessWidget {
   const _PricingBlock({required this.rewards});
@@ -2367,12 +2391,21 @@ class _PricingBlock extends StatelessWidget {
       ('本地解读', '免费'),
       ('快速解读', '${_n(r.quick)} 分'),
       ('完整解读', '${_n(r.full)} 分'),
-      ('紫微斗数', '×${_n(r.ziweiSurcharge)} ｜ 排盘 ${_n(r.ziweiChart)} · 快速 ${_n(r.ziweiQuick)} · 完整 ${_n(r.ziweiFull)}'),
-      ('双人合盘', '×${_n(r.hemingSurcharge)} ｜ 排盘 ${_n(r.hemingChart)} · 快速 ${_n(r.hemingQuick)} · 完整 ${_n(r.hemingFull)}'),
+      (
+        '紫微斗数',
+        '×${_n(r.ziweiSurcharge)} ｜ 排盘 ${_n(r.ziweiChart)} · 快速 ${_n(r.ziweiQuick)} · 完整 ${_n(r.ziweiFull)}',
+      ),
+      (
+        '双人合盘',
+        '×${_n(r.hemingSurcharge)} ｜ 排盘 ${_n(r.hemingChart)} · 快速 ${_n(r.hemingQuick)} · 完整 ${_n(r.hemingFull)}',
+      ),
       ('邮箱已验证', '${_n(r.discountRate * 10)} 折'),
       ('每日签到', '+${_n(r.checkinPoints)} 分'),
       ('邀请好友', '+${_n(r.referralBonus)} 分'),
-      ('音乐下载', '${_n(r.musicDownloadCost)} 分/首 ｜ 每日 ${r.musicDownloadDailyLimit} 首（今日 ${r.musicDownloadsToday}）'),
+      (
+        '音乐下载',
+        '${_n(r.musicDownloadCost)} 分/首 ｜ 每日 ${r.musicDownloadDailyLimit} 首（今日 ${r.musicDownloadsToday}）',
+      ),
     ];
     return Container(
       width: double.infinity,

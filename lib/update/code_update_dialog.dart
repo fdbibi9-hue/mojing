@@ -1,0 +1,264 @@
+/// 安装包更新提示。
+///
+/// 服务器 `/api/app/flutter-latest` 的 `codeVersion` / `versionCode`
+/// 高于当前安装包时弹出；用户点「前往下载」只会跳转系统默认浏览器，
+/// 不在应用内下载、也不在应用内安装 APK。覆盖安装保留原有数据。
+library;
+
+import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../design/tokens.dart';
+import '../remote/api_client.dart';
+import 'app_updater.dart';
+
+/// 显示安装包更新弹窗；同一版本由调用方决定是否自动提醒。
+Future<void> showCodeUpdateDialog(
+  BuildContext context,
+  UpdateManifest manifest,
+) async {
+  await AppUpdater.instance.markCodePrompted(manifest.codeVersion);
+  final current = await AppUpdater.instance.installedCodeVersion();
+  if (!context.mounted) return;
+  await showDialog<void>(
+    context: context,
+    barrierDismissible: true,
+    barrierColor: const Color(0xB3000000),
+    builder: (_) =>
+        CodeUpdateDialog(manifest: manifest, currentVersion: current),
+  );
+}
+
+class CodeUpdateDialog extends StatefulWidget {
+  const CodeUpdateDialog({
+    super.key,
+    required this.manifest,
+    required this.currentVersion,
+  });
+
+  final UpdateManifest manifest;
+  final String currentVersion;
+
+  @override
+  State<CodeUpdateDialog> createState() => _CodeUpdateDialogState();
+}
+
+class _CodeUpdateDialogState extends State<CodeUpdateDialog> {
+  bool _opening = false;
+  String? _error;
+
+  String get _downloadUrl {
+    final apk = widget.manifest.apkUrl?.trim() ?? '';
+    if (apk.isNotEmpty) return apk;
+    return '$mjApiBase/download.html';
+  }
+
+  Future<void> _openBrowser() async {
+    if (_opening) return;
+    setState(() {
+      _opening = true;
+      _error = null;
+    });
+    try {
+      final ok = await launchUrl(
+        Uri.parse(_downloadUrl),
+        mode: LaunchMode.externalApplication,
+      );
+      if (!mounted) return;
+      if (ok) {
+        Navigator.of(context).pop();
+      } else {
+        setState(() {
+          _opening = false;
+          _error = '未能打开系统浏览器，请手动访问官网下载页。';
+        });
+      }
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _opening = false;
+        _error = '未能打开系统浏览器，请手动访问官网下载页。';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final m = widget.manifest;
+    final notes = m.notes.trim().isEmpty ? '优化体验，修复已知问题。' : m.notes.trim();
+    final versionText = m.codeVersion.isEmpty ? '新版本' : 'v${m.codeVersion}';
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      surfaceTintColor: Colors.transparent,
+      insetPadding: const EdgeInsets.symmetric(horizontal: MjGrid.s5),
+      child: Container(
+        constraints: const BoxConstraints(maxWidth: 440),
+        decoration: BoxDecoration(
+          color: MjColors.inkRaised,
+          borderRadius: BorderRadius.circular(MjRadius.outer),
+          border: Border.all(color: MjColors.goldLine.withValues(alpha: 0.45)),
+          boxShadow: [
+            BoxShadow(
+              color: MjColors.shadowWarm,
+              blurRadius: 32,
+              offset: const Offset(0, 16),
+            ),
+          ],
+        ),
+        padding: const EdgeInsets.fromLTRB(24, 24, 24, 18),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'APP UPDATE / 新版本',
+              style: TextStyle(
+                fontFamily: MjFont.mono,
+                fontSize: 9,
+                letterSpacing: 1.8,
+                color: MjColors.goldLine,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              '发现新版本',
+              style: TextStyle(
+                fontFamily: MjFont.serif,
+                fontSize: 24,
+                letterSpacing: 1.2,
+                color: MjColors.textPrimary,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(MjRadius.pill),
+                    color: MjColors.goldBright.withValues(alpha: 0.12),
+                    border: Border.all(
+                      color: MjColors.goldLine.withValues(alpha: 0.35),
+                    ),
+                  ),
+                  child: Text(
+                    versionText,
+                    style: TextStyle(
+                      fontFamily: MjFont.mono,
+                      fontSize: 11,
+                      color: MjColors.goldBright,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  widget.currentVersion.isEmpty
+                      ? ''
+                      : '当前 v${widget.currentVersion}',
+                  style: TextStyle(
+                    fontFamily: MjFont.sans,
+                    fontSize: 11,
+                    color: MjColors.textMuted,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Container(
+              height: 1,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [
+                    MjColors.goldLine.withValues(alpha: 0.0),
+                    MjColors.goldLine.withValues(alpha: 0.35),
+                    MjColors.goldLine.withValues(alpha: 0.0),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 220),
+              child: SingleChildScrollView(
+                child: Text(
+                  notes,
+                  style: TextStyle(
+                    fontFamily: MjFont.sans,
+                    fontSize: 12.5,
+                    height: 1.8,
+                    color: MjColors.textSecondary,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+            Text(
+              '点击「前往下载」将打开系统默认浏览器下载安装包，覆盖安装保留原有数据。',
+              style: TextStyle(
+                fontFamily: MjFont.sans,
+                fontSize: 11,
+                height: 1.65,
+                color: MjColors.textMuted,
+              ),
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 10),
+              Text(
+                _error!,
+                style: TextStyle(
+                  fontFamily: MjFont.sans,
+                  fontSize: 11.5,
+                  color: MjColors.error,
+                ),
+              ),
+            ],
+            const SizedBox(height: 18),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                TextButton(
+                  onPressed: _opening
+                      ? null
+                      : () => Navigator.of(context).pop(),
+                  child: Text(
+                    '稍后',
+                    style: TextStyle(
+                      fontFamily: MjFont.sans,
+                      color: MjColors.textSecondary,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                ElevatedButton(
+                  onPressed: _opening ? null : _openBrowser,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: MjColors.goldBright,
+                    foregroundColor: MjColors.textOnGold,
+                    elevation: 0,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 18,
+                      vertical: 11,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(MjRadius.pill),
+                    ),
+                  ),
+                  child: Text(
+                    _opening ? '正在打开…' : '前往下载',
+                    style: const TextStyle(
+                      fontFamily: MjFont.sans,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

@@ -8,10 +8,10 @@
 library;
 
 /// 版本名，与 `pubspec.yaml` 的 `version:` 冒号前一致。
-const String kAppVersion = '2.2.3';
+const String kAppVersion = '2.2.4';
 
 /// 版本号（versionCode），与 `pubspec.yaml` 的 `+` 后一致。
-const int kAppBuildNumber = 2000023;
+const int kAppBuildNumber = 2000024;
 
 /// 所有出站请求统一的 UA。
 ///

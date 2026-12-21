@@ -34,6 +34,8 @@ import 'pages/knowledge_page.dart';
 import 'pages/profile_page.dart';
 import 'pages/vedic_page.dart';
 import 'startup/opening_page.dart';
+import 'update/app_updater.dart';
+import 'update/code_update_dialog.dart';
 import 'state/app_state.dart';
 import 'state/perf.dart';
 import 'widgets/bottom_nav.dart';
@@ -98,51 +100,56 @@ class MojingApp extends StatelessWidget {
           return MjPerfScope(
             flags: state.perfFlags,
             child: MaterialApp(
-        title: '墨荆',
-        debugShowCheckedModeBanner: false,
-        // 两套整体风格均由令牌动态生成：墨金深色 / 白色淡灰
-        theme: theme,
-        darkTheme: theme,
-        themeMode: state.themeStyle == MjThemeStyle.light
-            ? ThemeMode.light
-            : ThemeMode.dark,
-        builder: (context, child) {
-          // 部分机型（如 OnePlus Ace 3 Pro）系统字体放大到 1.8–2.0 倍时，
-          // 表单、页头和底部导航会被撑破或遮挡。全应用统一把字号倍率
-          // 限制在 1.3 以内（仍保留无障碍放大），再由各页做窄屏自适应。
-          final mq = MediaQuery.of(context);
-          final rawScale = mq.textScaler.scale(14) / 14;
-          final safeScale = rawScale.isFinite
-              ? rawScale.clamp(0.85, 1.3).toDouble()
-              : 1.0;
-          final clamped = mq.copyWith(
-            textScaler: TextScaler.linear(safeScale),
-          );
-          return MediaQuery(
-            data: clamped,
-            child: AnnotatedRegion<SystemUiOverlayStyle>(
-              value: SystemUiOverlayStyle(
-                statusBarColor: Colors.transparent,
-                statusBarIconBrightness:
-                    isInk ? Brightness.light : Brightness.dark,
-                statusBarBrightness:
-                    isInk ? Brightness.dark : Brightness.light,
-                systemNavigationBarColor: Colors.transparent,
-                systemNavigationBarIconBrightness:
-                    isInk ? Brightness.light : Brightness.dark,
-                systemNavigationBarDividerColor: Colors.transparent,
-              ),
-              child: MjLiquidRuntime(
-                animationsEnabled: state.perfFlags.animationsEnabled,
-                glowEnabled: state.perfFlags.glowEnabled,
-                tickMs: state.perfFlags.tier == PerfTier.extreme ? 33 : 40,
-                child: child ?? const SizedBox.shrink(),
-              ),
+              title: '墨荆',
+              debugShowCheckedModeBanner: false,
+              // 两套整体风格均由令牌动态生成：墨金深色 / 白色淡灰
+              theme: theme,
+              darkTheme: theme,
+              themeMode: state.themeStyle == MjThemeStyle.light
+                  ? ThemeMode.light
+                  : ThemeMode.dark,
+              builder: (context, child) {
+                // 部分机型（如 OnePlus Ace 3 Pro）系统字体放大到 1.8–2.0 倍时，
+                // 表单、页头和底部导航会被撑破或遮挡。全应用统一把字号倍率
+                // 限制在 1.3 以内（仍保留无障碍放大），再由各页做窄屏自适应。
+                final mq = MediaQuery.of(context);
+                final rawScale = mq.textScaler.scale(14) / 14;
+                final safeScale = rawScale.isFinite
+                    ? rawScale.clamp(0.85, 1.3).toDouble()
+                    : 1.0;
+                final clamped = mq.copyWith(
+                  textScaler: TextScaler.linear(safeScale),
+                );
+                return MediaQuery(
+                  data: clamped,
+                  child: AnnotatedRegion<SystemUiOverlayStyle>(
+                    value: SystemUiOverlayStyle(
+                      statusBarColor: Colors.transparent,
+                      statusBarIconBrightness: isInk
+                          ? Brightness.light
+                          : Brightness.dark,
+                      statusBarBrightness: isInk
+                          ? Brightness.dark
+                          : Brightness.light,
+                      systemNavigationBarColor: Colors.transparent,
+                      systemNavigationBarIconBrightness: isInk
+                          ? Brightness.light
+                          : Brightness.dark,
+                      systemNavigationBarDividerColor: Colors.transparent,
+                    ),
+                    child: MjLiquidRuntime(
+                      animationsEnabled: state.perfFlags.animationsEnabled,
+                      glowEnabled: state.perfFlags.glowEnabled,
+                      tickMs: state.perfFlags.tier == PerfTier.extreme
+                          ? 33
+                          : 40,
+                      child: child ?? const SizedBox.shrink(),
+                    ),
+                  ),
+                );
+              },
+              home: const _Bootstrap(),
             ),
-          );
-        },
-          home: const _Bootstrap(),
-        ),
           );
         },
       ),
@@ -161,6 +168,20 @@ class _Bootstrap extends StatefulWidget {
 class _BootstrapState extends State<_Bootstrap> {
   bool _entered = false;
 
+  void _handleOpeningFinished() {
+    setState(() => _entered = true);
+    _promptPendingCodeUpdate();
+  }
+
+  /// 开屏检查发现新版本后，进入主界面再弹窗，避免开屏动画截断提示。
+  Future<void> _promptPendingCodeUpdate() async {
+    await Future<void>.delayed(const Duration(milliseconds: 420));
+    if (!mounted) return;
+    final manifest = AppUpdater.instance.takePendingCodeUpdate();
+    if (manifest == null) return;
+    await showCodeUpdateDialog(context, manifest);
+  }
+
   @override
   Widget build(BuildContext context) {
     // 订阅 AppState：切换整体颜色风格时让主界面整棵树按新色板重建，
@@ -177,7 +198,7 @@ class _BootstrapState extends State<_Bootstrap> {
             )
           : OpeningPage(
               key: const ValueKey('opening'),
-              onFinished: () => setState(() => _entered = true),
+              onFinished: _handleOpeningFinished,
             ),
     );
   }
@@ -194,8 +215,9 @@ class RootShell extends StatefulWidget {
 }
 
 class _RootShellState extends State<RootShell> {
-  late final PageController _controller =
-      PageController(initialPage: widget.initialIndex);
+  late final PageController _controller = PageController(
+    initialPage: widget.initialIndex,
+  );
   late int _index = widget.initialIndex;
   bool _tabSynced = false;
 
@@ -298,16 +320,14 @@ class _RootShellState extends State<RootShell> {
                 lastCast: last == null
                     ? null
                     : '${last.year}-${last.month.toString().padLeft(2, '0')}-'
-                        '${last.day.toString().padLeft(2, '0')}'
-                        ' · ${last.gender == 'male' ? '男' : '女'}',
+                          '${last.day.toString().padLeft(2, '0')}'
+                          ' · ${last.gender == 'male' ? '男' : '女'}',
               ),
               CatalogPage(
                 onOpenShushu: (id) => _push(buildMethodPage(id)),
                 onOpenMainChart: _openMainChart,
               ),
-              KnowledgePage(
-                onOpenShushu: (id) => _push(buildMethodPage(id)),
-              ),
+              KnowledgePage(onOpenShushu: (id) => _push(buildMethodPage(id))),
               ComprehensivePage(
                 onOpenShushu: (id) => _push(buildMethodPage(id)),
               ),
