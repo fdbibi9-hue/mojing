@@ -27,15 +27,17 @@ import 'dart:io';
 
 import 'package:archive/archive.dart';
 import 'package:crypto/crypto.dart';
-import 'package:flutter/services.dart' show rootBundle;
 import 'package:mojing_hot_update/mojing_hot_update.dart' as hu;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../core/hot_text.dart';
 import '../app_version.dart';
 import '../remote/api_client.dart';
+
+export '../core/hot_text.dart' show readHotText;
 
 /// 更新阶段
 enum UpdatePhase {
@@ -154,7 +156,11 @@ class UpdateStatus {
 /// 单例，因为开屏只用一次；但如果"关于"页要手动检查，也复用同一实例，
 /// 避免两处逻辑各写一遍导致行为不一致。
 class AppUpdater {
-  AppUpdater._();
+  AppUpdater._() {
+    // 把更新层的资源目录注入 core，供 design/data 读取热更文本，
+    // 它们不再直接 import update 层。
+    registerHotResourceDirProvider(activeResourceDir);
+  }
 
   static final AppUpdater instance = AppUpdater._();
 
@@ -693,28 +699,6 @@ class AppUpdater {
     return false;
   }
 }
-
-/// 读取热更资源里的文本文件；热更没有该文件时回退到内置 assets。
-///
-/// 目前用于提示词与本地索引；知识库正文仍走服务器接口，
-/// 放进资源包只是为了让"断网时也能看到目录"。
-Future<String?> readHotText(String relativePath) async {
-  final dir = await AppUpdater.instance.activeResourceDir();
-  if (dir != null) {
-    final f = File(p.join(dir.path, relativePath));
-    if (await f.exists()) return f.readAsString();
-  }
-  try {
-    return await _readBundled(relativePath);
-  } catch (_) {
-    return null;
-  }
-}
-
-/// 读内置 assets。抽成独立函数，便于测试里替换，也避免调用方直接依赖 Bundle。
-Future<String?> _readBundled(String relativePath) => rootBundle.loadString(
-  relativePath.startsWith('assets/') ? relativePath : 'assets/$relativePath',
-);
 
 /// 清单 JSON 便于调试输出
 String debugManifest(UpdateManifest? m) =>

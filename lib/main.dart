@@ -25,6 +25,7 @@ import 'remote/api_client.dart' show isMjApiConfigured, mjApiBase;
 import 'design/tokens.dart';
 import 'widgets/music_mini.dart';
 import 'widgets/liquid_glass.dart';
+import 'pages/music_page.dart';
 import 'pages/bazi_page.dart';
 import 'pages/catalog_page.dart';
 import 'pages/chart_page.dart';
@@ -383,7 +384,7 @@ class _RootShellState extends State<RootShell> {
             ),
           ),
           // 音乐悬浮玻璃徽标：全局常驻，位于导航之上
-          const MusicBadge(),
+          MusicBadge(onOpenMusicPage: () => _push(const MusicPage())),
         ],
       ),
     );

@@ -9,7 +9,7 @@ library;
 
 import 'dart:convert';
 
-import '../update/app_updater.dart' show readHotText;
+import '../core/hot_text.dart' show readHotText;
 
 /// 一个流派：短名（UI 显示）+ 注入解读的视角说明
 class School {

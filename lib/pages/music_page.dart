@@ -14,7 +14,7 @@ import 'package:flutter/material.dart';
 import '../music/player_controller.dart';
 
 import '../design/tokens.dart';
-import '../remote/api_client.dart';
+import '../core/api_config.dart';
 import '../remote/music_api.dart';
 import '../state/app_state.dart';
 import '../widgets/page_shell.dart';

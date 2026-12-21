@@ -3,7 +3,7 @@
 /// 服务器：`GET/POST /api/cast-history`（按 x-auth-token 认人，存 data/cast-history/<userId>.json）。
 library;
 
-import '../state/stores.dart';
+import '../domain/models/cast_history.dart';
 import 'api_client.dart';
 
 class HistoryApi {

@@ -9,7 +9,7 @@ library;
 
 import 'dart:convert';
 
-import '../update/app_updater.dart' show readHotText;
+import '../core/hot_text.dart' show readHotText;
 
 class MethodNote {
   const MethodNote({required this.inputHint, required this.detail});

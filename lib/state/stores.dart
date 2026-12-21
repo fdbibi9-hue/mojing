@@ -8,6 +8,10 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../domain/models/cast_history.dart';
+
+export '../domain/models/cast_history.dart';
+
 class DraftStore {
   static const String _prefix = 'mj.draft.';
 
@@ -31,70 +35,6 @@ class DraftStore {
   static Future<void> clear(String key) async {
     final sp = await SharedPreferences.getInstance();
     await sp.remove('$_prefix$key');
-  }
-}
-
-/// 一条起课历史
-class CastHistoryEntry {
-  const CastHistoryEntry({
-    required this.method,
-    required this.title,
-    required this.headline,
-    required this.input,
-    required this.at,
-  });
-
-  final String method;
-  final String title;
-  final String headline;
-  final Map<String, dynamic> input;
-  final int at;
-
-  Map<String, dynamic> toJson() => {
-    'method': method,
-    'title': title,
-    'headline': headline,
-    'input': input,
-    'at': at,
-  };
-
-  static CastHistoryEntry? tryParse(dynamic json) {
-    if (json is! Map) return null;
-    final m = Map<String, dynamic>.from(json);
-    final method = '${m['method'] ?? ''}';
-    if (method.isEmpty) return null;
-    final input = m['input'] is Map
-        ? Map<String, dynamic>.from(m['input'] as Map)
-        : <String, dynamic>{};
-    return CastHistoryEntry(
-      method: method,
-      title: '${m['title'] ?? ''}',
-      headline: '${m['headline'] ?? ''}',
-      input: input,
-      at: (m['at'] as num?)?.toInt() ?? 0,
-    );
-  }
-}
-
-/// 回收站里的一条起课记录。
-class CastTrashEntry {
-  const CastTrashEntry({required this.entry, required this.deletedAt});
-
-  final CastHistoryEntry entry;
-
-  /// 删除时间（毫秒时间戳）
-  final int deletedAt;
-
-  Map<String, dynamic> toJson() => {'deletedAt': deletedAt, ...entry.toJson()};
-
-  static CastTrashEntry? tryParse(dynamic json) {
-    if (json is! Map) return null;
-    final e = CastHistoryEntry.tryParse(json);
-    if (e == null) return null;
-    return CastTrashEntry(
-      entry: e,
-      deletedAt: (json['deletedAt'] as num?)?.toInt() ?? 0,
-    );
   }
 }
 

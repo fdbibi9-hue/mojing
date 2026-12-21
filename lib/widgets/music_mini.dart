@@ -9,12 +9,15 @@ import 'package:flutter/material.dart';
 
 import '../design/tokens.dart';
 import '../music/player_controller.dart';
-import '../pages/music_page.dart';
 import 'liquid_glass.dart';
 
 /// 悬浮徽标。挂在主 Stack 顶层（MojingApp 内、底部导航之上）。
 class MusicBadge extends StatefulWidget {
-  const MusicBadge({super.key});
+  const MusicBadge({super.key, this.onOpenMusicPage});
+
+  /// 打开「搜索歌曲」页的回调，由应用入口注入（widget 层不直接依赖 pages 层）。
+  /// 不传时点击搜索入口只关闭面板，便于测试单独挂载。
+  final VoidCallback? onOpenMusicPage;
 
   @override
   State<MusicBadge> createState() => _MusicBadgeState();
@@ -29,9 +32,9 @@ class _MusicBadgeState extends State<MusicBadge> {
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
-      builder: (ctx) => const MjGlassSheet(
+      builder: (ctx) => MjGlassSheet(
         padding: EdgeInsets.zero,
-        child: _MusicPanel(),
+        child: _MusicPanel(onOpenMusicPage: widget.onOpenMusicPage),
       ),
     );
   }
@@ -106,7 +109,9 @@ class _MusicBadgeState extends State<MusicBadge> {
 // ── 展开面板 ────────────────────────────────────────────────
 
 class _MusicPanel extends StatelessWidget {
-  const _MusicPanel();
+  const _MusicPanel({this.onOpenMusicPage});
+
+  final VoidCallback? onOpenMusicPage;
 
   @override
   Widget build(BuildContext context) {
@@ -263,12 +268,9 @@ class _MusicPanel extends StatelessWidget {
           Center(
             child: GestureDetector(
               onTap: () {
-                // 先把 navigator 取出来再 pop：pop 之后这个 ctx 已失效，不能再拿来 push。
-                final nav = Navigator.of(ctx);
-                nav.pop();
-                nav.push(
-                  MaterialPageRoute(builder: (_) => const MusicPage()),
-                );
+                // 先关闭面板；页面跳转交给应用入口注入的回调，避免 widgets 反向依赖 pages。
+                Navigator.of(ctx).pop();
+                onOpenMusicPage?.call();
               },
               child: Text(
                 '搜索歌曲 →',

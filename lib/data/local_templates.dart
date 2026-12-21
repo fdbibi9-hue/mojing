@@ -10,7 +10,7 @@ import '../engine/bazi/bazi_engine.dart';
 import '../engine/iztro/constants.dart';
 import '../engine/types.dart';
 import '../engine/vedic/vedic_engine.dart';
-import '../update/app_updater.dart' show readHotText;
+import '../core/hot_text.dart' show readHotText;
 
 const String _tail = '【怎么读这份本地模板】'
     '本页由本地规则引擎按盘面结构自动拼出，不联网、不调用模型、不耗积分：'

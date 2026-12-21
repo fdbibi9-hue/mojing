@@ -10,7 +10,7 @@ library;
 
 import 'dart:convert';
 
-import '../update/app_updater.dart' show readHotText;
+import '../core/hot_text.dart' show readHotText;
 
 class MbtiQ {
   const MbtiQ(this.q, this.a, this.b, this.dim, this.aFirst);

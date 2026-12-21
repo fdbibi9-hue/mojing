@@ -15,7 +15,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:just_audio/just_audio.dart';
 
-import '../remote/api_client.dart';
+import '../core/api_config.dart';
 import '../remote/music_api.dart';
 
 class MusicPlayerController extends ChangeNotifier {

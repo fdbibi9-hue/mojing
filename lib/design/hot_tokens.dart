@@ -8,7 +8,7 @@ library;
 import 'dart:convert';
 import 'dart:ui' show Color;
 
-import '../update/app_updater.dart' show readHotText;
+import '../core/hot_text.dart' show readHotText;
 
 abstract final class MjHotTokens {
   static Map<String, dynamic> _data = const {};
