@@ -19,6 +19,16 @@ class MjChangelogEntry {
 
 const List<MjChangelogEntry> kChangelog = [
   MjChangelogEntry(
+    version: '2.2.5',
+    date: '2026-12-21',
+    title: '排盘记录确认删除 · 回收站',
+    items: [
+      '删除命盘记录、起课记录或批量删除前都会弹出确认框，明确提示是否删除',
+      '新增排盘记录回收站：删除后的记录先移入回收站，可逐条恢复或彻底删除',
+      '回收站只保存在本机，按账号区分，最多保留最近 200 条；清空回收站前同样会再次确认',
+    ],
+  ),
+  MjChangelogEntry(
     version: '2.2.4',
     date: '2026-12-21',
     title: '新版本自动提示 · 跳转系统浏览器下载',

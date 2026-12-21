@@ -51,12 +51,12 @@ class CastHistoryEntry {
   final int at;
 
   Map<String, dynamic> toJson() => {
-        'method': method,
-        'title': title,
-        'headline': headline,
-        'input': input,
-        'at': at,
-      };
+    'method': method,
+    'title': title,
+    'headline': headline,
+    'input': input,
+    'at': at,
+  };
 
   static CastHistoryEntry? tryParse(dynamic json) {
     if (json is! Map) return null;
@@ -76,12 +76,39 @@ class CastHistoryEntry {
   }
 }
 
+/// 回收站里的一条起课记录。
+class CastTrashEntry {
+  const CastTrashEntry({required this.entry, required this.deletedAt});
+
+  final CastHistoryEntry entry;
+
+  /// 删除时间（毫秒时间戳）
+  final int deletedAt;
+
+  Map<String, dynamic> toJson() => {'deletedAt': deletedAt, ...entry.toJson()};
+
+  static CastTrashEntry? tryParse(dynamic json) {
+    if (json is! Map) return null;
+    final e = CastHistoryEntry.tryParse(json);
+    if (e == null) return null;
+    return CastTrashEntry(
+      entry: e,
+      deletedAt: (json['deletedAt'] as num?)?.toInt() ?? 0,
+    );
+  }
+}
+
 class HistoryStore {
   static const String _key = 'mj.castHistory';
+  static const String _trashKey = 'mj.castHistoryTrash';
   static const int _max = 50;
+  static const int maxTrash = 200;
 
   /// 历史跟着账号走：登录用户按 userId 分桶，未登录落 guest
   static String _keyOf(String scope) => '$_key.$scope';
+  static String _trashKeyOf(String scope) => '$_trashKey.$scope';
+
+  static String entryKey(CastHistoryEntry e) => '${e.method}|${e.at}';
 
   static Future<List<CastHistoryEntry>> load({String scope = 'guest'}) async {
     final sp = await SharedPreferences.getInstance();
@@ -99,12 +126,17 @@ class HistoryStore {
     }
   }
 
-  static Future<void> add(CastHistoryEntry entry, {String scope = 'guest'}) async {
+  static Future<void> add(
+    CastHistoryEntry entry, {
+    String scope = 'guest',
+  }) async {
     final all = await load(scope: scope);
     final next = [entry, ...all].take(_max).toList();
     final sp = await SharedPreferences.getInstance();
     await sp.setString(
-        _keyOf(scope), jsonEncode([for (final e in next) e.toJson()]));
+      _keyOf(scope),
+      jsonEncode([for (final e in next) e.toJson()]),
+    );
   }
 
   /// 把云端历史并进本机：按 method + at 去重，时间倒序，最多 50 条。
@@ -114,36 +146,140 @@ class HistoryStore {
   }) async {
     if (incoming.isEmpty) return;
     final local = await load(scope: scope);
-    final seen = <String>{
-      for (final e in local) '${e.method}|${e.at}',
+    final trashKeys = <String>{
+      for (final t in await loadTrash(scope: scope)) entryKey(t.entry),
     };
+    final seen = <String>{for (final e in local) entryKey(e)};
     final merged = <CastHistoryEntry>[...local];
     for (final e in incoming) {
-      final k = '${e.method}|${e.at}';
+      final k = entryKey(e);
+      if (trashKeys.contains(k)) continue;
       if (seen.add(k)) merged.add(e);
     }
     merged.sort((a, b) => b.at.compareTo(a.at));
     final next = merged.take(_max).toList();
     final sp = await SharedPreferences.getInstance();
     await sp.setString(
-        _keyOf(scope), jsonEncode([for (final e in next) e.toJson()]));
+      _keyOf(scope),
+      jsonEncode([for (final e in next) e.toJson()]),
+    );
   }
 
   /// 删除一条起课记录（method + at 唯一确定一条）。
-  static Future<void> removeEntry(CastHistoryEntry entry,
-      {String scope = 'guest'}) async {
+  static Future<void> removeEntry(
+    CastHistoryEntry entry, {
+    String scope = 'guest',
+  }) async {
     await removeEntries([entry], scope: scope);
   }
 
-  /// 批量删除起课记录（只读写一次本地存储）。
-  static Future<void> removeEntries(Iterable<CastHistoryEntry> entries,
-      {String scope = 'guest'}) async {
-    final keys = {for (final e in entries) '${e.method}|${e.at}'};
+  /// 批量删除起课记录（默认移入回收站；toTrash=false 用于彻底删除）。
+  static Future<void> removeEntries(
+    Iterable<CastHistoryEntry> entries, {
+    String scope = 'guest',
+    bool toTrash = true,
+  }) async {
+    final keys = {for (final e in entries) entryKey(e)};
     if (keys.isEmpty) return;
-    final sp = await SharedPreferences.getInstance();
     final list = await load(scope: scope);
-    list.removeWhere((e) => keys.contains('${e.method}|${e.at}'));
-    await sp.setString(_keyOf(scope), jsonEncode(list.map((e) => e.toJson()).toList()));
+    final removed = list.where((e) => keys.contains(entryKey(e))).toList();
+    if (removed.isEmpty) return;
+    if (toTrash) {
+      final trash = await loadTrash(scope: scope);
+      final now = DateTime.now().millisecondsSinceEpoch;
+      final nextTrash = [
+        for (final e in removed) CastTrashEntry(entry: e, deletedAt: now),
+        ...trash.where((t) => !keys.contains(entryKey(t.entry))),
+      ];
+      await _saveTrash(nextTrash.take(maxTrash).toList(), scope: scope);
+    }
+    final next = list.where((e) => !keys.contains(entryKey(e))).toList();
+    await _save(next, scope: scope);
+  }
+
+  /// 读取回收站（按删除时间倒序，最多保留 [maxTrash] 条）。
+  static Future<List<CastTrashEntry>> loadTrash({
+    String scope = 'guest',
+  }) async {
+    final sp = await SharedPreferences.getInstance();
+    final raw = sp.getString(_trashKeyOf(scope));
+    if (raw == null || raw.isEmpty) return const [];
+    try {
+      final list = jsonDecode(raw);
+      if (list is! List) return const [];
+      return [
+        for (final e in list)
+          if (CastTrashEntry.tryParse(e) case final t?) t,
+      ];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  static Future<void> _save(
+    List<CastHistoryEntry> list, {
+    String scope = 'guest',
+  }) async {
+    final sp = await SharedPreferences.getInstance();
+    await sp.setString(
+      _keyOf(scope),
+      jsonEncode([for (final e in list) e.toJson()]),
+    );
+  }
+
+  static Future<void> _saveTrash(
+    List<CastTrashEntry> list, {
+    String scope = 'guest',
+  }) async {
+    final sp = await SharedPreferences.getInstance();
+    await sp.setString(
+      _trashKeyOf(scope),
+      jsonEncode([for (final e in list) e.toJson()]),
+    );
+  }
+
+  /// 从回收站恢复起课记录（按 at 时间倒序并回历史列表）。
+  static Future<void> restoreTrash(
+    Iterable<CastTrashEntry> entries, {
+    String scope = 'guest',
+  }) async {
+    final keys = {for (final e in entries) entryKey(e.entry)};
+    if (keys.isEmpty) return;
+    final trash = await loadTrash(scope: scope);
+    final picked = trash
+        .where((t) => keys.contains(entryKey(t.entry)))
+        .toList();
+    if (picked.isEmpty) return;
+    final active = await load(scope: scope);
+    final merged = <CastHistoryEntry>[
+      for (final t in picked) t.entry,
+      ...active.where((e) => !keys.contains(entryKey(e))),
+    ]..sort((a, b) => b.at.compareTo(a.at));
+    await _save(merged.take(_max).toList(), scope: scope);
+    await _saveTrash(
+      trash.where((t) => !keys.contains(entryKey(t.entry))).toList(),
+      scope: scope,
+    );
+  }
+
+  /// 彻底删除回收站中的记录（不可恢复）。
+  static Future<void> purgeTrash(
+    Iterable<CastTrashEntry> entries, {
+    String scope = 'guest',
+  }) async {
+    final keys = {for (final e in entries) entryKey(e.entry)};
+    if (keys.isEmpty) return;
+    final trash = await loadTrash(scope: scope);
+    await _saveTrash(
+      trash.where((t) => !keys.contains(entryKey(t.entry))).toList(),
+      scope: scope,
+    );
+  }
+
+  /// 清空回收站。
+  static Future<void> emptyTrash({String scope = 'guest'}) async {
+    final sp = await SharedPreferences.getInstance();
+    await sp.remove(_trashKeyOf(scope));
   }
 
   static Future<void> clear({String scope = 'guest'}) async {
@@ -151,7 +287,6 @@ class HistoryStore {
     await sp.remove(_keyOf(scope));
   }
 }
-
 
 /// 一条 AI 解读历史（本地保存，按账号分桶）。
 class AiHistoryEntry {
@@ -187,14 +322,14 @@ class AiHistoryEntry {
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'method': method,
-        'title': title,
-        'mode': mode,
-        'text': text,
-        'at': at,
-        if (model != null) 'model': model,
-      };
+    'id': id,
+    'method': method,
+    'title': title,
+    'mode': mode,
+    'text': text,
+    'at': at,
+    if (model != null) 'model': model,
+  };
 
   static AiHistoryEntry? tryParse(dynamic json) {
     if (json is! Map) return null;
@@ -262,7 +397,9 @@ class AiHistoryStore {
     final next = [e, ...all].take(max).toList();
     final sp = await SharedPreferences.getInstance();
     await sp.setString(
-        _keyOf(scope), jsonEncode([for (final x in next) x.toJson()]));
+      _keyOf(scope),
+      jsonEncode([for (final x in next) x.toJson()]),
+    );
     return e;
   }
 
@@ -271,7 +408,9 @@ class AiHistoryStore {
     final next = all.where((e) => e.id != id).toList();
     final sp = await SharedPreferences.getInstance();
     await sp.setString(
-        _keyOf(scope), jsonEncode([for (final x in next) x.toJson()]));
+      _keyOf(scope),
+      jsonEncode([for (final x in next) x.toJson()]),
+    );
   }
 
   static Future<void> clear({String scope = 'guest'}) async {

@@ -11,7 +11,7 @@
 - 官网：<https://shushu.cyou>
 - 官方邮箱：support@shushu.cyou
 - 官方 QQ：2629932694　·　QQ 群：586147774
-- 当前版本：`2.2.4`（versionCode `2000024`）
+- 当前版本：`2.2.5`（versionCode `2000025`）
 - 平台：Android（Flutter 原生客户端，非 WebView 套壳）
 - 包名：`com.mojing.app`
 

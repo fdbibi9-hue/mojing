@@ -19,6 +19,7 @@ import '../state/stores.dart';
 import '../widgets/liquid_glass.dart';
 import '../widgets/surface.dart';
 import 'model_intro_page.dart';
+import 'trash_page.dart';
 import 'methods/method_pages.dart';
 
 class HomePage extends StatelessWidget {
@@ -92,9 +93,7 @@ class HomePage extends StatelessWidget {
               const _ModelIntro(),
               const SizedBox(height: MjGrid.s8),
               // 03 排盘记录
-              _RecordsSection(
-                onOpenBirth: (b) => onOpenLastChart?.call(b),
-              ),
+              _RecordsSection(onOpenBirth: (b) => onOpenLastChart?.call(b)),
               const SizedBox(height: MjGrid.s10),
               const _CraftNote(),
             ],
@@ -288,19 +287,19 @@ class _ThreePansState extends State<_ThreePans> {
   bool _othersOpen = false;
 
   static _PanItem get _ziwei => _PanItem(
-        kind: 'ziwei',
-        ordinal: '00',
-        name: '紫微斗数',
-        latin: 'ZIWEI DOUSHU',
-        brief: '十二宫垣、十四主星，以命身二宫定格局',
-        accent: MjColors.goldBright,
-      );
+    kind: 'ziwei',
+    ordinal: '00',
+    name: '紫微斗数',
+    latin: 'ZIWEI DOUSHU',
+    brief: '十二宫垣、十四主星，以命身二宫定格局',
+    accent: MjColors.goldBright,
+  );
 
   /// 其余命类（东玄 / 西玄），按目录顺序
   List<MjSystemEntry> get _others => [
-        for (final e in kSystems)
-          if (e.pillar == MjPillar.ming && e.id != 'east-ming-ziwei') e,
-      ];
+    for (final e in kSystems)
+      if (e.pillar == MjPillar.ming && e.id != 'east-ming-ziwei') e,
+  ];
 
   @override
   Widget build(BuildContext context) {
@@ -386,11 +385,7 @@ class _OtherRow extends StatelessWidget {
                 ],
               ),
             ),
-            Icon(
-              Icons.chevron_right,
-              size: 16,
-              color: MjColors.textMuted,
-            ),
+            Icon(Icons.chevron_right, size: 16, color: MjColors.textMuted),
           ],
         ),
       ),
@@ -446,7 +441,11 @@ class _PanRow extends StatelessWidget {
             ),
           ),
           const SizedBox(width: MjGrid.s3),
-          Container(width: 1, height: 34, color: MjColors.goldLine.withAlpha(0x33)),
+          Container(
+            width: 1,
+            height: 34,
+            color: MjColors.goldLine.withAlpha(0x33),
+          ),
           const SizedBox(width: MjGrid.s4),
           Expanded(
             child: Column(
@@ -498,8 +497,11 @@ class _PanRow extends StatelessWidget {
             ),
           ),
           const SizedBox(width: MjGrid.s2),
-          Icon(Icons.chevron_right,
-              size: 18, color: item.accent.withValues(alpha: 0.7)),
+          Icon(
+            Icons.chevron_right,
+            size: 18,
+            color: item.accent.withValues(alpha: 0.7),
+          ),
         ],
       ),
     );
@@ -515,9 +517,9 @@ class _ModelIntro extends StatelessWidget {
     return MjGlassCard(
       tint: MjColors.liquidGold,
       padding: const EdgeInsets.all(MjGrid.s5),
-      onTap: () => Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => const ModelIntroPage()),
-      ),
+      onTap: () =>
+          Navigator.of(context)
+              .push(MaterialPageRoute(builder: (_) => const ModelIntroPage())),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -555,8 +557,7 @@ class _ModelIntro extends StatelessWidget {
                   ),
                 ),
               ),
-              Icon(Icons.chevron_right,
-                  size: 18, color: MjColors.goldLine),
+              Icon(Icons.chevron_right, size: 18, color: MjColors.goldLine),
             ],
           ),
           const SizedBox(height: MjGrid.s3),
@@ -577,8 +578,10 @@ class _ModelIntro extends StatelessWidget {
             children: [
               for (final t in kModelTiers)
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(MjRadius.pill),
                     border: Border.all(
@@ -634,6 +637,9 @@ class _RecordsSectionState extends State<_RecordsSection> {
   bool _selecting = false;
   final Set<String> _selected = {};
 
+  /// 起课记录回收站条数（命盘回收站条数由 AppState 通知刷新）
+  int _castTrashCount = 0;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -641,6 +647,17 @@ class _RecordsSectionState extends State<_RecordsSection> {
     if (_scope != scope || _castsFuture == null) {
       _scope = scope;
       _castsFuture = HistoryStore.load(scope: scope);
+      _loadCastTrashCount();
+    }
+  }
+
+  Future<void> _loadCastTrashCount() async {
+    try {
+      final list = await HistoryStore.loadTrash(scope: _scope ?? 'guest');
+      if (!mounted) return;
+      setState(() => _castTrashCount = list.length);
+    } catch (_) {
+      // 测试/异常环境拿不到本地存储时按空回收站处理，不影响主页渲染
     }
   }
 
@@ -660,10 +677,26 @@ class _RecordsSectionState extends State<_RecordsSection> {
 
   String _keyOfCast(CastHistoryEntry c) => 'c:${c.method}|${c.at}';
 
-  void _reloadCasts() {
-    setState(() {
-      _castsFuture = HistoryStore.load(scope: _scope ?? 'guest');
-    });
+  Future<void> _reloadCasts() async {
+    final scope = _scope ?? 'guest';
+    try {
+      final casts = await HistoryStore.load(scope: scope);
+      final trash = await HistoryStore.loadTrash(scope: scope);
+      if (!mounted) return;
+      setState(() {
+        _castsFuture = Future.value(casts);
+        _castTrashCount = trash.length;
+      });
+    } catch (_) {
+      // 本地存储不可用时保留当前列表
+    }
+  }
+
+  Future<void> _openTrash() async {
+    await Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => const TrashPage()));
+    if (!mounted) return;
+    await _reloadCasts();
   }
 
   void _toggleSelecting() {
@@ -732,8 +765,7 @@ class _RecordsSectionState extends State<_RecordsSection> {
               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 7),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(MjRadius.outer),
-                side: BorderSide(
-                    color: MjColors.error.withValues(alpha: 0.45)),
+                side: BorderSide(color: MjColors.error.withValues(alpha: 0.45)),
               ),
             ),
             child: Text(
@@ -756,23 +788,25 @@ class _RecordsSectionState extends State<_RecordsSection> {
     final state = AppScope.of(context);
     final ok = await _confirmDelete(
       title: '删除排盘记录',
-      message: '确定删除这条排盘记录吗？删除后无法恢复。',
+      message: '确认要删除这条排盘记录吗？删除后将移入回收站，可在回收站恢复。',
     );
     if (!ok) return;
     await state.removeHistory(b);
+    if (!mounted) return;
+    setState(() => _selected.remove(_keyOfBirth(b)));
   }
 
   Future<void> _deleteSingleCast(CastHistoryEntry c) async {
     final scope = _scope ?? 'guest';
     final ok = await _confirmDelete(
       title: '删除起课记录',
-      message: '确定删除这条起课记录吗？删除后无法恢复。',
+      message: '确认要删除这条起课记录吗？删除后将移入回收站，可在回收站恢复。',
     );
     if (!ok) return;
     await HistoryStore.removeEntry(c, scope: scope);
     if (!mounted) return;
     setState(() => _selected.remove(_keyOfCast(c)));
-    _reloadCasts();
+    await _reloadCasts();
   }
 
   Future<void> _deleteSelected(
@@ -781,15 +815,17 @@ class _RecordsSectionState extends State<_RecordsSection> {
   ) async {
     final state = AppScope.of(context);
     final scope = _scope ?? 'guest';
-    final pickedBirths =
-        births.where((b) => _selected.contains(_keyOfBirth(b))).toList();
-    final pickedCasts =
-        casts.where((c) => _selected.contains(_keyOfCast(c))).toList();
+    final pickedBirths = births
+        .where((b) => _selected.contains(_keyOfBirth(b)))
+        .toList();
+    final pickedCasts = casts
+        .where((c) => _selected.contains(_keyOfCast(c)))
+        .toList();
     final n = pickedBirths.length + pickedCasts.length;
     if (n == 0) return;
     final ok = await _confirmDelete(
       title: '批量删除记录',
-      message: '确定删除所选的 $n 条排盘记录吗？删除后无法恢复。',
+      message: '确认要删除所选的 $n 条排盘记录吗？删除后将移入回收站，可在回收站恢复。',
     );
     if (!ok || !mounted) return;
     if (pickedBirths.isNotEmpty) {
@@ -802,14 +838,15 @@ class _RecordsSectionState extends State<_RecordsSection> {
     setState(() {
       _selected.clear();
       _selecting = false;
-      _castsFuture = HistoryStore.load(scope: scope);
     });
+    await _reloadCasts();
   }
 
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
     final births = state.history;
+    final trashCount = state.historyTrash.length + _castTrashCount;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -818,6 +855,32 @@ class _RecordsSectionState extends State<_RecordsSection> {
           children: [
             const MjSectionTitle(index: '03', title: '排盘记录'),
             const Spacer(),
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: _openTrash,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.delete_sweep_outlined,
+                      size: 15,
+                      color: MjColors.goldBright,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      trashCount > 0 ? '回收站 $trashCount' : '回收站',
+                      style: TextStyle(
+                        fontFamily: MjFont.sans,
+                        fontSize: 11.5,
+                        color: MjColors.goldBright,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ],
         ),
         const SizedBox(height: MjGrid.s4),
@@ -859,8 +922,7 @@ class _RecordsSectionState extends State<_RecordsSection> {
                     _search.clear();
                     setState(() => _query = '');
                   },
-                  child: Icon(Icons.close,
-                      size: 15, color: MjColors.textMuted),
+                  child: Icon(Icons.close, size: 15, color: MjColors.textMuted),
                 ),
             ],
           ),
@@ -881,9 +943,10 @@ class _RecordsSectionState extends State<_RecordsSection> {
             }).toList();
             final filteredCasts = casts.where((c) {
               if (q.isEmpty) return true;
-              final text = '${c.title} ${c.headline} '
-                      '${c.input['name'] ?? ''} ${c.input['question'] ?? ''}'
-                  .toLowerCase();
+              final text =
+                  '${c.title} ${c.headline} '
+                          '${c.input['name'] ?? ''} ${c.input['question'] ?? ''}'
+                      .toLowerCase();
               return text.contains(q);
             }).toList();
             // 清理已被删除 / 被搜索过滤掉的选择项
@@ -909,8 +972,7 @@ class _RecordsSectionState extends State<_RecordsSection> {
             }
             final allSelected =
                 visibleKeys.isNotEmpty && visibleKeys.every(_selected.contains);
-            final selectedCount =
-                visibleKeys.where(_selected.contains).length;
+            final selectedCount = visibleKeys.where(_selected.contains).length;
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -935,7 +997,9 @@ class _RecordsSectionState extends State<_RecordsSection> {
                         onTap: _toggleSelecting,
                         child: Padding(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 4, vertical: 4),
+                            horizontal: 4,
+                            vertical: 4,
+                          ),
                           child: Text(
                             _selecting ? '完成' : '批量删除',
                             style: TextStyle(
@@ -971,8 +1035,8 @@ class _RecordsSectionState extends State<_RecordsSection> {
                               : '删除所选',
                           destructive: true,
                           enabled: selectedCount > 0,
-                          onTap: () => _deleteSelected(
-                              filteredBirths, filteredCasts),
+                          onTap: () =>
+                              _deleteSelected(filteredBirths, filteredCasts),
                         ),
                       ],
                     ),
@@ -989,9 +1053,9 @@ class _RecordsSectionState extends State<_RecordsSection> {
                     selected: _selected.contains(_keyOfBirth(b)),
                     onTap: _selecting
                         ? () => setState(() {
-                              final k = _keyOfBirth(b);
-                              if (!_selected.remove(k)) _selected.add(k);
-                            })
+                            final k = _keyOfBirth(b);
+                            if (!_selected.remove(k)) _selected.add(k);
+                          })
                         : () => widget.onOpenBirth(b),
                     onToggle: () => setState(() {
                       final k = _keyOfBirth(b);
@@ -1012,14 +1076,14 @@ class _RecordsSectionState extends State<_RecordsSection> {
                     selected: _selected.contains(_keyOfCast(c)),
                     onTap: _selecting
                         ? () => setState(() {
-                              final k = _keyOfCast(c);
-                              if (!_selected.remove(k)) _selected.add(k);
-                            })
+                            final k = _keyOfCast(c);
+                            if (!_selected.remove(k)) _selected.add(k);
+                          })
                         : () => Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => buildMethodPage(c.method),
-                              ),
+                            MaterialPageRoute(
+                              builder: (_) => buildMethodPage(c.method),
                             ),
+                          ),
                     onToggle: () => setState(() {
                       final k = _keyOfCast(c);
                       if (!_selected.remove(k)) _selected.add(k);
@@ -1138,7 +1202,9 @@ class _RecordTile extends StatelessWidget {
                       const SizedBox(width: 6),
                       Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 6, vertical: 1),
+                          horizontal: 6,
+                          vertical: 1,
+                        ),
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(MjRadius.pill),
                           border: Border.all(
@@ -1182,9 +1248,7 @@ class _RecordTile extends StatelessWidget {
                         ? Icons.check_circle_rounded
                         : Icons.radio_button_unchecked,
                     size: 20,
-                    color: selected
-                        ? MjColors.goldBright
-                        : MjColors.textMuted,
+                    color: selected ? MjColors.goldBright : MjColors.textMuted,
                   ),
                 ),
               )

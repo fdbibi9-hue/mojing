@@ -25,13 +25,21 @@ import '../remote/history_api.dart';
 import 'stores.dart';
 import 'perf.dart';
 
+/// 回收站里的一条命盘出生档案。
+class BirthTrashEntry {
+  const BirthTrashEntry({required this.birth, required this.deletedAt});
+
+  final BirthInfo birth;
+
+  /// 删除时间（毫秒时间戳）
+  final int deletedAt;
+}
+
 /// 应用状态
 class AppState extends ChangeNotifier {
-  AppState({
-    LunarBridge? lunar,
-    AuthApi auth = const AuthApi(),
-  })  : lunar = lunar ?? defaultLunarBridge,
-        _auth = auth;
+  AppState({LunarBridge? lunar, AuthApi auth = const AuthApi()})
+    : lunar = lunar ?? defaultLunarBridge,
+      _auth = auth;
 
   /// 农历桥接（引擎统一入口，页面不要自己 new）
   final LunarBridge lunar;
@@ -60,9 +68,13 @@ class AppState extends ChangeNotifier {
   // ---- 历史与上次排盘 ----
   List<BirthInfo> _history = const [];
   BirthInfo? _lastBirth;
+  List<BirthTrashEntry> _historyTrash = const [];
 
   List<BirthInfo> get history => List.unmodifiable(_history);
   BirthInfo? get lastBirth => _lastBirth;
+  List<BirthTrashEntry> get historyTrash => List.unmodifiable(_historyTrash);
+
+  static const int maxHistoryTrash = 200;
 
   // ---- 合盘结果（综合页其余四项的解锁条件）----
   bool _synastryDone = false;
@@ -128,12 +140,12 @@ class AppState extends ChangeNotifier {
   }
 
   PerfFlags get perfFlags => PerfFlags(
-        tier: perfTier,
-        fps: fps,
-        glass: _glass,
-        detectedTier: _profile?.tier,
-        isAuto: _perfOverride == 'auto',
-      );
+    tier: perfTier,
+    fps: fps,
+    glass: _glass,
+    detectedTier: _profile?.tier,
+    isAuto: _perfOverride == 'auto',
+  );
 
   /// 兼容旧字段：低三档即「低配」
   bool get lowQuality => perfTier.index <= PerfTier.low.index;
@@ -165,7 +177,8 @@ class AppState extends ChangeNotifier {
       if (rawGlass != null && rawGlass.isNotEmpty) {
         try {
           final j = jsonDecode(rawGlass);
-          if (j is Map) _glass = GlassSettings.fromJson(Map<String, dynamic>.from(j));
+          if (j is Map)
+            _glass = GlassSettings.fromJson(Map<String, dynamic>.from(j));
         } catch (_) {
           // 坏 JSON 用默认值
         }
@@ -191,6 +204,10 @@ class AppState extends ChangeNotifier {
       final rawLast = sp.getString('mj.lastBirth');
       if (rawLast != null && rawLast.isNotEmpty) {
         _lastBirth = _decodeBirth(jsonDecode(rawLast));
+      }
+      final rawTrash = sp.getString('mj.historyTrash');
+      if (rawTrash != null && rawTrash.isNotEmpty) {
+        _historyTrash = _decodeHistoryTrash(rawTrash);
       }
 
       // 有 token 就补一次账户信息；失败不踢人（可能只是离线）
@@ -295,13 +312,12 @@ class AppState extends ChangeNotifier {
     required String email,
     required String code,
     required String password,
-  }) =>
-      _auth.resetPasswordCode(email: email, code: code, password: password);
+  }) => _auth.resetPasswordCode(email: email, code: code, password: password);
 
   /// 注册前发送邮箱验证码
   Future<({String message, int expiresMinutes})> sendRegisterCode(
-          String email) =>
-      _auth.sendRegisterCode(email);
+    String email,
+  ) => _auth.sendRegisterCode(email);
 
   /// 刷新账户与积分
   Future<void> refreshUser() async {
@@ -378,24 +394,52 @@ class AppState extends ChangeNotifier {
       'mj.history',
       jsonEncode(_history.map(_encodeBirth).toList()),
     );
+    // 同一人重新排盘后，回收站里旧的同人记录不再重复保留
+    if (_historyTrash.any((e) => _birthKey(e.birth) == key)) {
+      _historyTrash = _historyTrash
+          .where((e) => _birthKey(e.birth) != key)
+          .toList();
+      await _persistHistoryTrash();
+    }
     notifyListeners();
   }
 
+  Future<void> _persistHistoryTrash() async {
+    await _prefs?.setString(
+      'mj.historyTrash',
+      jsonEncode([
+        for (final e in _historyTrash)
+          {'deletedAt': e.deletedAt, 'birth': _encodeBirth(e.birth)},
+      ]),
+    );
+  }
+
   Future<void> clearHistory() async {
-    _history = const [];
+    if (_history.isNotEmpty) {
+      await removeHistories(List<BirthInfo>.from(_history));
+    }
     _lastBirth = null;
-    await _prefs?.remove('mj.history');
     await _prefs?.remove('mj.lastBirth');
     notifyListeners();
   }
 
-  /// 删除一条排盘记录（按同一人 key 匹配）；若删的是上次排盘，顺延到最新一条。
+  /// 删除一条排盘记录（按同一人 key 匹配，移入回收站）；若删的是上次排盘，顺延到最新一条。
   Future<void> removeHistory(BirthInfo birth) => removeHistories([birth]);
 
-  /// 批量删除排盘记录；若上次排盘被删，顺延到剩余最新一条。
+  /// 批量删除排盘记录（移入回收站）；若上次排盘被删，顺延到剩余最新一条。
   Future<void> removeHistories(Iterable<BirthInfo> births) async {
     final keys = births.map(_birthKey).toSet();
     if (keys.isEmpty) return;
+    final removed = _history.where((b) => keys.contains(_birthKey(b))).toList();
+    if (removed.isEmpty) return;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final nextTrash = <BirthTrashEntry>[
+      for (final b in removed) BirthTrashEntry(birth: b, deletedAt: now),
+      ..._historyTrash.where((e) => !keys.contains(_birthKey(e.birth))),
+    ];
+    _historyTrash = nextTrash.take(maxHistoryTrash).toList();
+    await _persistHistoryTrash();
+
     final next = _history.where((b) => !keys.contains(_birthKey(b))).toList();
     _history = next;
     if (_lastBirth != null && keys.contains(_birthKey(_lastBirth!))) {
@@ -404,13 +448,65 @@ class AppState extends ChangeNotifier {
         await _prefs?.remove('mj.lastBirth');
       } else {
         await _prefs?.setString(
-            'mj.lastBirth', jsonEncode(_encodeBirth(_lastBirth!)));
+          'mj.lastBirth',
+          jsonEncode(_encodeBirth(_lastBirth!)),
+        );
       }
     }
     await _prefs?.setString(
       'mj.history',
       jsonEncode(_history.map(_encodeBirth).toList()),
     );
+    notifyListeners();
+  }
+
+  /// 从回收站恢复命盘记录；恢复后回到历史列表最前，并保留原来的出生信息。
+  Future<void> restoreHistoryTrash(Iterable<BirthTrashEntry> entries) async {
+    final keys = entries.map((e) => _birthKey(e.birth)).toSet();
+    if (keys.isEmpty) return;
+    final picked = _historyTrash
+        .where((e) => keys.contains(_birthKey(e.birth)))
+        .toList();
+    if (picked.isEmpty) return;
+    final restored = [for (final e in picked) e.birth];
+    _history = [
+      ...restored,
+      ..._history.where((b) => !keys.contains(_birthKey(b))),
+    ];
+    if (_history.length > 50) _history = _history.sublist(0, 50);
+    _historyTrash = _historyTrash
+        .where((e) => !keys.contains(_birthKey(e.birth)))
+        .toList();
+    _lastBirth ??= _history.isEmpty ? null : _history.first;
+    await _prefs?.setString(
+      'mj.history',
+      jsonEncode(_history.map(_encodeBirth).toList()),
+    );
+    if (_lastBirth != null) {
+      await _prefs?.setString(
+        'mj.lastBirth',
+        jsonEncode(_encodeBirth(_lastBirth!)),
+      );
+    }
+    await _persistHistoryTrash();
+    notifyListeners();
+  }
+
+  /// 彻底删除回收站中的命盘记录（不可恢复）。
+  Future<void> purgeHistoryTrash(Iterable<BirthTrashEntry> entries) async {
+    final keys = entries.map((e) => _birthKey(e.birth)).toSet();
+    if (keys.isEmpty) return;
+    _historyTrash = _historyTrash
+        .where((e) => !keys.contains(_birthKey(e.birth)))
+        .toList();
+    await _persistHistoryTrash();
+    notifyListeners();
+  }
+
+  /// 清空命盘记录回收站。
+  Future<void> emptyHistoryTrash() async {
+    _historyTrash = const [];
+    await _persistHistoryTrash();
     notifyListeners();
   }
 
@@ -488,24 +584,24 @@ class AppState extends ChangeNotifier {
       '${b.year}-${b.month}-${b.day}-${b.hour}-${b.gender}';
 
   static Map<String, dynamic> _encodeBirth(BirthInfo b) => {
-        'y': b.year,
-        'm': b.month,
-        'd': b.day,
-        'h': b.hour,
-        'g': b.gender,
-        if (b.name != null) 'n': b.name,
-        if (b.province != null) 'prov': b.province,
-        if (b.longitude != null) 'lon': b.longitude,
-        if (b.city != null) 'city': b.city,
-        if (b.origInput != null)
-          'orig': {
-            'y': b.origInput!.year,
-            'm': b.origInput!.month,
-            'd': b.origInput!.day,
-            'h': b.origInput!.clockHour,
-            'min': b.origInput!.clockMinute,
-          },
-      };
+    'y': b.year,
+    'm': b.month,
+    'd': b.day,
+    'h': b.hour,
+    'g': b.gender,
+    if (b.name != null) 'n': b.name,
+    if (b.province != null) 'prov': b.province,
+    if (b.longitude != null) 'lon': b.longitude,
+    if (b.city != null) 'city': b.city,
+    if (b.origInput != null)
+      'orig': {
+        'y': b.origInput!.year,
+        'm': b.origInput!.month,
+        'd': b.origInput!.day,
+        'h': b.origInput!.clockHour,
+        'min': b.origInput!.clockMinute,
+      },
+  };
 
   static BirthInfo? _decodeBirth(dynamic json) {
     if (json is! Map) return null;
@@ -552,15 +648,34 @@ class AppState extends ChangeNotifier {
       return const [];
     }
   }
+
+  static List<BirthTrashEntry> _decodeHistoryTrash(String raw) {
+    try {
+      final list = jsonDecode(raw);
+      if (list is! List) return const [];
+      final out = <BirthTrashEntry>[];
+      for (final e in list) {
+        if (e is! Map) continue;
+        final b = _decodeBirth(e['birth']);
+        if (b == null) continue;
+        out.add(
+          BirthTrashEntry(
+            birth: b,
+            deletedAt: (e['deletedAt'] as num?)?.toInt() ?? 0,
+          ),
+        );
+      }
+      return out;
+    } catch (_) {
+      return const [];
+    }
+  }
 }
 
 /// 把 [AppState] 挂到树上。
 class AppScope extends InheritedNotifier<AppState> {
-  const AppScope({
-    super.key,
-    required AppState state,
-    required super.child,
-  }) : super(notifier: state);
+  const AppScope({super.key, required AppState state, required super.child})
+    : super(notifier: state);
 
   static AppState of(BuildContext context) {
     final scope = context.dependOnInheritedWidgetOfExactType<AppScope>();
@@ -570,8 +685,7 @@ class AppScope extends InheritedNotifier<AppState> {
 
   /// 读取但不订阅（在 initState / 回调里用）
   static AppState read(BuildContext context) {
-    final scope =
-        context.getInheritedWidgetOfExactType<AppScope>();
+    final scope = context.getInheritedWidgetOfExactType<AppScope>();
     assert(scope != null, 'AppScope 未挂载');
     return scope!.notifier!;
   }

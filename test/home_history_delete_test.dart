@@ -13,7 +13,10 @@ import 'package:mojing_app/state/app_state.dart';
 import 'package:mojing_app/state/stores.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-Future<AppState> _pumpHome(WidgetTester tester, {required void Function() onOpened}) async {
+Future<AppState> _pumpHome(
+  WidgetTester tester, {
+  required void Function() onOpened,
+}) async {
   SharedPreferences.setMockInitialValues({});
   tester.view.physicalSize = const Size(1080, 2400);
   tester.view.devicePixelRatio = 1.0;
@@ -104,9 +107,24 @@ void main() {
     expect(find.text('删除起课记录'), findsOneWidget);
     await tester.tap(find.text('确认删除'));
     await tester.pumpAndSettle();
-    expect(await HistoryStore.load(scope: 'guest'), isEmpty,
-        reason: '确认后起课记录应被删除');
+    expect(
+      await HistoryStore.load(scope: 'guest'),
+      isEmpty,
+      reason: '确认后起课记录应被删除',
+    );
     expect(opened, 0, reason: '删除起课记录也不应误触打开命盘');
+
+    // 删除后进入回收站，两条记录都在，可恢复
+    expect(find.text('回收站 2'), findsOneWidget);
+    await tester.tap(find.text('回收站 2'));
+    await tester.pumpAndSettle();
+    expect(find.text('回收站'), findsOneWidget);
+    expect(find.text('命盘记录'), findsOneWidget);
+    expect(find.text('起课记录'), findsOneWidget);
+    expect(find.text('恢复'), findsNWidgets(2));
+    await tester.tap(find.text('恢复').first);
+    await tester.pumpAndSettle();
+    expect(state.history, hasLength(1), reason: '回收站恢复后命盘记录回到主页列表');
   });
 
   testWidgets('主页排盘记录：批量删除支持全选与单选，删除前弹确认', (tester) async {
