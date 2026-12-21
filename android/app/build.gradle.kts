@@ -15,6 +15,21 @@ if (keystoreFile.exists()) {
     FileInputStream(keystoreFile).use { keystoreProperties.load(it) }
 }
 
+// 2.2.7 双包：按 Flutter --target-platform 参数决定只打包对应 ABI 的预编译原生库。
+val targetPlatforms = (project.findProperty("target-platform") as String?)
+    ?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() } ?: emptyList()
+val keepArm64 = targetPlatforms.isEmpty() || targetPlatforms.any { it == "android-arm64" || it == "android-x64" }
+val keepArm32 = targetPlatforms.isEmpty() || targetPlatforms.contains("android-arm")
+val keepX64 = targetPlatforms.isEmpty() || targetPlatforms.contains("android-x64")
+val abiExcludes = mutableSetOf<String>().apply {
+    if (!keepArm64) add("**/arm64-v8a/**")
+    if (!keepArm32) add("**/armeabi-v7a/**")
+    if (!keepX64) {
+        add("**/x86/**")
+        add("**/x86_64/**")
+    }
+}
+
 android {
     namespace = "com.mojing.app"
     compileSdk = flutter.compileSdkVersion
@@ -41,10 +56,10 @@ android {
         versionName = flutter.versionName
     }
 
-    // 2.2.6 瘦身：主包只保留 arm64-v8a，排除插件 AAR 与预编译目录中的其他 ABI 原生库
+    // 2.2.7 瘦身：每个安装包只保留自身 ABI，排除插件 AAR 与预编译目录中的其他 ABI 原生库
     packaging {
         jniLibs {
-            excludes += setOf("**/armeabi-v7a/**", "**/x86/**", "**/x86_64/**")
+            excludes += abiExcludes
         }
     }
 

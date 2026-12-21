@@ -19,6 +19,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../app_flavor.dart';
 import '../design/tokens.dart';
 import '../state/perf.dart';
 
@@ -229,6 +230,11 @@ class MjImmersiveLightPainter extends CustomPainter {
     final w = size.width;
     final h = size.height;
     if (w <= 0 || h <= 0) return;
+    if (kNoEffectsBuild) {
+      // 32 位无特效版：仅保留纯色深墨/宣纸底，不绘制游动柔光、焦散与触摸光晕。
+      canvas.drawRect(Offset.zero & size, Paint()..color = MjColors.inkDeepest);
+      return;
+    }
     if (MjColors.isLight) {
       _paintLight(canvas, size);
       return;
@@ -589,6 +595,7 @@ class MjFrostedPageLayer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (kNoEffectsBuild) return const SizedBox.shrink();
     final perf = MjPerfScope.of(context);
     final light = MjColors.isLight;
     final fx = perf.glassFxEnabled ? perf.effectiveStrength : 0.0;
@@ -705,6 +712,7 @@ class MjFrostedPagePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    if (kNoEffectsBuild) return;
     if (size.width <= 0 || size.height <= 0) return;
     final rect = Offset.zero & size;
     final shape = RoundedSuperellipseBorder(
@@ -990,7 +998,7 @@ class _MjGlassPanelState extends State<MjGlassPanel> {
       ),
       child: Stack(
         children: [
-          if (widget.tinted)
+          if (!kNoEffectsBuild && widget.tinted)
             Positioned.fill(
               child: IgnorePointer(
                 child: DecoratedBox(
@@ -1011,28 +1019,29 @@ class _MjGlassPanelState extends State<MjGlassPanel> {
                 ),
               ),
             ),
-          Positioned.fill(
-            child: IgnorePointer(
-              child: TweenAnimationBuilder<double>(
-                tween: Tween<double>(end: _pressed ? 1.0 : 0.0),
-                duration: const Duration(milliseconds: 220),
-                curve: Curves.easeOutCubic,
-                builder: (context, pressGlow, _) => CustomPaint(
-                  painter: MjGlassSpecularPainter(
-                    radius: r,
-                    strength: fx,
-                    dispersion: perf.glass.dispersion,
-                    tint: tintColor,
-                    live: widget.live && perf.animationsEnabled,
-                    pointer: _pointer,
-                    press: pressGlow,
-                    repaint: _repaint,
+          if (!kNoEffectsBuild)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: TweenAnimationBuilder<double>(
+                  tween: Tween<double>(end: _pressed ? 1.0 : 0.0),
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
+                  builder: (context, pressGlow, _) => CustomPaint(
+                    painter: MjGlassSpecularPainter(
+                      radius: r,
+                      strength: fx,
+                      dispersion: perf.glass.dispersion,
+                      tint: tintColor,
+                      live: widget.live && perf.animationsEnabled,
+                      pointer: _pointer,
+                      press: pressGlow,
+                      repaint: _repaint,
+                    ),
+                    child: const SizedBox.expand(),
                   ),
-                  child: const SizedBox.expand(),
                 ),
               ),
             ),
-          ),
           Padding(padding: widget.padding, child: widget.child),
         ],
       ),
@@ -1146,6 +1155,7 @@ class MjGlassSpecularPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    if (kNoEffectsBuild) return;
     if (size.width <= 0 || size.height <= 0) return;
     final rect = Offset.zero & size;
     final rr = math.min(radius, math.min(size.width, size.height) / 2);

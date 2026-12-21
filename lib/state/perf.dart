@@ -25,6 +25,8 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
 
+import '../app_flavor.dart';
+
 /// 画质档位（顺序与网页 TIER_ORDER 一致）
 enum PerfTier { ultralow, minimal, low, mid, high, ultra, extreme }
 
@@ -357,9 +359,12 @@ class PerfFlags {
   PerfTier get effectTier =>
       hasAutoEffect ? autoEffectTierFor(tier) : tier;
 
+  /// 无特效构建（32 位版本）固定关闭所有特效。
+  bool get noEffectsBuild => kNoEffectsBuild;
+
   /// 特效总开关：以实际生效的画质档位为准，低三档（超低/极低/低）一律关闭。
   /// 自动模式检测高/中/低档降三档后都会落到低三档，因此模糊/动画/柔光/按压变形全部关闭。
-  bool get _fxOn => !isLow;
+  bool get _fxOn => !kNoEffectsBuild && !isLow;
 
   bool get blurEnabled => _fxOn;
 
@@ -369,7 +374,7 @@ class PerfFlags {
   /// 中档 0.68 / 高 0.90 / 超高 0.97 / 极高 1.0；低三档直接为 0；
   /// 手动画质档位按档位映射；关闭自动适配则直接用滑杆 [GlassSettings.strength]。
   double get effectiveStrength {
-    if (!_fxOn) return 0;
+    if (kNoEffectsBuild || !_fxOn) return 0;
     if (!glass.autoAdapt) return glass.strength;
     if (hasAutoEffect) return autoEffectStrengthFor(effectTier);
     return autoEffectStrengthFor(tier);
@@ -380,6 +385,7 @@ class PerfFlags {
 
   /// 模糊半径：低特效档基准 12（轻量玻璃）、中 16、高及以上 22；随强度线性缩放
   double get blurSigma {
+    if (kNoEffectsBuild) return 0;
     final base = switch (effectTier) {
       PerfTier.ultralow || PerfTier.minimal || PerfTier.low => 12.0,
       PerfTier.mid => 16.0,
@@ -398,15 +404,20 @@ class PerfFlags {
       (0.18 + 0.50 * glass.opacity).clamp(0.20, 0.78);
 
   /// 色散强度 → 淡彩叠加比例（受总强度缩放）
-  double get tintStrength =>
-      (glass.dispersion / 0.6).clamp(0.0, 1.6) * (0.4 + 0.6 * effectiveStrength);
+  double get tintStrength => kNoEffectsBuild
+      ? 0
+      : (glass.dispersion / 0.6).clamp(0.0, 1.6) *
+            (0.4 + 0.6 * effectiveStrength);
 
   /// 弹性强度 → 按压缩放（默认 0.70 对应 0.97，设计稿规定按压缩到 0.97）
-  double get pressScale =>
-      1 - 0.03 * (glass.elasticity / 0.7).clamp(0.0, 1.4);
+  double get pressScale => kNoEffectsBuild
+      ? 1
+      : 1 - 0.03 * (glass.elasticity / 0.7).clamp(0.0, 1.4);
 
   /// 镜面高光 / 折射光带 / 色散描边的透明度系数（0–1）
-  double get glassHighlight => (0.35 + 0.65 * effectiveStrength).clamp(0.0, 1.0);
+  double get glassHighlight => kNoEffectsBuild
+      ? 0
+      : (0.35 + 0.65 * effectiveStrength).clamp(0.0, 1.0);
 }
 
 /// 画质 / 玻璃参数下发到组件树

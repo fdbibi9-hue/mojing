@@ -11,8 +11,9 @@
 - 官网：<https://shushu.cyou>
 - 官方邮箱：support@shushu.cyou
 - 官方 QQ：2629932694　·　QQ 群：586147774
-- 当前版本：`2.2.6`（versionCode `2000026`）
-- 平台：Android（Flutter 原生客户端，arm64-v8a，非 WebView 套壳）
+- 当前版本：`2.2.7`（versionCode `2000027`）
+- 平台：Android（Flutter 原生客户端，兼容 Android 7.0 及以上，非 WebView 套壳）
+- 安装包：64 位全特效版（主推，约 29.3 MB）与 32 位无特效版（兼容旧机，约 27.1 MB）
 - 包名：`com.mojing.app`
 
 > 本仓库是墨荆**唯一的公开仓库**，只包含 **Android 客户端完整源码与相应文档**（已脱敏），不包含服务端代码、任何 API Key、签名证书或用户数据。联网能力需要自行部署兼容的后端，或通过 `--dart-define=MJ_API=...` 指向你自己的服务。
@@ -114,7 +115,12 @@
 flutter pub get
 flutter analyze
 flutter test
-flutter build apk --release --target-platform android-arm64 --obfuscate --split-debug-info=build/symbols
+
+# 64 位全特效版（主推）
+flutter build apk --release --target-platform android-arm64 --obfuscate --split-debug-info=build/symbols --dart-define=MJ_NO_EFFECTS=false
+
+# 32 位无特效版（兼容旧机）
+flutter build apk --release --target-platform android-arm --obfuscate --split-debug-info=build/symbols --dart-define=MJ_NO_EFFECTS=true
 ```
 
 ### 配置你自己的后端
@@ -122,7 +128,11 @@ flutter build apk --release --target-platform android-arm64 --obfuscate --split-
 本仓库**不内置任何后端地址或密钥**，下载源码后请自行部署兼容的后端，并在构建时通过 `MJ_API` 指定（未配置时本地排盘、八字、吠陀、术数等离线功能可正常使用，联网功能会提示「后端地址未配置」）：
 
 ```bash
+# 64 位全特效版
 flutter build apk --release --target-platform android-arm64 --obfuscate --split-debug-info=build/symbols --dart-define=MJ_API=https://your-server.example
+
+# 32 位无特效版
+flutter build apk --release --target-platform android-arm --obfuscate --split-debug-info=build/symbols --dart-define=MJ_API=https://your-server.example --dart-define=MJ_NO_EFFECTS=true
 ```
 
 后端需要实现的接口清单见 [`docs/架构说明.md`](docs/架构说明.md) 第五节。

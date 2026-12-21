@@ -19,6 +19,16 @@ class MjChangelogEntry {
 
 const List<MjChangelogEntry> kChangelog = [
   MjChangelogEntry(
+    version: '2.2.7',
+    date: '2026-12-21',
+    title: '双安装包 · 64 位全特效 / 32 位无特效',
+    items: [
+      '64 位全特效版保留液态玻璃与沉浸光感全部特效；32 位无特效版关闭液态玻璃、沉浸光感、模糊、阴影与开屏动效',
+      '两个安装包均兼容 Android 7.0 及以上，各自只保留所需 ABI 原生库并启用 R8 压缩混淆与资源裁剪',
+      '排盘、AI 解读、音乐、知识库、热更、账户与回收站等全部功能保持一致，覆盖安装保留原有数据',
+    ],
+  ),
+  MjChangelogEntry(
     version: '2.2.6',
     date: '2026-12-21',
     title: '安装包深度瘦身 · 功能完整保留',

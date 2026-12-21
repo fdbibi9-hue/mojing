@@ -17,6 +17,7 @@ import 'package:flutter/services.dart';
 import 'package:mojing_hot_update/mojing_hot_update.dart'
     show MojingHotUpdate, SoftRestartScope;
 
+import 'app_flavor.dart';
 import 'app_version.dart';
 import 'data/catalog.dart';
 import 'remote/api_client.dart' show isMjApiConfigured, mjApiBase;
@@ -188,7 +189,7 @@ class _BootstrapState extends State<_Bootstrap> {
     // 同时保留当前栏位（例如停留在「我的」），不重播开屏。
     final state = AppScope.of(context);
     return AnimatedSwitcher(
-      duration: MjMotion.page,
+      duration: kNoEffectsBuild ? Duration.zero : MjMotion.page,
       switchInCurve: MjMotion.softOut,
       switchOutCurve: MjMotion.softInOut,
       child: _entered

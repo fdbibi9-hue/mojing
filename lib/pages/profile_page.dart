@@ -12,6 +12,7 @@ import 'package:flutter/services.dart';
 import 'package:mojing_hot_update/mojing_hot_update.dart'
     show MojingHotUpdate, ResourceVersionPage;
 
+import '../app_flavor.dart';
 import '../app_version.dart';
 import '../data/changelog.dart';
 import '../data/legal_docs.dart';
@@ -814,10 +815,12 @@ class _ProfilePageState extends State<ProfilePage> {
             final detected = p?.tier;
             final auto = state.perfOverride == 'auto';
             final perf = state.perfFlags;
-            final fxNow = perf.hasAutoEffect
-                ? '检测${perf.detectedTier!.label} → 画质${tier.label} · '
-                      '${perf.glassFxEnabled ? '特效${perf.effectTier.label}（生效 ${(perf.effectiveStrength * 100).round()}%）' : '特效已关闭'}'
-                : (auto ? '未读取到机型，按回退档位' : '手动档位 ${tier.label}');
+            final fxNow = kNoEffectsBuild
+                ? '32 位无特效版 · 特效已关闭'
+                : (perf.hasAutoEffect
+                    ? '检测${perf.detectedTier!.label} → 画质${tier.label} · '
+                          '${perf.glassFxEnabled ? '特效${perf.effectTier.label}（生效 ${(perf.effectiveStrength * 100).round()}%）' : '特效已关闭'}'
+                    : (auto ? '未读取到机型，按回退档位' : '手动档位 ${tier.label}'));
             final qualityNow =
                 '当前：${tier.label}'
                 '${auto ? (detected != null && detected != tier ? '（自动，检测${detected.label} → ${tier.label}）' : '（自动）') : '（手动）'}';
@@ -826,6 +829,8 @@ class _ProfilePageState extends State<ProfilePage> {
             return _FullPanel(
               title: '系统画质 · 帧率',
               children: [
+                if (kNoEffectsBuild)
+                  const _SheetNote('当前为 32 位无特效版：液态玻璃、沉浸光感、模糊、阴影与动效已在构建时关闭，以下画质选项不会重新开启特效。'),
                 Text(
                   p?.line ?? '正在读取本机信息…',
                   style: TextStyle(
@@ -923,6 +928,8 @@ class _ProfilePageState extends State<ProfilePage> {
             return _FullPanel(
               title: '液态玻璃 · 外观',
               children: [
+                if (kNoEffectsBuild)
+                  const _SheetNote('当前为 32 位无特效版：液态玻璃与沉浸光感特效已在构建时固定关闭。'),
                 const _SheetNote('墨金玻璃全特效：实时模糊、镜面高光、色散描边、折射光带与底部内阴影；仅保存在本机。'),
                 Padding(
                   padding: const EdgeInsets.only(top: MjGrid.s3),

@@ -12,6 +12,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../app_flavor.dart';
 import '../design/tokens.dart';
 import '../state/perf.dart';
 import 'liquid_glass.dart';
@@ -270,22 +271,24 @@ class _ActivePill extends StatelessWidget {
                   ],
             stops: const [0.0, 0.45, 1.0],
           ),
-          boxShadow: [
-            BoxShadow(
-              color: MjColors.isLight
-                  ? const Color(0x1A000000)
-                  : const Color(0x33E4C47F),
-              blurRadius: 18,
-              offset: const Offset(0, 4),
-            ),
-            BoxShadow(
-              color: MjColors.isLight
-                  ? const Color(0x10000000)
-                  : const Color(0x22000000),
-              blurRadius: 10,
-              offset: const Offset(0, 2),
-            ),
-          ],
+          boxShadow: kNoEffectsBuild
+              ? null
+              : [
+                  BoxShadow(
+                    color: MjColors.isLight
+                        ? const Color(0x1A000000)
+                        : const Color(0x33E4C47F),
+                    blurRadius: 18,
+                    offset: const Offset(0, 4),
+                  ),
+                  BoxShadow(
+                    color: MjColors.isLight
+                        ? const Color(0x10000000)
+                        : const Color(0x22000000),
+                    blurRadius: 10,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
         ),
         child: CustomPaint(
           painter: MjGlassSpecularPainter(

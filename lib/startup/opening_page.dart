@@ -14,6 +14,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
+import '../app_flavor.dart';
 import '../design/tokens.dart';
 import '../update/app_updater.dart';
 import '../update/hot_resource_reload.dart' show reloadHotResources;
@@ -50,7 +51,10 @@ class _OpeningPageState extends State<OpeningPage>
   @override
   void initState() {
     super.initState();
-    _c = AnimationController(vsync: this, duration: MjMotion.opening);
+    _c = AnimationController(
+      vsync: this,
+      duration: kNoEffectsBuild ? Duration.zero : MjMotion.opening,
+    );
     _seal = CurvedAnimation(
       parent: _c,
       curve: const Interval(0.00, 0.46, curve: Curves.easeOutCubic),
@@ -68,14 +72,23 @@ class _OpeningPageState extends State<OpeningPage>
       curve: const Interval(0.68, 0.94, curve: Curves.easeOutCubic),
     );
 
-    _c.addStatusListener((s) {
-      if (s == AnimationStatus.completed) {
-        _animationDone = true;
-        // 开场动画播完后触发一次资源热更检查；「我的」页仍保留手动入口。
-        _startUpdateCheck();
-      }
-    });
-    _c.forward();
+    if (kNoEffectsBuild) {
+      // 32 位无特效版：跳过 3 秒开屏动效，直接展示静态完成态并立即检查资源更新。
+      _animationDone = true;
+      _c.value = 1.0;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _startUpdateCheck();
+      });
+    } else {
+      _c.addStatusListener((s) {
+        if (s == AnimationStatus.completed) {
+          _animationDone = true;
+          // 开场动画播完后触发一次资源热更检查；「我的」页仍保留手动入口。
+          _startUpdateCheck();
+        }
+      });
+      _c.forward();
+    }
 
     _loadCodeVersion();
   }
