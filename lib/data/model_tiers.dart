@@ -67,7 +67,7 @@ const List<MjModelTier> kModelTiers = [
     name: '磐石',
     seal: '磐',
     fit: '稳线专备：高峰期限流时的稳定替代通道',
-    labels: ['Gemini 4 Neon 抗截断'],
+    labels: ['Gemini 4 neon'],
   ),
   MjModelTier(
     name: '汉风',
