@@ -19,6 +19,16 @@ class MjChangelogEntry {
 
 const List<MjChangelogEntry> kChangelog = [
   MjChangelogEntry(
+    version: '2.2.6',
+    date: '2026-12-21',
+    title: '安装包深度瘦身 · 功能完整保留',
+    items: [
+      '主包专注 arm64-v8a，移除未使用的 x86_64 与 32 位原生库，安装包由 78.1 MB 降至 29.3 MB',
+      '开启 R8 代码压缩混淆与资源裁剪、Dart AOT 符号分离，删除未使用类与冗余资源',
+      '全部排盘、AI 解读、音乐、知识库、热更、账户与回收站功能保持不变，覆盖安装保留原有数据',
+    ],
+  ),
+  MjChangelogEntry(
     version: '2.2.5',
     date: '2026-12-21',
     title: '排盘记录确认删除 · 回收站',

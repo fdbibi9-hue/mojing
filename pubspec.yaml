@@ -1,7 +1,7 @@
 name: mojing_app
 description: 墨荆 · 东方术数研习（Flutter 原生客户端）
 publish_to: 'none'
-version: 2.2.5+2000025
+version: 2.2.6+2000026
 
 environment:
   sdk: '>=3.14.0 <4.0.0'
@@ -90,7 +90,7 @@ flutter:
   uses-material-design: true
 
   assets:
-    - assets/brand/
+    # 应用图标只作为 launcher 图标源文件保留在仓库，不再重复打进 Flutter 资产包
     # 字体的 OFL 许可证必须随包分发（OFL 1.1 要求）
     - assets/legal/
     # 公版古籍原典（紫微斗数全集 / 全书 / 骨髓赋，75 段 / 18KB）。

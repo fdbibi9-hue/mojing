@@ -41,6 +41,13 @@ android {
         versionName = flutter.versionName
     }
 
+    // 2.2.6 瘦身：主包只保留 arm64-v8a，排除插件 AAR 与预编译目录中的其他 ABI 原生库
+    packaging {
+        jniLibs {
+            excludes += setOf("**/armeabi-v7a/**", "**/x86/**", "**/x86_64/**")
+        }
+    }
+
     signingConfigs {
         create("release") {
             if (keystoreFile.exists()) {
@@ -69,8 +76,14 @@ android {
             } else {
                 signingConfigs.getByName("debug")
             }
-            isMinifyEnabled = false
-            isShrinkResources = false
+            // 2.2.6 起开启 R8 代码压缩、混淆与资源裁剪，显著减小 APK 体积。
+            // Flutter 引擎与各插件自带 consumer keep 规则；保留默认优化规则。
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
         }
     }
 }

@@ -11,8 +11,8 @@
 - 官网：<https://shushu.cyou>
 - 官方邮箱：support@shushu.cyou
 - 官方 QQ：2629932694　·　QQ 群：586147774
-- 当前版本：`2.2.5`（versionCode `2000025`）
-- 平台：Android（Flutter 原生客户端，非 WebView 套壳）
+- 当前版本：`2.2.6`（versionCode `2000026`）
+- 平台：Android（Flutter 原生客户端，arm64-v8a，非 WebView 套壳）
 - 包名：`com.mojing.app`
 
 > 本仓库是墨荆**唯一的公开仓库**，只包含 **Android 客户端完整源码与相应文档**（已脱敏），不包含服务端代码、任何 API Key、签名证书或用户数据。联网能力需要自行部署兼容的后端，或通过 `--dart-define=MJ_API=...` 指向你自己的服务。
@@ -114,7 +114,7 @@
 flutter pub get
 flutter analyze
 flutter test
-flutter build apk --release
+flutter build apk --release --target-platform android-arm64 --obfuscate --split-debug-info=build/symbols
 ```
 
 ### 配置你自己的后端
@@ -122,7 +122,7 @@ flutter build apk --release
 本仓库**不内置任何后端地址或密钥**，下载源码后请自行部署兼容的后端，并在构建时通过 `MJ_API` 指定（未配置时本地排盘、八字、吠陀、术数等离线功能可正常使用，联网功能会提示「后端地址未配置」）：
 
 ```bash
-flutter build apk --release --dart-define=MJ_API=https://your-server.example
+flutter build apk --release --target-platform android-arm64 --obfuscate --split-debug-info=build/symbols --dart-define=MJ_API=https://your-server.example
 ```
 
 后端需要实现的接口清单见 [`docs/架构说明.md`](docs/架构说明.md) 第五节。
