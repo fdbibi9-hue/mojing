@@ -69,7 +69,7 @@ class _TrashPageState extends State<TrashPage> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: MjColors.isLight
-            ? const Color(0xFFFFFBF2)
+            ? const Color(0xFFFAFBFB)
             : const Color(0xFF1C150E),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(20),

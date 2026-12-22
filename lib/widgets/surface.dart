@@ -207,13 +207,13 @@ class _MjLiquidButtonState extends State<_MjLiquidButton> {
         colors: light
             ? (enabled
                 ? const [
-                    Color(0xF2737A81),
-                    Color(0xEB5C636A),
-                    Color(0xE64B5259),
+                    Color(0xFF30363D),
+                    Color(0xFF1B1F24),
+                    Color(0xFF101316),
                   ]
                 : const [
-                    Color(0x66969CA1),
-                    Color(0x667E858B),
+                    Color(0x999DA3A9),
+                    Color(0x99838990),
                   ])
             : (enabled
                 ? const [
@@ -233,9 +233,9 @@ class _MjLiquidButtonState extends State<_MjLiquidButton> {
         end: Alignment.bottomRight,
         colors: light
             ? [
-                Colors.white.withValues(alpha: enabled ? 0.96 : 0.55),
-                const Color(0xFFF1F2F3).withValues(alpha: enabled ? 0.92 : 0.55),
-                const Color(0xFFE7E8E9).withValues(alpha: enabled ? 0.86 : 0.50),
+                const Color(0xFFFDFEFE).withValues(alpha: enabled ? 0.98 : 0.58),
+                const Color(0xFFF7F9F9).withValues(alpha: enabled ? 0.94 : 0.55),
+                const Color(0xFFEDF0F1).withValues(alpha: enabled ? 0.90 : 0.52),
               ]
             : [
                 Colors.white.withValues(alpha: enabled ? 0.12 : 0.04),
@@ -319,7 +319,7 @@ class _MjLiquidButtonState extends State<_MjLiquidButton> {
                 strength: primary ? math.max(fx, 0.68) : fx,
                 dispersion: perf.glass.dispersion,
                 tint: primary
-                    ? (light ? const Color(0xFF5C636A) : const Color(0xFFE4C47F))
+                    ? (light ? const Color(0xFF1B1F24) : const Color(0xFFE4C47F))
                     : MjColors.goldLine,
                 live: perf.animationsEnabled,
                 pointer: _pointer,

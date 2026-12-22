@@ -418,9 +418,9 @@ class MjImmersiveLightPainter extends CustomPainter {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: const [
-            Color(0xFFF9F9FA),
-            Color(0xFFF2F3F4),
-            Color(0xFFECEEEF),
+            Color(0xFFF5F6F6),
+            Color(0xFFEDEFEF),
+            Color(0xFFE2E6E7),
           ],
           stops: const [0.0, 0.48, 1.0],
         ).createShader(rect),
@@ -431,23 +431,23 @@ class MjImmersiveLightPainter extends CustomPainter {
       Offset(w * (0.18 + 0.08 * math.sin(a)), h * (0.15 + 0.06 * math.cos(a * 0.8))),
       w * 0.88,
       h * 0.46,
-      const Color(0xFFD6D7D8),
-      0.42 * s,
+      const Color(0xFFC3C8CC),
+      0.50 * s,
     );
     _lightBlob(
       canvas,
       Offset(w * (0.94 + 0.06 * math.sin(a + 2.1)), h * (0.38 + 0.09 * math.cos(a * 1.07))),
       w * 0.78,
       h * 0.40,
-      const Color(0xFFE1E2E3),
-      0.46 * s,
+      const Color(0xFFD3D7DA),
+      0.52 * s,
     );
     _lightBlob(
       canvas,
       Offset(w * (0.08 + 0.10 * math.cos(a * 0.72 + 1.0)), h * (0.88 + 0.04 * math.sin(a + 1.4))),
       w * 0.82,
       h * 0.38,
-      const Color(0xFFE8E9EA),
+      const Color(0xFFDDE0E2),
       0.46 * s,
     );
     _lightBlob(
@@ -611,10 +611,10 @@ class MjFrostedPageLayer extends StatelessWidget {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: light ? [
-            Colors.white.withValues(alpha: 0.62 + 0.08 * fx),
-            const Color(0xFFF0F1F2).withValues(alpha: 0.44),
-            const Color(0xFFE7E8E9).withValues(alpha: 0.36),
-            const Color(0xFFE1E2E3).withValues(alpha: 0.40),
+            const Color(0xFFFDFEFE).withValues(alpha: 0.94),
+            const Color(0xFFF8FAFA).withValues(alpha: 0.88),
+            const Color(0xFFF2F4F4).withValues(alpha: 0.84),
+            const Color(0xFFEAEDEE).withValues(alpha: 0.86),
           ] : [
             const Color(0xFFFFF1D9).withValues(alpha: 0.075 + 0.045 * fx),
             const Color(0xFFC8A96A).withValues(alpha: 0.032 + 0.025 * fx),
@@ -975,12 +975,16 @@ class _MjGlassPanelState extends State<MjGlassPanel> {
     final shape = RoundedSuperellipseBorder(
       borderRadius: BorderRadius.circular(r),
     );
-    final tintColor = (widget.tint ?? MjColors.liquidGold).withValues(alpha: 1);
+    final rawTint = (widget.tint ?? MjColors.liquidGold).withValues(alpha: 1);
     final faceAlpha = perf.glassFaceAlpha;
     final light = MjColors.isLight;
+    // 水墨主题里墨色只作字与主按钮；卡片淡彩光晕改为淡墨灰，避免把白纸压脏。
+    final tintColor = light
+        ? Color.lerp(rawTint, Colors.white, 0.62)!.withValues(alpha: 1)
+        : rawTint;
     final warm = light ? const Color(0xFFFFFFFF) : const Color(0xFF17110C);
-    final deep = light ? const Color(0xFFEDEEEF) : const Color(0xFF0A0705);
-    final topColor = Color.lerp(warm, tintColor, widget.tinted ? (light ? 0.08 : 0.16) : 0.035)!;
+    final deep = light ? const Color(0xFFF2F4F5) : const Color(0xFF0A0705);
+    final topColor = Color.lerp(warm, tintColor, widget.tinted ? (light ? 0.04 : 0.16) : (light ? 0.02 : 0.035))!;
 
     final inner = Container(
       decoration: ShapeDecoration(
@@ -988,11 +992,17 @@ class _MjGlassPanelState extends State<MjGlassPanel> {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [
-            topColor.withValues(alpha: _c01(faceAlpha + 0.05)),
-            warm.withValues(alpha: _c01(faceAlpha)),
-            deep.withValues(alpha: _c01(faceAlpha + 0.12)),
-          ],
+          colors: light
+              ? [
+                  topColor.withValues(alpha: 0.97),
+                  warm.withValues(alpha: 0.94),
+                  deep.withValues(alpha: 0.92),
+                ]
+              : [
+                  topColor.withValues(alpha: _c01(faceAlpha + 0.05)),
+                  warm.withValues(alpha: _c01(faceAlpha)),
+                  deep.withValues(alpha: _c01(faceAlpha + 0.12)),
+                ],
           stops: const [0.0, 0.46, 1.0],
         ),
       ),
@@ -1009,7 +1019,7 @@ class _MjGlassPanelState extends State<MjGlassPanel> {
                       radius: 1.45,
                       colors: [
                         tintColor.withValues(
-                          alpha: _c01((0.10 + 0.12 * fx) * (widget.tinted ? 1.0 : 0.4)),
+                          alpha: _c01((light ? 0.035 + 0.03 * fx : 0.10 + 0.12 * fx) * (widget.tinted ? 1.0 : 0.4)),
                         ),
                         Colors.transparent,
                       ],

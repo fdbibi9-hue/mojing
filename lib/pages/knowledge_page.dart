@@ -348,7 +348,7 @@ class _KnowledgePageState extends State<KnowledgePage> {
       children: [
         GestureDetector(
           onTap: _closeIndex,
-          child: Container(color: MjColors.isLight ? const Color(0x55747C84) : Colors.black.withValues(alpha: 0.55)),
+          child: Container(color: MjColors.isLight ? const Color(0x591B1F24) : Colors.black.withValues(alpha: 0.55)),
         ),
         Align(
           alignment: Alignment.centerRight,
@@ -578,8 +578,8 @@ class _Hero extends StatelessWidget {
           colors: MjColors.isLight
               ? const [
                   Color(0xFFFFFFFF),
-                  Color(0xFFF4F5F6),
-                  Color(0xFFE7E9EB),
+                  Color(0xFFF7F9F9),
+                  Color(0xFFECEFF0),
                 ]
               : [
                   const Color(0xFF2B1E0E),

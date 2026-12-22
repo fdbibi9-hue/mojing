@@ -19,6 +19,17 @@ class MjChangelogEntry {
 
 const List<MjChangelogEntry> kChangelog = [
   MjChangelogEntry(
+    version: '2.2.8',
+    date: '2026-12-22',
+    title: '水墨主题焕新 · 全平台八包同步',
+    items: [
+      '水墨主题全面重绘：淡灰宣纸底、白纸卡片、墨黑正文与中性墨线，主按钮改为浓墨底白字，层次更分明、阅读更清晰',
+      '墨金深色主题保持不变；「我的 → 界面颜色风格」可随时一键切换，两套主题自动记住选择',
+      '开屏水墨画面同步调深墨色与朱砂印，与整体水墨观感一致',
+      '排盘、AI 解读、音乐、知识库、账户与更新等全部功能保持一致；Android、iOS、Windows、macOS 共 8 个安装包同步更新',
+    ],
+  ),
+  MjChangelogEntry(
     version: '2.2.7',
     date: '2026-12-21',
     title: '双安装包 · 64 位全特效 / 32 位无特效',

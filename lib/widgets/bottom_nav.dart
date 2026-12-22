@@ -261,8 +261,8 @@ class _ActivePill extends StatelessWidget {
             colors: MjColors.isLight
                 ? const [
                     Color(0xFFFFFFFF),
-                    Color(0xFFF0F1F2),
-                    Color(0xFFE4E6E8),
+                    Color(0xFFF8F9F9),
+                    Color(0xFFEEF1F2),
                   ]
                 : const [
                     Color(0x38FFF5E0),

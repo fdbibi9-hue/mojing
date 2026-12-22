@@ -1097,19 +1097,19 @@ class _ThemeStyleOption extends StatelessWidget {
   Widget build(BuildContext context) {
     final isLight = style == MjThemeStyle.light;
     final previewTop = isLight
-        ? const Color(0xFFFDFDFE)
+        ? const Color(0xFFF2F4F4)
         : const Color(0xFF1C150E);
     final previewBottom = isLight
-        ? const Color(0xFFE7E9EB)
+        ? const Color(0xFFE2E6E7)
         : const Color(0xFF0B0704);
     final previewLine = isLight
-        ? const Color(0xFF6E757C)
+        ? const Color(0xFF1B1F24)
         : const Color(0xFFE4C47F);
     final previewSoft = isLight
-        ? const Color(0xFFB3B8BD)
+        ? const Color(0xFFA9B0B5)
         : const Color(0x99F5E7C8);
     final previewCard = isLight
-        ? const Color(0xFFF4F5F6)
+        ? const Color(0xFFFBFCFC)
         : const Color(0x33FFFFFF);
 
     return Semantics(

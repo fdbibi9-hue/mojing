@@ -16,7 +16,7 @@ library;
 import 'package:flutter/material.dart';
 
 // ===========================================================================
-// 一、色彩：两套整体风格（默认墨金深色 / 白色淡灰）
+// 一、色彩：两套整体风格（默认墨金深色 / 水墨淡灰）
 // ===========================================================================
 
 /// 整体颜色风格。
@@ -27,11 +27,11 @@ extension MjThemeStyleX on MjThemeStyle {
   String get id => this == MjThemeStyle.light ? 'light' : 'ink';
 
   /// 界面展示名
-  String get label => this == MjThemeStyle.light ? '白色淡灰' : '墨金深色';
+  String get label => this == MjThemeStyle.light ? '水墨' : '墨金深色';
 
   /// 副标题
   String get note => this == MjThemeStyle.light
-      ? '白底、淡灰卡片与深灰文字，清爽日光感'
+      ? '淡灰宣纸底、白纸卡片、墨黑文字与中性墨线'
       : '当前默认：深墨底、暖金线、米金文字';
 
   static MjThemeStyle fromId(String? raw) =>
@@ -135,33 +135,34 @@ abstract final class MjColors {
     liquidTint: Color(0xFF17110C),
   );
 
-  /// 白色 + 淡灰：中性纸白底、浅灰卡片、石墨文字；保持无蓝倾向。
+  /// 水墨：淡灰宣纸底 + 墨黑主字，白纸卡片浮在淡灰底上，中性墨线分隔，
+  /// 强调色用墨黑（金位）而非彩色，仅保留一点朱砂红作印泥点缀。
   static const MjPalette _light = MjPalette(
-    inkDeepest: Color(0xFFECEEEF),
-    inkBase: Color(0xFFF6F7F8),
-    inkCard: Color(0xCCFFFFFF),
-    inkRaised: Color(0xE8FFFFFF),
-    goldLine: Color(0xFFC2C6CA),
-    goldBright: Color(0xFF4A5158),
-    textPrimary: Color(0xFF202327),
-    textSecondary: Color(0xFF4D545B),
-    textMuted: Color(0xFF747C84),
-    textOnGold: Color(0xFFFFFFFF),
-    jade: Color(0xFF3F7C63),
-    amber: Color(0xFF8A6A2A),
-    error: Color(0xFFB3453B),
-    glassFace: Color(0xBFFFFFFF),
-    glassHighlight: Color(0x8CFFFFFF),
-    shadowWarm: Color(0x22000000),
-    glowGold: Color(0x148A9299),
-    glowUmber: Color(0x0F9AA1A8),
-    glowInk: Color(0x0D8A9299),
-    liquidGold: Color(0xFF8B9299),
+    inkDeepest: Color(0xFFE2E6E7),
+    inkBase: Color(0xFFEEF0F0),
+    inkCard: Color(0xE6FAFBFB),
+    inkRaised: Color(0xFAFFFFFF),
+    goldLine: Color(0xFFC6CBCF),
+    goldBright: Color(0xFF1B1F24),
+    textPrimary: Color(0xFF111316),
+    textSecondary: Color(0xFF3D4349),
+    textMuted: Color(0xFF7B8289),
+    textOnGold: Color(0xFFF5F6F6),
+    jade: Color(0xFF3F6B5C),
+    amber: Color(0xFF7A5B34),
+    error: Color(0xFF9C3B2C),
+    glassFace: Color(0xDBFAFBFB),
+    glassHighlight: Color(0xB3FFFFFF),
+    shadowWarm: Color(0x26000000),
+    glowGold: Color(0x142B3138),
+    glowUmber: Color(0x0F7B8289),
+    glowInk: Color(0x0D2B3138),
+    liquidGold: Color(0xFF23282E),
     liquidPearl: Color(0xFFFFFFFF),
-    liquidCopper: Color(0xFFB7BCC1),
-    liquidJade: Color(0xFFA9B0B6),
-    liquidRose: Color(0xFFC4C8CC),
-    liquidTint: Color(0xFFF1F3F4),
+    liquidCopper: Color(0xFF8B9196),
+    liquidJade: Color(0xFF5F6F69),
+    liquidRose: Color(0xFFB3948F),
+    liquidTint: Color(0xFFF3F5F5),
   );
 
   static MjPalette get _p => _style == MjThemeStyle.light ? _light : _ink;
@@ -385,7 +386,7 @@ abstract final class MjPerf {
 // 六、ThemeData 组装
 // ===========================================================================
 
-/// 由当前令牌生成全局主题；默认墨金深色，可切换白色淡灰。
+/// 由当前令牌生成全局主题；默认墨金深色，可切换水墨淡灰。
 abstract final class MjTheme {
   static ThemeData build([MjThemeStyle style = MjThemeStyle.ink]) {
     MjColors.apply(style);
@@ -463,13 +464,13 @@ abstract final class MjTheme {
             ),
           ),
       dividerTheme: DividerThemeData(
-        color: light ? const Color(0x3398A0A7) : const Color(0x33C8A96A),
+        color: light ? const Color(0x2E1B1F24) : const Color(0x33C8A96A),
         thickness: 1,
         space: 1,
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: light ? const Color(0xFF3D4349) : const Color(0xE6E4C47F),
+          backgroundColor: light ? const Color(0xFF1B1F24) : const Color(0xE6E4C47F),
           foregroundColor: light ? const Color(0xFFFFFFFF) : MjColors.textOnGold,
           minimumSize: const Size(0, 48),
           padding: const EdgeInsets.symmetric(horizontal: MjGrid.s6),
@@ -486,9 +487,9 @@ abstract final class MjTheme {
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: MjColors.goldBright,
-          backgroundColor: light ? const Color(0xB3FFFFFF) : const Color(0x3317110C),
+          backgroundColor: light ? const Color(0xF2FFFFFF) : const Color(0x3317110C),
           side: BorderSide(
-            color: light ? const Color(0x33636B73) : const Color(0x4DF5E7C8),
+            color: light ? const Color(0x471B1F24) : const Color(0x4DF5E7C8),
             width: 1,
           ),
           minimumSize: const Size(0, 48),
@@ -503,7 +504,7 @@ abstract final class MjTheme {
         ),
       ),
       dialogTheme: DialogThemeData(
-        backgroundColor: light ? const Color(0xF0FFFFFF) : const Color(0xDC1B140E),
+        backgroundColor: light ? const Color(0xFAFAFBFB) : const Color(0xDC1B140E),
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         shape: const RoundedSuperellipseBorder(
@@ -511,17 +512,17 @@ abstract final class MjTheme {
         ),
       ),
       datePickerTheme: DatePickerThemeData(
-        backgroundColor: light ? const Color(0xF2FFFFFF) : const Color(0xE81B140E),
+        backgroundColor: light ? const Color(0xFAFAFAFA) : const Color(0xE81B140E),
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         shape: const RoundedSuperellipseBorder(
           borderRadius: BorderRadius.all(Radius.circular(28)),
         ),
-        headerBackgroundColor: light ? const Color(0x1F4A5158) : const Color(0x33C8A96A),
+        headerBackgroundColor: light ? const Color(0x141B1F24) : const Color(0x33C8A96A),
         headerForegroundColor: MjColors.textPrimary,
       ),
       snackBarTheme: SnackBarThemeData(
-        backgroundColor: light ? const Color(0xEE2F353B) : const Color(0xEB1D160F),
+        backgroundColor: light ? const Color(0xF21B1F24) : const Color(0xEB1D160F),
         contentTextStyle: TextStyle(
           fontFamily: MjFont.sans,
           fontSize: MjFont.caption,
@@ -534,7 +535,7 @@ abstract final class MjTheme {
       // 表单：纸感浅底 + 细灰边 + 深灰聚焦
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: light ? const Color(0xCCFFFFFF) : const Color(0x5C120D09),
+        fillColor: light ? const Color(0xF2FFFFFF) : const Color(0x5C120D09),
         hintStyle: TextStyle(
           fontFamily: MjFont.sans,
           fontSize: MjFont.caption,
@@ -552,13 +553,13 @@ abstract final class MjTheme {
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(MjRadius.inner),
           borderSide: BorderSide(
-            color: light ? const Color(0x33636B73) : const Color(0x33FFF1D9),
+            color: light ? const Color(0x471B1F24) : const Color(0x33FFF1D9),
           ),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(MjRadius.inner),
           borderSide: BorderSide(
-            color: light ? const Color(0x29636B73) : const Color(0x2EFFF1D9),
+            color: light ? const Color(0x2E1B1F24) : const Color(0x2EFFF1D9),
           ),
         ),
         focusedBorder: OutlineInputBorder(

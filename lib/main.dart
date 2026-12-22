@@ -111,7 +111,7 @@ class MojingApp extends StatelessWidget {
             child: MaterialApp(
               title: '墨荆',
               debugShowCheckedModeBanner: false,
-              // 两套整体风格均由令牌动态生成：墨金深色 / 白色淡灰
+              // 两套整体风格均由令牌动态生成：墨金深色 / 水墨淡灰
               theme: theme,
               darkTheme: theme,
               themeMode: state.themeStyle == MjThemeStyle.light

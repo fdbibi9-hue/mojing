@@ -228,7 +228,7 @@ class _Hero extends StatelessWidget {
                         ),
                       ),
                       child: Text(
-                        MjColors.isLight ? '淡灰 · 原生术数引擎' : '墨金 · 原生术数引擎',
+                        MjColors.isLight ? '水墨 · 原生术数引擎' : '墨金 · 原生术数引擎',
                         style: TextStyle(
                           fontFamily: MjFont.sans,
                           fontSize: 9.5,
@@ -718,7 +718,7 @@ class _RecordsSectionState extends State<_RecordsSection> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: MjColors.isLight
-            ? const Color(0xFFFFFBF2)
+            ? const Color(0xFFFAFBFB)
             : const Color(0xFF1C150E),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(20),

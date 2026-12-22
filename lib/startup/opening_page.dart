@@ -235,10 +235,10 @@ class _OpeningPageState extends State<OpeningPage>
                                 end: Alignment.bottomRight,
                                 colors: MjColors.isLight
                                     ? const [
-                                        Color(0xFF343B42),
-                                        Color(0xFF4E565E),
-                                        Color(0xFF737B83),
-                                        Color(0xFF343B42),
+                                        Color(0xFF111316),
+                                        Color(0xFF2A3036),
+                                        Color(0xFF4D545C),
+                                        Color(0xFF111316),
                                       ]
                                     : [
                                         MjColors.liquidPearl,
@@ -585,9 +585,9 @@ class _InkWashEmblemPainter extends CustomPainter {
   final double t;
   final double spin;
 
-  static const Color _ink = Color(0xFF3B4248);
-  static const Color _inkSoft = Color(0xFF7C848B);
-  static const Color _sealRed = Color(0xFFA34A3B);
+  static const Color _ink = Color(0xFF1B1F24);
+  static const Color _inkSoft = Color(0xFF6B737A);
+  static const Color _sealRed = Color(0xFF9C3B2C);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -922,7 +922,7 @@ class _InkWashBackdropPainter extends CustomPainter {
         ..shader = const LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0xFFFBFBFA), Color(0xFFF2F3F2), Color(0xFFE8EAE8)],
+          colors: [Color(0xFFF5F6F6), Color(0xFFEEF0F0), Color(0xFFE2E6E7)],
           stops: [0.0, 0.6, 1.0],
         ).createShader(Offset.zero & size),
     );

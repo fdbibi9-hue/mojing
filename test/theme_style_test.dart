@@ -1,4 +1,4 @@
-/// 整体颜色风格（墨金深色 / 白色淡灰）的色板、持久化与「我的」入口测试。
+/// 整体颜色风格（墨金深色 / 水墨淡灰）的色板、持久化与「我的」入口测试。
 library;
 
 import 'package:flutter/material.dart';
@@ -10,7 +10,7 @@ import 'package:mojing_app/state/perf.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
-  test('两套色板切换：默认墨金深色，白色淡灰为纸白底与深灰字', () async {
+  test('两套色板切换：默认墨金深色，水墨为淡灰宣纸底与墨黑字', () async {
     SharedPreferences.setMockInitialValues({});
     final state = AppState();
     await state.bootstrap();
@@ -27,8 +27,9 @@ void main() {
     expect(MjColors.isLight, isTrue);
     final light = MjTheme.build(state.themeStyle);
     expect(light.brightness, Brightness.light);
-    expect(MjColors.inkBase, const Color(0xFFF6F7F8));
-    expect(MjColors.textPrimary, const Color(0xFF202327));
+    expect(MjColors.inkBase, const Color(0xFFEEF0F0));
+    expect(MjColors.textPrimary, const Color(0xFF111316));
+    expect(MjColors.goldBright, const Color(0xFF1B1F24));
 
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getString('mj.themeStyle'), 'light');
@@ -38,7 +39,7 @@ void main() {
     expect(prefs.getString('mj.themeStyle'), 'ink');
   });
 
-  testWidgets('「我的」：点击白色淡灰卡片切换风格并立即重绘，无布局异常', (tester) async {
+  testWidgets('「我的」：点击水墨卡片切换风格并立即重绘，无布局异常', (tester) async {
     SharedPreferences.setMockInitialValues({});
     MjColors.apply(MjThemeStyle.ink);
     addTearDown(() => MjColors.apply(MjThemeStyle.ink));
@@ -62,7 +63,7 @@ void main() {
     await tester.pump();
     expect(find.text('界面颜色风格'), findsOneWidget);
     expect(find.text('墨金深色'), findsOneWidget);
-    expect(find.text('白色淡灰'), findsOneWidget);
+    expect(find.text('水墨'), findsOneWidget);
 
     await tester.tap(lightOption);
     await tester.pump();

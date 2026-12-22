@@ -155,7 +155,7 @@ class _Header extends StatelessWidget {
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                   colors: MjColors.isLight
-                      ? const [Color(0xCCFFFFFF), Color(0x99F0F1F2)]
+                      ? const [Color(0xF2FFFFFF), Color(0xE6E9EDEE)]
                       : const [Color(0x2EFFF3DD), Color(0x0FFFF3DD)],
                 ),
                 border: Border.all(
@@ -181,7 +181,7 @@ class _Header extends StatelessWidget {
               borderRadius: BorderRadius.circular(13),
               border: Border.all(
                 color: MjColors.isLight
-                    ? const Color(0x4D687078)
+                    ? const Color(0x661B1F24)
                     : const Color(0x73F5E7C8),
                 width: 1,
               ),
@@ -191,8 +191,8 @@ class _Header extends StatelessWidget {
                 colors: MjColors.isLight
                     ? const [
                         Color(0xFFFFFFFF),
-                        Color(0xFFF4F5F6),
-                        Color(0xFFE9EAEB),
+                        Color(0xFFF6F8F8),
+                        Color(0xFFE9ECED),
                       ]
                     : const [
                         Color(0x40E4C47F),

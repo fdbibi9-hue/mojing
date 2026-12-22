@@ -11,23 +11,23 @@
 - 官网 / 下载页：<https://shushu.cyou/download.html>
 - 官方邮箱：support@shushu.cyou
 - 官方 QQ：2629932694　·　QQ 群：586147774
-- 当前版本：`2.2.7`
+- 当前版本：`2.2.8`
 - 更新日志：[`CHANGELOG.md`](CHANGELOG.md)
 
-## 2.2.7 全平台安装包（8 个）
+## 2.2.8 全平台安装包（8 个）
 
-所有安装包同步发布在 GitHub Releases（[`v2.2.7`](https://github.com/fdbibi9-hue/mojing/releases/tag/v2.2.7)）；官网下载页 `https://shushu.cyou/download.html` 提供国内加速下载。
+所有安装包同步发布在 GitHub Releases（[`v2.2.8`](https://github.com/fdbibi9-hue/mojing/releases/tag/v2.2.8)）；官网下载页 `https://shushu.cyou/download.html` 提供国内加速下载。
 
 | 平台 | 适用人群 | 安装包 | 特效 |
 |---|---|---|---|
-| Android 64 位 | 兼容 Android 7.0 及以上，主推 | `mojing-2.2.7-arm64.apk`（约 29.3 MB） | 全特效 |
-| Android 32 位 | 兼容 Android 7.0 及以上，旧机备用 | `mojing-2.2.7-arm32.apk`（约 27.1 MB） | 无特效 |
-| iOS 26+ | 支持 iPhone 15 及以上，主推 | `mojing-2.2.7-ios26-full.ipa`（约 17.7 MB） | 全特效 |
-| iOS 16+ 兼容包 | 推荐 iPhone 11 及以上用户使用 | `mojing-2.2.7-ios16-compat.ipa`（约 17.6 MB） | 无特效 |
-| Windows 10+ | 兼容 Win10 及以上 | `mojing-2.2.7-windows10-noeffect.zip`（约 20.8 MB） | 无特效 |
-| Windows 11+ | 推荐 Win11 用户 | `mojing-2.2.7-windows11-full.zip`（约 20.8 MB） | 全特效 |
-| macOS 26+ | 推荐 macOS 26 用户 | `mojing-2.2.7-macos26-full.zip`（约 30.3 MB） | 全特效 |
-| macOS 16+ | 推荐 macOS 16 用户 | `mojing-2.2.7-macos16-noeffect.zip`（约 30.3 MB） | 无特效 |
+| Android 64 位 | 兼容 Android 7.0 及以上，主推 | `mojing-2.2.8-arm64.apk`（约 29.3 MB） | 全特效 |
+| Android 32 位 | 兼容 Android 7.0 及以上，旧机备用 | `mojing-2.2.8-arm32.apk`（约 27.1 MB） | 无特效 |
+| iOS 26+ | 支持 iPhone 15 及以上，主推 | `mojing-2.2.8-ios26-full.ipa`（约 17.7 MB） | 全特效 |
+| iOS 16+ 兼容包 | 推荐 iPhone 11 及以上用户使用 | `mojing-2.2.8-ios16-compat.ipa`（约 17.6 MB） | 无特效 |
+| Windows 10+ | 兼容 Win10 及以上 | `mojing-2.2.8-windows10-noeffect.zip`（约 20.8 MB） | 无特效 |
+| Windows 11+ | 推荐 Win11 用户 | `mojing-2.2.8-windows11-full.zip`（约 20.8 MB） | 全特效 |
+| macOS 26+ | 推荐 macOS 26 用户 | `mojing-2.2.8-macos26-full.zip`（约 30.3 MB） | 全特效 |
+| macOS 16+ | 推荐 macOS 16 用户 | `mojing-2.2.8-macos16-noeffect.zip`（约 30.3 MB） | 无特效 |
 
 > **苹果端（iOS / macOS）安装与签名说明**：苹果端安装包暂未签名 / 暂未测试，可能需要按官网下载页的「安装与签名」步骤自行处理，**可能会有 Bug，遇到问题请反馈**。Android / Windows 正常下载第 1 个即可，无法使用再下载第 2 个；iOS / macOS 同样优先主推包。
 
