@@ -117,7 +117,7 @@ class _ModelIntroPageState extends State<ModelIntroPage> {
               const _HowTo(
                 seal: '常',
                 title: '日常排盘解读',
-                body: '「衡山」三款是主力：结构稳、术语准，看盘要点一次说清。',
+                body: '「衡山」是日常主力：结构稳、术语准，看盘要点一次说清。',
               ),
               const _HowTo(
                 seal: '深',

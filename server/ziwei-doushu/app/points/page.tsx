@@ -25,6 +25,28 @@ const PACKS: Pack[] = [
 ];
 
 const SHOP_URL = 'https://faka.shushu.cyou/';
+
+type ModelGroupPack = { title: string; price: string; detail: string; tag: string; highlight?: boolean };
+
+const MODEL_SINGLE_PACKS: ModelGroupPack[] = [
+  { tag: '千问 · QWEN', title: '千问 模型群组', price: '¥8', detail: 'Qwen 4 Max、Qwen 3.8 27B' },
+  { tag: '混元 · HUNYUAN', title: '混元 模型群组', price: '¥5', detail: 'Hy4 Flash（文字 + 手相面相识别）' },
+  { tag: 'KIMI', title: 'Kimi 模型群组', price: '¥10', detail: 'Kimi K3.1 Pro、Kimi K3' },
+  { tag: 'MIMO', title: 'Mimo 模型群组', price: '¥5', detail: 'Mimo V2.6 Flash（文字 + 手相面相识别）' },
+  { tag: 'MINIMAX', title: 'MiniMax 模型群组', price: '¥8', detail: 'MiniMax M4' },
+  { tag: 'GLM', title: 'GLM 模型群组', price: '¥6', detail: 'GLM 5.4、GLM 5.3（含 GLM 4.6V 视觉）' },
+  { tag: 'CHATGPT', title: 'ChatGPT 模型群组', price: '¥20', detail: 'GPT 6.3 Astra、GPT 6.1 Sol、GPT 6.2 Sol' },
+  { tag: 'GEMINI', title: 'Gemini 模型群组', price: '¥20', detail: 'Gemini 4 neon、3.8 / 3.6 / 3.5 Flash' },
+  { tag: 'CLAUDE', title: 'Claude 模型群组', price: '¥40', detail: 'Claude Opus 4.5、Sonnet 4.5、Haiku 5.5' },
+];
+
+const MODEL_COMBO_PACKS: ModelGroupPack[] = [
+  { tag: 'ALL ACCESS · 全模型', title: '全模型畅享权限', price: '¥88', detail: '解锁全部模型群组（含全部 9 个付费群组与默认 DeepSeek，单买合计 ¥122）', highlight: true },
+  { tag: '国模四组', title: '国模四组套餐', price: '¥25', detail: '千问 + Kimi + MiniMax + GLM（单买合计 ¥32）', highlight: true },
+  { tag: '五大模型家族', title: '五大模型家族套餐', price: '¥68', detail: 'ChatGPT + Gemini + Claude + Kimi + 千问（单买合计 ¥98）', highlight: true },
+  { tag: 'GLM + 千问', title: 'GLM + 千问 组合', price: '¥12', detail: 'GLM 与 千问 两个群组（单买合计 ¥14）' },
+  { tag: 'GEMINI + CHATGPT', title: 'Gemini + ChatGPT 组合', price: '¥30', detail: 'Gemini 与 ChatGPT 两个群组（单买合计 ¥40）' },
+];
 const DRAFT_KEY = 'zw-points-drafts-v1';
 
 function openShop(url: string): boolean {
@@ -245,10 +267,51 @@ export default function PointsPage() {
           {notice && <div className="moon-hot__msg" style={{ marginTop: 10, color: 'var(--m-purple)' }}>{notice}</div>}
         </section>
 
+        <section className="moon-section" aria-labelledby="moon-model-groups-title" style={{ marginTop: 22 }}>
+          <div className="moon-section__head">
+            <div>
+              <div className="moon-section__no">02 / MODEL GROUPS</div>
+              <h2 id="moon-model-groups-title">模型群组，<em>按需解锁</em></h2>
+            </div>
+            <p>购买后自动按下单邮箱发放到已注册账号（下单邮箱须与注册邮箱一致）。</p>
+          </div>
+
+          <div className="moon-pack-grid" style={{ marginBottom: 12 }}>
+            {MODEL_COMBO_PACKS.map((p) => (
+              <div key={p.title} className={`moon-pack${p.highlight ? ' is-on' : ''}`} style={{ cursor: 'default' }}>
+                <small>{p.tag}</small>
+                <b style={{ fontSize: 16 }}>{p.title}</b>
+                <em><strong>{p.price}</strong></em>
+                <p>{p.detail}</p>
+              </div>
+            ))}
+          </div>
+
+          <div className="moon-pack-grid">
+            {MODEL_SINGLE_PACKS.map((p) => (
+              <div key={p.title} className="moon-pack" style={{ cursor: 'default' }}>
+                <small>{p.tag}</small>
+                <b style={{ fontSize: 15 }}>{p.title}</b>
+                <em><strong>{p.price}</strong></em>
+                <p>{p.detail}</p>
+              </div>
+            ))}
+          </div>
+
+          <div className="moon-points-actions">
+            <p>
+              <b>默认已免费开通 DeepSeek</b>：当前所有用户默认只开通 DeepSeek 模型群组（含 DeepSeek 文字与手相面相模型），无需购买 DeepSeek 单品。需要更多模型群组时，在下方打开商城购买对应套餐，或在「我的」选择对应模型。
+            </p>
+            <button type="button" onClick={() => { if (!openShop(SHOP_URL)) setNotice(`商城没有打开，请手动访问 ${SHOP_URL}`); }}>
+              打开模型权限商城
+            </button>
+          </div>
+        </section>
+
         <section className="moon-section" aria-labelledby="moon-drafts-title">
           <div className="moon-section__head">
             <div>
-              <div className="moon-section__no">02 / LOCAL DRAFTS</div>
+              <div className="moon-section__no">03 / LOCAL DRAFTS</div>
               <h2 id="moon-drafts-title">本机购买意向</h2>
             </div>
             <p>只保存在当前设备，不上传服务器。支付仍以商城订单为准。</p>

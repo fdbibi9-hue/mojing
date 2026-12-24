@@ -32,7 +32,7 @@ const PORT = Number(process.env.OPS_PORT || (CFG && CFG.port) || 32190);
 // 运维后台：服务只绑定内网 IP（config.json bindHost），由 nginx 映射域名 https://shushu.cyou/ops/ 反代。
 const HOST = String(process.env.OPS_BIND_HOST || (CFG && CFG.bindHost) || '127.0.0.1');
 const SITE_PORT = Number((CFG && CFG.sitePort) || 3000);
-const PUBLIC_IP = String((CFG && CFG.publicIp) || '127.0.0.1');
+const PUBLIC_IP = String((CFG && CFG.publicIp) || '118.31.4.13');
 const DASH = path.join(__dirname, 'dashboard.html');
 
 // 发卡数据库已迁到内网数据节点，通过 SSH 隧道 172.18.0.1:13307 访问。
@@ -449,14 +449,14 @@ const MODEL_POOL_FILE = '/opt/ziwei/ziwei-doushu/data/ai-model-pool.json';
 const MODEL_SCORES_FILE = '/opt/ziwei/ziwei-doushu/data/model-scores.json';
 const TEXT_ORDER = [
   { no: '00', ids: [], dynamic: true },
-  { no: '01', ids: ['xing4.1-preview|teleai'] },
+  { no: '01', ids: ['kimi-k3.1-pro|antdigital', 'qwen4-max|antdigital', 'minimax-m4|antdigital', 'glm-5.4|antdigital'] },
   { no: '02', ids: ['claude-opus-4-5|speed4', 'claude-sonnet-4-5|speed4', 'claude-haiku-5-5|xxs'] },
-  { no: '03', ids: ['抗截断-gemini-4-neon|77625'] },
-  { no: '04', ids: ['deepseek-v4-1-flash-1017|coarena'] },
-  { no: '05', ids: ['deepseek-flash|sensenova', 'glm-5.3|sensenova', 'kimi-k3|sensenova'] },
-  { no: '06', ids: ['gemini-3.8-flash|gemini', 'gemini-3.6-flash|gemini', 'gemini-3.5-flash-lite|gemini'] },
-  { no: '07', ids: ['opencode-zen-free/deepseek-v4.1-flash-free|opencode', 'opencode-zen-free/mimo-v2.6-flash-free|opencode', 'opencode-zen-free/hy4-flash-free|opencode'] },
-  { no: '08', ids: ['gpt-6.1-sol|arcabox', 'gpt-6.2-sol|arcabox', 'gpt-6.3-astra|arcabox'] },
+  { no: '03', ids: ['抗截断-gemini-4-neon|77625', 'gemini-3.8-flash|gemini', 'gemini-3.6-flash|gemini', 'gemini-3.5-flash-lite|gemini'] },
+  { no: '04', ids: ['deepseek-v4-1-flash-1017|coarena', 'deepseek-flash|sensenova'] },
+  { no: '05', ids: ['glm-5.3|sensenova', 'kimi-k3|sensenova'] },
+  { no: '06', ids: ['opencode-zen-free/deepseek-v4.1-flash-free|opencode', 'opencode-zen-free/mimo-v2.6-flash-free|opencode', 'opencode-zen-free/hy4-flash-free|opencode'] },
+  { no: '07', ids: ['gpt-6.1-sol|arcabox', 'gpt-6.2-sol|arcabox', 'gpt-6.3-astra|arcabox'] },
+  { no: '08', ids: ['@cf/qwen/qwen3.8-27b|cloudflare'] },
 ];
 const VISION_ORDER_OPS = [
   { no: '01', ids: ['opencode-zen-free/deepseek-v4.1-flash-free|opencode', 'opencode-zen-free/mimo-v2.6-flash-free|opencode', 'opencode-zen-free/hy4-flash-free|opencode', 'glm-4.6v-flash|zhipu-free'] },
@@ -752,7 +752,7 @@ async function saveModelPool(body) {
 }
 
 
-// ── AI 模型群组（6 组：ChatGPT / Gemini / Claude / DeepSeek / GLM / 其他国模）──
+// ── AI 模型群组（11 组：DeepSeek 为默认用户组，其余按需授权）──
 const MODEL_GROUPS_FILE = '/opt/ziwei/ziwei-doushu/data/model-groups.json';
 const MODEL_GROUP_DEFS = [
   { id: 'chatgpt', name: 'ChatGPT' },
@@ -760,6 +760,11 @@ const MODEL_GROUP_DEFS = [
   { id: 'claude', name: 'Claude' },
   { id: 'deepseek', name: 'DeepSeek' },
   { id: 'glm', name: 'GLM' },
+  { id: 'qwen', name: '千问' },
+  { id: 'hunyuan', name: '混元' },
+  { id: 'kimi', name: 'Kimi' },
+  { id: 'mimo', name: 'Mimo' },
+  { id: 'minimax', name: 'MiniMax' },
   { id: 'other_cn', name: '其他国模' },
 ];
 const MODEL_GROUP_IDS = MODEL_GROUP_DEFS.map((g) => g.id);
@@ -772,6 +777,11 @@ function heuristicGroup(id) {
   if (model.includes('claude')) return 'claude';
   if (model.includes('deepseek')) return 'deepseek';
   if (model.includes('glm') || model.includes('z-ai') || model.includes('zhipu')) return 'glm';
+  if (model.includes('qwen') || model.includes('qwq')) return 'qwen';
+  if (model.includes('kimi')) return 'kimi';
+  if (model.includes('hunyuan') || /(^|[\/_\-])hy[34]([\/_.\-]|$)/.test(model)) return 'hunyuan';
+  if (model.includes('minimax')) return 'minimax';
+  if (model.includes('mimo')) return 'mimo';
   return 'other_cn';
 }
 function readModelGroupsFile() {

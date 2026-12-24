@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "updatedAt": "2026-12-24T15:58:58.197Z",
+  "note": "智能文字队列按 score 降序；每次刷新实时读取本文件（mtime 热更新，无需重启）。不测活；失败直接换下一个。",
+  "scores": {
+    "claude-sonnet-4-5|speed4": 120,
+    "claude-opus-4-5|speed4": 119,
+    "kimi-k3.1-pro|antdigital": 116,
+    "claude-haiku-5-5|xxs": 115,
+    "glm-5.4|antdigital": 115,
+    "qwen4-max|antdigital": 114,
+    "minimax-m4|antdigital": 113,
+    "opencode-zen-free/deepseek-v4.1-flash-free|opencode": 111,
+    "kimi-k3|sensenova": 110,
+    "glm-5.3|sensenova": 109,
+    "gemini-3.8-flash|gemini": 108,
+    "抗截断-gemini-4-neon|77625": 107,
+    "gemini-3.6-flash|gemini": 105,
+    "gemini-3.5-flash-lite|gemini": 103,
+    "deepseek-flash|sensenova": 102,
+    "deepseek-v4-1-flash-1017|coarena": 101,
+    "opencode-zen-free/hy4-flash-free|opencode": 100,
+    "opencode-zen-free/mimo-v2.6-flash-free|opencode": 99,
+    "gpt-6.3-astra|arcabox": 96,
+    "gpt-6.2-sol|arcabox": 95,
+    "gpt-6.1-sol|arcabox": 94,
+    "@cf/qwen/qwen3.8-27b|cloudflare": 88
+  }
+}

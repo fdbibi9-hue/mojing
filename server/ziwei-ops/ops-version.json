@@ -1,12 +1,12 @@
 {
-  "versionCode": 2000063,
-  "versionName": "2.6.3",
+  "versionCode": 2000064,
+  "versionName": "2.6.4",
   "apkUrl": "",
   "apkSize": "—",
   "sha256": "",
-  "notes": "墨荆运维 v2.6.3：配合注册流程与安装包矩阵改版。① 新增独立只读模块 lib/auth_policy_monitor.js 与登录保护接口 /api/auth-policy，在 04 网页/CDN 区域展示「注册认证与平台矩阵策略」卡片（只读本地文件与 systemctl is-active，不发测试邮件、不做模型测活、不发外部探测请求），核对服务端人机验证补丁、我的页邮箱验证码验证入口与本人邮箱归属保护、4 包安装包矩阵；② CDN 卡片单包胶囊改用合并缓存状态 effectiveCache（与摘要一致识别 Cloudflare 边缘 HIT 与节点 HIT）；③ 版本号统一递增至 v2.6.3（2000063），冒烟测试扩至 19 项纯只读检查。",
+  "notes": "墨荆运维 v2.6.4：① 模型群组由 6 组扩展为 11 组（新增千问、混元、Kimi、Mimo、MiniMax），面板群名称/配色/商品权益映射同步；② 全体用户与新注册用户默认群组统一为 DeepSeek（deepseek），「模型分组与用户群组」文案同步并支持运维手动逐个/批量调整；③ 模型池同步：移除 teleai 来源与 xing4.1-preview，新增蚂蚁数科 antdigital 4 个文字模型（Kimi K3.1 Pro / Qwen 4 Max / MiniMax M4 / GLM 5.4），文字目录固定为 22 个模型，Arcabox 3 模型已核对与供应商列表一致；④ 发卡商城 MODEL_* 套餐与价格全面同步（DeepSeek 免费不单独售卖、9 个付费群组单品 + 组合套餐 + 全模型畅享包）；⑤ 客户端发布 2.3.0（versionCode 2000031），维持 4 个正式包矩阵与旧包 410 检查；版本号递增至 2.6.4（2000064）。",
   "publishedAt": "2026-12-24",
   "deprecated": false,
   "webUrl": "https://shushu.cyou/ops/",
-  "updatedAt": "2026-12-24T22:01:32+08:00"
+  "updatedAt": "2026-12-24T23:58:58+08:00"
 }

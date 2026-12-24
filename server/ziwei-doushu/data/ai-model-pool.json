@@ -1,0 +1,15 @@
+{
+  "text": [],
+  "vision": [
+    "opencode-zen-free/deepseek-v4.1-flash-free|opencode",
+    "opencode-zen-free/mimo-v2.6-flash-free|opencode",
+    "opencode-zen-free/hy4-flash-free|opencode",
+    "glm-4.6v-flash|zhipu-free"
+  ],
+  "dynamicSources": [
+    "cloudflare"
+  ],
+  "updatedAt": "2026-12-21T14:20:00+08:00",
+  "updatedBy": "auto-score-deprecated-manual-text",
+  "note": "文字智能已改为 data/model-scores.json 评分自动排序；本文件 text 字段废弃，仅保留 vision / dynamicSources 兼容。"
+}

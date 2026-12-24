@@ -16,19 +16,30 @@ const MODEL_GROUP_DEFS = [
   { id: 'claude', name: 'Claude' },
   { id: 'deepseek', name: 'DeepSeek' },
   { id: 'glm', name: 'GLM' },
+  { id: 'qwen', name: '千问' },
+  { id: 'hunyuan', name: '混元' },
+  { id: 'kimi', name: 'Kimi' },
+  { id: 'mimo', name: 'Mimo' },
+  { id: 'minimax', name: 'MiniMax' },
   { id: 'other_cn', name: '其他国模' },
 ];
 const MODEL_GROUP_IDS = MODEL_GROUP_DEFS.map((g) => g.id);
 const MODEL_CODE_GROUPS = {
-  MODEL_DEEPSEEK_GLM: ['deepseek', 'glm'],
-  MODEL_GEMINI_CHATGPT: ['gemini', 'chatgpt'],
-  MODEL_FOUR: ['deepseek', 'glm', 'gemini', 'chatgpt'],
-  MODEL_FIVE: ['deepseek', 'glm', 'gemini', 'chatgpt', 'claude'],
-  MODEL_DEEPSEEK: ['deepseek'],
+  MODEL_QWEN: ['qwen'],
+  MODEL_HUNYUAN: ['hunyuan'],
+  MODEL_KIMI: ['kimi'],
+  MODEL_MIMO: ['mimo'],
+  MODEL_MINIMAX: ['minimax'],
   MODEL_GLM: ['glm'],
   MODEL_CHATGPT: ['chatgpt'],
   MODEL_GEMINI: ['gemini'],
   MODEL_CLAUDE: ['claude'],
+  MODEL_DEEPSEEK: ['deepseek'],
+  MODEL_GLM_QWEN: ['glm', 'qwen'],
+  MODEL_GEMINI_CHATGPT: ['gemini', 'chatgpt'],
+  MODEL_CN_FOUR: ['qwen', 'kimi', 'minimax', 'glm'],
+  MODEL_FAMILY_FIVE: ['chatgpt', 'gemini', 'claude', 'kimi', 'qwen'],
+  MODEL_ALL_ACCESS: ['deepseek', 'glm', 'qwen', 'kimi', 'minimax', 'hunyuan', 'mimo', 'chatgpt', 'gemini', 'claude'],
 };
 
 module.exports = function createFakaPoints({ run, proxyAdmin }) {
@@ -234,7 +245,7 @@ module.exports = function createFakaPoints({ run, proxyAdmin }) {
     const uid = Number(userId);
     if (!Number.isInteger(uid) || uid <= 0) throw new Error('用户 ID 不合法');
     const uniq = [...new Set((groups || []).filter((g) => MODEL_GROUP_IDS.includes(g)))];
-    const finalGroups = uniq.length ? uniq : ['other_cn'];
+    const finalGroups = uniq.length ? uniq : ['deepseek'];
     const arrLit = 'ARRAY[' + finalGroups.map((g) => `'${g}'`).join(',') + ']::text[]';
     const r = await run('sudo', ['-u', 'postgres', 'psql', '-d', 'shushu_auth', '-v', 'ON_ERROR_STOP=1', '-tAc',
       `UPDATE public."user" SET "modelGroups" = ${arrLit} WHERE id = ${uid} AND "deletedAt" IS NULL RETURNING id`], { timeout: 15000 });

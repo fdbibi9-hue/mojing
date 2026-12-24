@@ -70,7 +70,7 @@ function makeService(overrides = {}) {
         _users: users,
     };
     const inviteCodeService = {
-        validCodes: { 'DEMO_BOOTSTRAP_CODE_001': { id: 1, ownerUserId: null }, 'FRIEND001': { id: 2, ownerUserId: 7 } },
+        validCodes: { '<REDACTED_SECRET>': { id: 1, ownerUserId: null }, 'FRIEND001': { id: 2, ownerUserId: 7 } },
         async validate(code) {
             const k = String(code || '').trim().toUpperCase();
             const inv = this.validCodes[k];

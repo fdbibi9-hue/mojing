@@ -160,6 +160,14 @@ class AppState extends ChangeNotifier {
       _refreshToken = sp.getString('mj.refreshToken');
       _selectedModelId = sp.getString('mj.modelId');
       _selectedModelLabel = sp.getString('mj.modelLabel');
+      // 已下线模型（v2.3.0 移除 xing4.1-preview）本地缓存自动回退「智能」，避免旧选择请求被拒
+      if (_selectedModelId != null &&
+          const {'xing4.1-preview|teleai'}.contains(_selectedModelId)) {
+        _selectedModelId = null;
+        _selectedModelLabel = null;
+        sp.remove('mj.modelId');
+        sp.remove('mj.modelLabel');
+      }
       // 画质：旧版只存了一个「低配模式」开关，迁移成档位
       final po = sp.getString('mj.perfOverride');
       if (po != null && (po == 'auto' || PerfTierX.byName(po) != null)) {

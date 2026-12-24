@@ -750,7 +750,7 @@ export default function AuthPanel({ open, onClose, user, onUserChange, locked = 
               {user ? '我的账户' : mode === 'email' ? '积分账户验证' : locked ? '登录后使用' : mode === 'login' ? '登录' : mode === 'register' ? '注册' : mode === 'verify' ? '验证邮箱' : mode === 'reset' ? '重置密码' : '找回密码'}
             </div>
             <div style={{ fontSize: 10.5, color: 'var(--tx-3)', letterSpacing: '0.08em', marginTop: 4 }}>
-              {user ? '墨荆 · 我的账户 · V1.0.18' : mode === 'email' ? '验证邮箱，直接进入 · 无需密码' : locked ? '墨荆 · 自有账户体系' : '密码登录 · 邮箱 + 邀请码 + 人机验证注册 · V1.0.18'}
+              {user ? '墨荆 · 我的账户 · V1.0.19' : mode === 'email' ? '验证邮箱，直接进入 · 无需密码' : locked ? '墨荆 · 自有账户体系' : '密码登录 · 邮箱 + 邀请码 + 人机验证注册 · V1.0.19'}
             </div>
           </div>
           {!locked && (

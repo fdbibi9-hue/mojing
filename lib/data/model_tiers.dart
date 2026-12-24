@@ -33,6 +33,7 @@ const List<MjModelTier> kModelTiers = [
     fit: '快问快答：一句话小占、随手一问，几秒出字',
     labels: [
       'Gemini 3.5 Flash Lite',
+      'Claude Haiku 5.5',
       'DeepSeek V4.1 Flash 0731',
       'DeepSeek V4.1 Flash 1214',
       'Hy4 Flash',
@@ -43,7 +44,7 @@ const List<MjModelTier> kModelTiers = [
     name: '衡山',
     seal: '衡',
     fit: '日常主力：排盘速读、看盘要点，均衡稳妥',
-    labels: ['Xing 4.1 Preview', 'DeepSeek V4.1 Flash 1017'],
+    labels: ['Qwen 4 Max', 'MiniMax M4', 'DeepSeek V4.1 Flash 1017', 'Qwen 3.8 27B'],
   ),
   MjModelTier(
     name: '长河',
@@ -73,7 +74,7 @@ const List<MjModelTier> kModelTiers = [
     name: '汉风',
     seal: '汉',
     fit: '中文家学：成语典故、古籍语感最贴近中文母语',
-    labels: ['GLM 5.3', 'Kimi K3'],
+    labels: ['GLM 5.4', 'Kimi K3.1 Pro', 'GLM 5.3', 'Kimi K3'],
   ),
 ];
 

@@ -1,7 +1,7 @@
 /**
  * 用户模型群组访问层：
  * - 通过登录 token 调认证服务拿到 userId，再读认证库 public.user.modelGroups；
- * - 未带 token / token 失效时按默认「其他国模」处理（兼容未升级的老客户端与公开模型清单）；
+ * - 未带 token / token 失效时按默认「DeepSeek」处理（兼容未升级的老客户端与公开模型清单）；
  * - /api/models 与所有 AI 解读接口都用同一套过滤，保证不可见且不可用。
  */
 import { Pool } from 'pg';
@@ -101,7 +101,7 @@ async function groupsFromDb(userId: number): Promise<ModelGroupId[]> {
   }
 }
 
-/** 读取当前请求用户的模型群组（未登录/失效 token → 其他国模）。 */
+/** 读取当前请求用户的模型群组（未登录/失效 token → DeepSeek）。 */
 export async function resolveModelAccess(req: Request): Promise<ModelAccess> {
   const token = (req.headers.get('x-auth-token') || '').trim();
   if (!token) return defaultAccess();

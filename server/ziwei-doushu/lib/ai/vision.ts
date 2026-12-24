@@ -61,7 +61,7 @@ export function visionLabels(): { id: string; label: string; source: string }[] 
 }
 
 /** 视觉智能队列：固定顺序，按用户所属模型群组过滤；运行层临时停用的跳过。 */
-function orderedVisionCandidates(preferred = '', groups: readonly string[] = ['other_cn']): VisionCandidate[] {
+function orderedVisionCandidates(preferred = '', groups: readonly string[] = ['deepseek']): VisionCandidate[] {
   const all = listVisionCandidates().filter((c) => isModelAllowedForGroups(`${c.model}|${c.source}`, groups));
   const idOf = (c: VisionCandidate) => `${c.model}|${c.source}`;
   const allIds = all.map(idOf);
@@ -177,7 +177,7 @@ export function visionAnswerStream(
   meta: Record<string, unknown>,
   preferred?: string,
   mode: 'fast' | 'full' = 'full',
-  groups: readonly string[] = ['other_cn'],
+  groups: readonly string[] = ['deepseek'],
 ): Response {
   // 2026-12-02 双模式：fast = 快速识图（约 300 字内要点式，meta 带 mode/eta）；
   // full = 完整细读（默认，不设限）。与文字链口径一致。

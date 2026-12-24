@@ -1,7 +1,7 @@
 /**
  * 生产模型白名单与智能顺序（2026-12-21 评分自动排序版）。
  *
- * 模型目录（选择器展示）：18 个固定文字模型 + 智能入口（00：Cloudflare 每 10 天按评分刷新唯一最优）
+ * 模型目录（选择器展示）：22 个固定文字模型（11 模型群组，默认仅 DeepSeek 组）+ 智能入口（00：Cloudflare 每 10 天按评分刷新唯一最优）
  * + 视觉模型 4 个（OpenCode deepseek-free / mimo / hy4 + glm-4.6v-flash）。
  *
  * 智能文字队列：
@@ -24,7 +24,11 @@ export const DYNAMIC_00_SOURCES = ['cloudflare'] as const;
 
 /** 文字模型目录（选择器展示的固定模型；模型是否可见再由用户群组过滤）。 */
 export const TEXT_DISPLAY_IDS: readonly string[] = [
-  'xing4.1-preview|teleai',
+  'kimi-k3.1-pro|antdigital',
+  'qwen4-max|antdigital',
+  'minimax-m4|antdigital',
+  'glm-5.4|antdigital',
+  '@cf/qwen/qwen3.8-27b|cloudflare',
   'claude-opus-4-5|speed4',
   'claude-sonnet-4-5|speed4',
   'claude-haiku-5-5|xxs',

@@ -17,7 +17,7 @@ server/
 ├── README.md                # 本文件
 ├── ziwei-doushu/            # ① Next.js 官网与 API 主站（TypeScript）
 ├── shushu-auth/             # ② NestJS 认证与积分服务（含完整 dist/ 编译产物与 src/ 源文件）
-├── ziwei-ops/               # ③ 运维面板 v2.6.3（Node.js 原生 HTTP + 前端单页 dashboard.html）
+├── ziwei-ops/               # ③ 运维面板 v2.6.4（Node.js 原生 HTTP + 前端单页 dashboard.html）
 ├── faka-stack/              # ④ 发卡（acg-faka）+ 收银台（MPAY）PHP 源码与 Docker Compose
 ├── nginx-conf/              # ⑤ 主站、支付、直连、邮箱与状态监控 nginx 配置
 ├── systemd-units/           # ⑥ 全部 systemd .service / .timer 单元与 .service.d drop-in
@@ -33,6 +33,8 @@ server/
 ## 二、各子系统详细说明
 
 ### 1. `ziwei-doushu/` — Next.js 官网与 API 主站
+
+> 2.3.0 更新要点：`lib/ai/model-group-config.ts`（11 个模型群组、默认组 `deepseek`、`heuristicGroup` 新增 qwen/kimi/hunyuan/minimax/mimo 规则且未知模型仍兜底 `other_cn`）、`lib/ai/model-access.ts`（按 `x-auth-token` 查 `modelGroups` 过滤、空值兜底 deepseek）、`lib/ai/model-policy.ts`（22 个 `TEXT_DISPLAY_IDS`）、`app/api/models/route.ts`（标准化 `LABELS`）、`components/AuthPanel.tsx`（`V1.0.19`）均已同步。仓库 `data/` 目录附带 `model-groups.json`（11 组定义与显式映射）、`model-scores.json`（评分配置）与 `ai-model-pool.json`（视觉池与动态来源），自建部署时一并复制。
 
 - **技术栈**：Next.js（App Router，`package.json` 声明依赖）、React、TypeScript、`pg`（PostgreSQL 客户端）、Node.js `runtime = 'nodejs'`。
 - **包含内容**：
@@ -65,16 +67,16 @@ server/
   - `rewards-settings.json`：积分出厂配置（`chart:10`、`local:0`、`quick:30`、`full:50`、`checkin:1000`、`discount:0.9`、`defaultPoints:1000`、`referralBonus:1000`、`musicDownloadCost:1000`、`musicDownloadDailyLimit:1` 等）。
   - `docs/`：认证服务附带的 `API.md`、`auth.md`、`architecture.md`、`SECURITY.md` 等参考文档。
 
-### 3. `ziwei-ops/` — 运维面板（v2.6.3 / `2000063`）
+### 3. `ziwei-ops/` — 运维面板（v2.6.4 / `2000064`）
 
 - **技术栈**：Node.js 原生 `http` / `child_process` / `fs` 模块，无重型第三方框架；前端单页 `dashboard.html`（内联 JS + CSS）。
 - **文件组成**：
   - `server.js`：面板主服务（监听端口与绑定 IP 从环境变量 `OPS_BIND_HOST` 或私有 `config.json` 读取），所有 `/ops/api/*` 接口均需会话登录保护，未登录返回 `401`。
   - `dashboard.html`：运维面板完整前端界面（总览、主服务器、数据服务器、宝塔/组件、网页与 CDN、API、用户、更多等分页签）。
   - `lib/` 核心只读与业务模块：
-    - `lib/auth_policy_monitor.js`：**v2.6.3 新增的「注册认证与平台矩阵策略」只读核对模块**，对应登录保护接口 `/api/auth-policy`。只读检查本地文件与 `systemctl is-active`，输出 `registration.captchaPatchLive`、`registration.codeOptionalPatch`、`emailVerify.ownEmailGuard`、`appVersion.versionName` / `versionCode` 与嵌套在 `appVersion` 下的 `platformMatrix`（`expectedCount: 4`、`activeCount: 4`、`retiredRemoved` 等）——**不发测试邮件、不做模型测活、不发外部探测请求**。
+    - `lib/auth_policy_monitor.js`：**只读认证与平台矩阵核对模块（v2.6.4 起兼容 `V1.0.19` 标签）**，对应登录保护接口 `/api/auth-policy`。只读检查本地文件与 `systemctl is-active`，输出 `registration.captchaPatchLive`、`registration.codeOptionalPatch`、`emailVerify.ownEmailGuard`、`appVersion.versionName` / `versionCode` 与嵌套在 `appVersion` 下的 `platformMatrix`（`expectedCount: 4`、`activeCount: 4`、`retiredRemoved` 等）——**不发测试邮件、不做模型测活、不发外部探测请求**。
     - `lib/faka_coupons.js`、`faka_points.js`：卡密与积分对账辅助模块。
-  - `ops-version.json`：面板版本标识（`2.6.3` / `2000063`）。
+  - `ops-version.json`：面板版本标识（`2.6.4` / `2000064`）。
   - `smoke-test.py`：19 项纯只读冒烟测试脚本（运行 `python3 smoke-test.py` 期望输出 `SUMMARY: 19 passed, 0 failed`）。
   - `lib/security_baseline_ledger.json`：安全基线整改台账记录（IP 已脱敏）。
 - **故意不包含的文件**：生产 `config.json`（含运维密码/PIN/密钥）与运行时 `data/` 目录。部署前按 `docs/服务端部署指南.md` 第七章自行创建 `config.json`（权限 `600`）。

@@ -19,6 +19,17 @@ class MjChangelogEntry {
 
 const List<MjChangelogEntry> kChangelog = [
   MjChangelogEntry(
+    version: '2.3.0',
+    date: '2026-12-24',
+    title: '新模型上架 · 注册免费 DeepSeek · 新模型群组',
+    items: [
+      '新模型上架：新增 Kimi K3.1 Pro、Qwen 4 Max、MiniMax M4、GLM 5.4 四款文字模型，模型名称统一规范显示',
+      '注册即可用 DeepSeek：新用户注册登录后默认可使用 DeepSeek 系列模型（含手相面相识别），无需额外购买',
+      '模型阵容焕新：下线旧模型 Xing 4.1 与对应旧来源，GPT 6.1 Sol / 6.2 Sol / 6.3 Astra 已与供应商最新列表对齐',
+      '新增五个模型群组：千问、混元、Kimi、Mimo、MiniMax 独立成组，模型选择器与「我的 → 模型介绍」档位同步更新',
+    ],
+  ),
+  MjChangelogEntry(
     version: '2.2.10',
     date: '2026-12-24',
     title: '注册免邮箱验证码 · 邮箱验证随时办',

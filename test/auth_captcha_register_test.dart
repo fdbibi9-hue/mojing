@@ -37,22 +37,23 @@ void main() {
     });
   });
 
-  group('版本一致性 2.2.10', () {
+  group('版本一致性 2.3.0', () {
     test('kAppVersion / kAppBuildNumber 已递增且 changelog 顶部同步', () {
-      expect(kAppVersion, '2.2.10');
-      expect(kAppBuildNumber, 2000030);
+      expect(kAppVersion, '2.3.0');
+      expect(kAppBuildNumber, 2000031);
       expect(kChangelog.first.version, kAppVersion);
     });
 
-    test('2.2.10 更新日志不含运维内部词', () {
+    test('2.3.0 更新日志不含运维内部词且覆盖核心变更', () {
       final items = kChangelog.first.items.join('\n');
       for (final word in ['运维', '接口', 'nginx', '服务器']) {
         expect(items.contains(word), isFalse, reason: '不应包含内部词: $word');
       }
-      expect(items, contains('64 位'));
-      expect(items, contains('Windows 11'));
-      expect(items, contains('iOS 26'));
-      expect(items, contains('macOS 26'));
+      expect(items, contains('DeepSeek'));
+      expect(items, contains('Kimi K3.1 Pro'));
+      expect(items, contains('Qwen 4 Max'));
+      expect(items, contains('MiniMax M4'));
+      expect(items, contains('GLM 5.4'));
     });
   });
 }

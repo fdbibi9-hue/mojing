@@ -252,10 +252,30 @@
 
 #### 1) 获取模型列表
 
-- **`GET /api/models`**
-- **实现**：`server/ziwei-doushu/app/api/models/route.ts`
-- **特点**：根据 `AI_SOURCES` 等环境变量配置的模型上游生成清单；同名模型以复合 ID `模型名|source` 区分来源；支持「智能」入口（id `__smart__`）；经过 `model-access.ts` 的账号分组过滤，**只返回当前账号可见的模型**，只含 `id`、显示名 `label`、来源/分组标签等公开字段，**绝不返回任何上游 API Key 或 baseUrl 密钥信息**。
-- 具体字段名建议以实际返回 JSON 为准（前端模型选择器组件 `components/ModelPicker.tsx` 与 `lib/client/auth.ts` 直接消费该结构）。
+`GET /api/models`（可选请求头 `x-auth-token: <JWT>`；服务端读取该请求头去认证服务换取 `userId` 后查询 `modelGroups`）
+
+- 只读本地配置与账号群组（群组查库缓存 5 秒、token 缓存 60 秒），**不调用任何 AI 上游**，响应头 `Cache-Control: no-store`。
+- 模型按当前账号所属群组过滤：当前线上所有用户与新注册用户默认群组为 `['deepseek']`；未携带 `x-auth-token` 或 token 失效时也按 `['deepseek']` 返回。
+- 当前默认 DeepSeek 组响应示例（结构说明）：
+
+```json
+{
+  "models": [
+    { "id": "__smart__", "label": "智能", "hint": "按评分自动排序 · 失败换下一个", "smart": true },
+    { "id": "deepseek-v4-1-flash-1017|coarena", "label": "DeepSeek V4.1 Flash 1017", "hint": "Coarena" },
+    { "id": "deepseek-flash|sensenova", "label": "DeepSeek V4.1 Flash 0731", "hint": "商汤" },
+    { "id": "opencode-zen-free/deepseek-v4.1-flash-free|opencode", "label": "DeepSeek V4.1 Flash 1214", "hint": "OpenCode 免费" }
+  ],
+  "vision": [
+    { "id": "__vision_smart__", "label": "智能", "hint": "按群组内固定顺序 · 自动换源", "smart": true },
+    { "id": "opencode-zen-free/deepseek-v4.1-flash-free|opencode", "label": "DeepSeek V4.1 Flash 1214", "hint": "OpenCode 免费" }
+  ]
+}
+```
+
+- 当管理员为账号开通更多模型群组后，`models` 会额外返回对应群组的固定文字模型（全部 22 个固定模型见 `docs/模型群组与套餐定价说明.md`），例如千问组包含 `Qwen 4 Max`（`qwen4-max|antdigital`）和 `Qwen 3.8 27B`，Kimi 组包含 `Kimi K3.1 Pro`，MiniMax 组包含 `MiniMax M4`，GLM 组包含 `GLM 5.4`。
+- 智能项 `__smart__` 仅在所属群组解析出可用文字模型时出现，`vision` 按视觉候选池与群组过滤（非空时前置 `__vision_smart__`）。
+- 调用 AI 解读接口时可传复合 `id`（如 `kimi-k3.1-pro|antdigital`）或智能标识；服务端按账号群组过滤拦截非所属群组模型。
 
 #### 2) AI 解读接口总表（全部 POST，SSE 流式返回）
 
@@ -359,17 +379,25 @@
 
 ## 四、运维面板接口（需管理员登录）
 
-> 运维面板是给站长使用的，**客户端 App 不调用这些接口**。部署时运维接口强制鉴权保护，未登录请求返回 HTTP `401`。
+基础前缀 `/ops/api/*`。先调用 `POST /ops/api/login`（JSON `{"pin": "<管理员PIN>"}`）获取 HttpOnly 会话 Cookie；未登录访问任意业务接口均返回 **HTTP 401**。所有只读检查接口**不发测试邮件、不做模型测活**。
 
-| 路径 | 说明 |
-|---|---|
-| `/ops/` | 运维面板 HTML 页面（`dashboard.html`） |
-| `/ops/api/auth-policy` | 返回注册人机验证补丁状态、`「我的」邮箱验证与本人邮箱归属保护` 状态、当前版本与平台矩阵 `appVersion.platformMatrix`（含 `expectedCount`、`activeCount`、`retiredRemoved`）——纯本地只读核对，**不发测试邮件、不做模型测活** |
-| `/ops/api/cdn` | 安装包 CDN 缓存状态核对（`?refresh=1` 强制重查），输出 `packageTotal`、`hitCount`、`nodeHitCount`、`cfOnlyHitCount`、`cacheDetail`（例如 `"4/4 已缓存（节点直连命中 1 · CF 边缘命中 3）"`）等 |
-| `/ops/api/release/check` | 发布完整性与平台矩阵自检，返回 `{ ok, items: [{ id, label, ok, detail }, ...] }`（2.2.10 基线下共 9 项检查） |
-| `/ops/api/alerts` | 当前告警中心数据（`active` 列表、`alerts` 历史与已恢复记录） |
+当前运维面板版本：**v2.6.4（`2000064`）**。公开只读文件：
+- `GET /ops/ops-version.json`：返回面板自身版本清单（`versionName: "2.6.4"`、`versionCode: 2000064`、`notes` 更新说明）。
 
----
+登录后可用的核心接口：
+
+| 接口 | 方法与说明 | 关键参数与返回字段 |
+|---|---|---|
+| `/ops/api/overview` | `GET` 总览巡检 | 核心服务、内存、磁盘、容器、数据节点、CDN 边缘节点、证书、SSH、防火墙、DDNS、备份点 |
+| `/ops/api/cdn` | `GET` CDN 安装包缓存检查（支持 `?refresh=1`） | `ok`、`packageTotal`（现役 4 包为 4）、`hitCount`（全命中为 4）、`switchOk`（下载页与清单链接均指向 CDN 且无旧主站直链） |
+| `/ops/api/release/check` | `GET` 安装包发布完整性自检 | `ok`（全过为 `true`）、`items[]`（每项 `id`/`label`/`ok`/`detail`） |
+| `/ops/api/auth-policy` | `GET` 注册/邮箱验证策略与平台矩阵只读核对 | `ok`、`serviceActive`、`registration`（`captchaPatchLive`、`codeOptionalPatch`、`emailCodeAtRegister: false`）、`emailVerify.ownEmailGuard`、`appVersion`（`versionName: "2.3.0"`、`versionCode: 2000031`、`platformMatrix.ok: true`）、`webFrontend`（`versionTag: "V1.0.19"`、`registerNoEmailCode: true`） |
+| `/ops/api/model-groups` | `GET` 模型群组定义、映射与全部用户群组（30s 缓存） | `groups`（**11 个** 含 `id`/`name`）、`modelGroups`、`models`、`users`（每个用户含 `groups`） |
+| `/ops/api/model-groups/save` | `POST` 保存全局显式模型→群组映射 | 写入 `data/model-groups.json`，主站按 `mtime` 热读生效 |
+| `/ops/api/model-groups/user` | `POST` 修改单个用户模型群组 | 请求体 `{userId: <正整数>, groups: [...]}`；群组须属于 11 个合法群组 ID，空数组返回 HTTP 400（`至少选择一个模型群组`） |
+| `/ops/api/model-groups/users/batch` | `POST` 批量增删改用户模型群组 | 请求体 `{mode: "add"/"remove"/"replace", userIds: [...], groups: [...]}`（`userIds` 单次上限 500）；批量移除导致某用户群组清空时跳过该用户并记入 `skipped` |
+| `/ops/api/alerts` | `GET` 当前活跃告警与历史记录（支持 `?refresh=1`） | `active`（全部正常时为空数组 `[]`）、`history`（含已恢复的告警记录） |
+| `/ops/api/health` | `GET` 运维面板健康分与检查明细 | `score` 及检查项数组 |
 
 ## 五、错误格式与常见错误码
 

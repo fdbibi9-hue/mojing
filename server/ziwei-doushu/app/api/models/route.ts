@@ -79,7 +79,10 @@ const LABELS: Record<string, string> = {
   '抗截断-gemini-4-h': 'Gemini 4 H 抗截断',
   '抗截断-gemini-4-neon': 'Gemini 4 neon',
   'deepseek-v4.1-flash': 'DeepSeek V4.1 Flash',
-  'xing4.1-preview': 'Xing 4.1 Preview',
+  'kimi-k3.1-pro': 'Kimi K3.1 Pro',
+  'qwen4-max': 'Qwen 4 Max',
+  'minimax-m4': 'MiniMax M4',
+  'glm-5.4': 'GLM 5.4',
   // OpenCode Zen 免费模型
   'opencode-zen-free/big-pickle': 'Big Pickle',
   'opencode-zen-free/deepseek-v4.1-flash-free': 'DeepSeek V4.1 Flash 1214',

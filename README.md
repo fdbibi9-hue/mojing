@@ -12,7 +12,7 @@
 
 1. **Flutter 全平台客户端完整源码**（`lib/`、`android/`、`ios/`、`macos/`、`windows/`、`packages/`、`assets/`、`test/`、`hotupdate/`、`tools/`），与生产客户端源码一致；
 2. **服务端完整源码与配置模板**（`server/`）：Next.js 官网与排盘/AI API 主站、NestJS 账户认证与积分奖励服务（含完整编译产物 `dist/`）、Node.js 运维面板、发卡/收银台 PHP 代码与 Docker Compose 编排、nginx 反代配置、systemd 服务与定时器单元、CDN 节点配置、数据节点脚本、运维脚本；
-3. **全栈文档**（`docs/`）：架构说明、开发与构建、功能特性、资源热更新、服务端部署指南、API 接口说明、安全与脱敏说明。
+3. **全栈文档**（`docs/`）：架构说明、开发与构建、功能特性、模型群组与套餐定价说明、资源热更新、服务端部署指南、API 接口说明、安全与脱敏说明。
 
 > **安全与脱敏承诺**：本公开仓不含任何真实 API Key、数据库密码、JWT 密钥、邮箱口令、Cloudflare Token、SSH 私钥、安卓签名密钥、支付私钥、内网/源站真实 IP 或个人隐私邮箱；`MJ_API` 默认值为空字符串 `''`，不内置后端地址。所有服务端环境变量均需自行填写。
 
@@ -21,7 +21,7 @@
 ## 目录
 
 - [一、联系方式与官网](#一联系方式与官网)
-- [二、2.2.10 全平台安装包（4 个正式版）](#二2210-全平台安装包4-个正式版)
+- [二、2.3.0 全平台安装包（4 个正式版）](#二230-全平台安装包4-个正式版)
 - [三、当前核心特性与版本亮点](#三当前核心特性与版本亮点)
 - [四、仓库目录全景](#四仓库目录全景)
 - [五、客户端快速开始](#五客户端快速开始)
@@ -40,25 +40,26 @@
 - 官网 / 下载页：<https://shushu.cyou/download.html>
 - 官方邮箱：`support@shushu.cyou`
 - 官方 QQ：`2629932694`　·　QQ 群：`586147774`
-- 当前客户端版本：`2.2.10`（versionCode `2000030`）
+- 当前客户端版本：`2.3.0`（versionCode `2000031`）
+- 运维面板当前版本：`v2.6.4`（`2000064`）
 - 更新日志：[`CHANGELOG.md`](CHANGELOG.md)
 
 ---
 
-## 二、2.2.10 全平台安装包（4 个正式版）
+## 二、2.3.0 全平台安装包（4 个正式版）
 
-所有安装包同步发布在 GitHub Releases（[`v2.2.10`](https://github.com/fdbibi9-hue/mojing/releases/tag/v2.2.10)）；官网下载页 `https://shushu.cyou/download.html` 提供国内加速下载。
+所有安装包同步发布在 GitHub Releases（[`v2.3.0`](https://github.com/fdbibi9-hue/mojing/releases/tag/v2.3.0)）；官网下载页 [`https://shushu.cyou/download.html`](https://shushu.cyou/download.html) 提供国内 CDN 加速下载。客户端与 Web 模型选择器已同步 2.3.0 模型与默认 DeepSeek 策略。
 
-| 平台 | 适用人群 | 安装包文件名 | 大小（字节） | SHA-256 |
-|---|---|---|---|---|
-| Android 64 位 | Android 7.0 及以上，arm64-v8a 设备 | `mojing-2.2.10-arm64.apk` | 30,673,948（约 29.2 MB） | `405ab69029d79ef185c7cead9dc00bb959d349bd6e90073a92a74fc5f1965906` |
-| iOS 26+ | iOS 26.0 及以上 | `mojing-2.2.10-ios26-full.ipa` | 18,530,441（约 17.7 MB） | `2720975bed1cb2756d82d8ec9dc4c9b8c5e88758b0db7fc7c13e6d6e7476a758` |
-| Windows 11+ | Windows 11 及以上 | `mojing-2.2.10-windows11-full.zip` | 21,807,689（约 20.8 MB） | `6ad5d56934a5b9db3fd81201f547838191bacdf9473989b2babb0ce145328e49` |
-| macOS 26+ | macOS 26.0 及以上（Apple 芯片 / Intel 通用） | `mojing-2.2.10-macos26-full.zip` | 31,780,509（约 30.3 MB） | `12031fa858746710bfdf9dad8fc5d166c946d0f85cc765b6df9f1a53098851dd` |
+| 平台 | 适用系统 | 安装包文件名 | 大小（字节 / 约值） | SHA-256 | 下载链接 |
+|---|---|---|---|---|---|
+| Android 64 位（正式签名） | Android 7.0+，arm64-v8a | `mojing-2.3.0-arm64.apk` | 30,673,940（29.3 MB） | `a4642d15e89bce27879d7d798a058b76e36ef06b1dc5887352d5f4614151cfc4` | [GitHub 下载](https://github.com/fdbibi9-hue/mojing/releases/download/v2.3.0/mojing-2.3.0-arm64.apk) · [CDN 下载](https://cdn.shushu.cyou/files/mojing-2.3.0-arm64.apk?v=2.3.0) |
+| iOS 26+（未签名 .ipa，需自签） | iOS 26.0+ | `mojing-2.3.0-ios26-full.ipa` | 18,529,271（17.7 MB） | `5bfc9b4807910e04733b46aebf951e2205b2078b076705c94d12de9cf93085ef` | [GitHub 下载](https://github.com/fdbibi9-hue/mojing/releases/download/v2.3.0/mojing-2.3.0-ios26-full.ipa) · [CDN 下载](https://cdn.shushu.cyou/files/mojing-2.3.0-ios26-full.ipa?v=2.3.0) |
+| Windows 11+（免安装 zip） | Windows 11+，x64 | `mojing-2.3.0-windows11-full.zip` | 21,808,696（20.8 MB） | `316a19fd669cd77405b138aa930214d849e66339fe81595e2ea7dd97dd195696` | [GitHub 下载](https://github.com/fdbibi9-hue/mojing/releases/download/v2.3.0/mojing-2.3.0-windows11-full.zip) · [CDN 下载](https://cdn.shushu.cyou/files/mojing-2.3.0-windows11-full.zip?v=2.3.0) |
+| macOS 26+（通用二进制） | macOS 26.0+，Apple 芯片 / Intel | `mojing-2.3.0-macos26-full.zip` | 31,781,220（30.3 MB） | `a492cfdb5b9e2a187615c32afb6a6884ef89a3ae93791aac0b2f6002007925cd` | [GitHub 下载](https://github.com/fdbibi9-hue/mojing/releases/download/v2.3.0/mojing-2.3.0-macos26-full.zip) · [CDN 下载](https://cdn.shushu.cyou/files/mojing-2.3.0-macos26-full.zip?v=2.3.0) |
 
-> **平台精简说明**：自 2.2.10 起，官方安装包统一精简为以上 **4 个全特效正式包**（安卓只留 64 位 `arm64-v8a`、Windows 只留 Win11、苹果只留 iOS 26 与 macOS 26）。原安卓 32 位（`arm`）、iOS 16 兼容包（`ios16-compat`）、Windows 10 包、macOS 16 包已从官网下载页、CDN 和版本清单中退役（请求旧文件名返回 HTTP 410）。Flutter 代码本身仍保留 `MJ_NO_EFFECTS` 编译开关，可自行构建其他变体。
+> **平台精简说明**：自 2.2.10 起官方安装包统一精简为以上 **4 个全特效正式包**（安卓只留 64 位 `arm64-v8a`、Windows 只留 Win11、苹果只留 iOS 26 与 macOS 26），2.3.0 继续保持。原安卓 32 位（`arm`）、iOS 16 兼容包、Windows 10 包、macOS 16 包以及旧版本安装包均已从官网下载页、CDN 和版本清单中退役（请求旧文件名返回 HTTP 410）。Flutter 代码本身保留 `MJ_NO_EFFECTS` 编译开关，可自行构建其它变体。
 
-> **苹果端（iOS / macOS）安装与签名说明**：苹果端安装包**暂未签名 / 暂未实测**，可能需要按官网下载页「安装与签名」说明自行处理（如 Sideloadly / AltStore 自签、macOS 移除隔离属性），**可能会有 Bug，遇到问题请反馈**。
+> **苹果端（iOS / macOS）安装与签名说明**：苹果端安装包**暂未签名 / 暂未公证实测**，可能需要按官网下载页「安装与签名」说明自行处理（如 Sideloadly / AltStore 自签、macOS 右键「打开」或移除隔离属性），**可能会有 Bug，遇到问题请反馈至 `support@shushu.cyou`**。
 
 > **安卓签名证书指纹**：正式签名证书 SHA-256 为 `468b0770ec15f2b8bb6993b5625cfbc69d28cef8effcb681f0d102aab98df195`。自行构建或二次打包时签名证书不同，覆盖安装官方包前需先备份并卸载旧签名包（系统签名机制限制）。
 
@@ -66,7 +67,16 @@
 
 ## 三、当前核心特性与版本亮点
 
-### 2.2.10 新体验：注册免邮箱验证码 + 人机验证防刷
+### 2.3.0 新体验：新模型标准化上架 · 全员默认免费 DeepSeek · 五大新模型群组
+
+1. **4 款新模型上架，客户端显示名标准化**：接入蚂蚁数科 MaaS（`antdigital`）上游，新增 **`Kimi K3.1 Pro`**（`kimi-k3.1-pro`）、**`Qwen 4 Max`**（`qwen4-max`）、**`MiniMax M4`**（`minimax-m4`）、**`GLM 5.4`**（`glm-5.4`），客户端、Web 与服务端 `LABELS` 显示名称完全一致。
+2. **模型来源与旧模型清理**：下线 `xing4.1-preview` 并删除整个 `teleai` 来源；当前共 **11 个上游来源**。Arcabox 来源的 GPT 6.1 Sol / 6.2 Sol / 6.3 Astra 已与供应商 `/models` 列表核对完全一致（3 个模型零增删）。OpenCode 3 个免费模型经本机喜鹊（Magpie）网关链路测活正常可用（流式与非流式均正常）。
+3. **全员与新用户默认免费 DeepSeek**：当前**所有已有用户与新注册用户默认只开通 `DeepSeek` 模型群组**（含 DeepSeek 文字模型与手相/面相视觉模型），注册完成后即可直接使用 DeepSeek；管理员后续可在运维面板「模型分组与用户群组」逐个或批量调整。
+4. **新增 5 个模型群组**：在原有 ChatGPT、Gemini、Claude、DeepSeek、GLM、其他国模基础上，新增 **千问（`qwen`）、混元（`hunyuan`）、Kimi（`kimi`）、Mimo（`mimo`）、MiniMax（`minimax`）** 五个独立群组，共 **11 个模型群组**。
+5. **发卡套餐价格同步更新**：商城更新为新模型阵容套餐（含全模型 ¥88、五大模型家族 ¥68、国模四组 ¥25 等组合及 5 个新群组单品；DeepSeek 因默认免费不再单卖），购买新群组与现有群组自动求并集，不会冲掉默认 DeepSeek。
+6. **运维面板 v2.6.4 同步更新**：面板模型分组扩展至 11 组、模型池与新文字模型清单同步、默认 DeepSeek 提示文案更新，发布自检、CDN 缓存核对、认证策略核对（兼容 `V1.0.19`）与告警中心恢复正常。
+
+### 2.2.10 注册机制（延续至 2.3.0）：注册免邮箱验证码 + 人机验证防刷
 
 1. **注册只需四要素**：邮箱 + 密码 + 邀请码 + 算术人机验证（`captchaToken` + `captchaAnswer`）。
    - 人机验证由服务端签发 HMAC 签名挑战题（加减法，5 分钟有效、一次性使用、服务端防重放）。
@@ -115,7 +125,7 @@ mojing/                              # 公开仓根目录（客户端源码置�
 │   ├── README.md                    # 服务端总架构图、模块说明、环境变量表与部署顺序
 │   ├── ziwei-doushu/                # Next.js 官网与 API 主站（30 个 app/api 路由、排盘/AI 逻辑）
 │   ├── shushu-auth/                 # NestJS 认证与积分服务（完整 dist/、src/、邮件模板）
-│   ├── ziwei-ops/                   # 运维面板 Node.js 服务（v2.6.3 全代码，不含 config.json 密码文件）
+│   ├── ziwei-ops/                   # 运维面板 Node.js 服务（v2.6.4 全代码，不含 config.json 密码文件）
 │   ├── faka-stack/                  # acg-faka 发卡 + MPAY 收银台 PHP 源码与 docker-compose 模板
 │   ├── nginx-conf/                  # 主站、支付回调、直连与证书站点 nginx 配置
 │   ├── systemd-units/               # 所有 .service / .timer 与 drop-in 单元文件
@@ -171,7 +181,7 @@ flutter run --dart-define=MJ_API=https://your-backend.example
 > - 默认值为空字符串，公开仓不内置任何私有后端地址。
 > - 未配置 `MJ_API` 时，**排盘等本地离线功能全部正常可用**；涉及账户、AI、音乐、内购的联网功能会明确提示「后端地址未配置」，不会向任何第三方发送数据。
 
-### 3. 构建四平台正式版（全特效，对应官方 2.2.10 配置）
+### 3. 构建四平台正式版（全特效，对应官方 2.3.0 配置）
 
 ```bash
 # Android 64 位全特效版（arm64-v8a）
@@ -311,7 +321,7 @@ flutter build windows --release --dart-define=MJ_NO_EFFECTS=false --dart-define=
 1. **零 AI 模型测活**：后台运维检查、健康检查脚本与文档配套工具**绝不向 AI 上游发送测试对话、不做模型探测 ping、不增加任何额外模型探针**。线上可用性检查只读取本地配置、文件状态、服务存活状态与已有指标。
 2. **文字与图像模型分工明确**：文字解读模型在文字模型组内随机调度（同名不同来源构成复合 ID 自动均衡与故障切换）；**图片/视觉模型只用于手相、面相等相术视觉解读场景**，不混用于纯文字排盘解读。
 3. **防刷与频率保护**：注册人机验证防机器批量注册；AI 全站共享 **1 分钟 60 次请求**上限，超限进入 **5 分钟保护冷却**，期间不消耗用户积分；积分扣除基于请求 ID 幂等。
-4. **运维面板鉴权保护**：运维接口（如 `/api/auth-policy`、`/api/cdn`、`/api/release/check`）均需登录鉴权，未登录访问返回 **401**；运维面板自身通过健康检查与只读文件比对完成自检，不做破坏性写操作。
+4. **运维面板鉴权保护与版本自检**：运维面板当前版本 **v2.6.4（`2000064`）**，支持 **11 个模型群组**查看与逐个/批量调整、`TEXT_ORDER` 与新模型池同步、注册/邮箱验证策略与 4 包矩阵只读核对；运维接口（如 `/api/auth-policy`、`/api/cdn`、`/api/release/check`、`/api/model-groups`）均需登录鉴权，未登录访问返回 **401**。
 
 ---
 
@@ -322,6 +332,7 @@ flutter build windows --release --dart-define=MJ_NO_EFFECTS=false --dart-define=
 | [`docs/架构说明.md`](docs/架构说明.md) | 客户端分层架构、依赖守卫规则、服务端拓扑、核心数据流与安全边界 |
 | [`docs/开发与构建.md`](docs/开发与构建.md) | 开发环境、四平台构建命令、安卓签名、低内存构建、测试与 CI 说明 |
 | [`docs/功能特性.md`](docs/功能特性.md) | 本地排盘体系、页面地图、双主题与画质、积分权益、平台矩阵与历史版本记录 |
+| [`docs/模型群组与套餐定价说明.md`](docs/模型群组与套餐定价说明.md) | **2.3.0 模型总表**：11 来源、22 文字模型标准名、视觉池、7 档分档、11 群组归属规则、默认 DeepSeek 策略与商城套餐价格全表 |
 | [`docs/热更新.md`](docs/热更新.md) | 静态资源热更新协议、manifest 规范、安全回滚机制与 Rust/Dart 目录导览 |
 | [`docs/服务端部署指南.md`](docs/服务端部署指南.md) | 服务端各组件环境变量清单、数据库初始化、进程守护、nginx、CDN、定时备份与故障排查 |
 | [`docs/API接口说明.md`](docs/API接口说明.md) | 客户端可调用的全部接口契约（认证/人机验证/邮箱验证/积分/AI/排盘/音乐/内购/更新）与示例报文 |

@@ -1,7 +1,7 @@
 name: mojing_app
 description: 墨荆 · 东方术数研习（Flutter 原生客户端）
 publish_to: 'none'
-version: 2.2.10+2000030
+version: 2.3.0+2000031
 
 environment:
   sdk: '>=3.14.0 <4.0.0'

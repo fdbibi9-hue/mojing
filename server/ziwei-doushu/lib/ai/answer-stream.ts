@@ -6,7 +6,7 @@ import type { ChatMessage } from './core/http';
 
 export function createAnswerStream(
   preferred: string, messages: ChatMessage[], metaExtra: Record<string, unknown> = {},
-  mode: 'fast' | 'full' = 'full', groups: readonly string[] = ['other_cn'],
+  mode: 'fast' | 'full' = 'full', groups: readonly string[] = ['deepseek'],
 ): Response {
   const upstreams = resolveUpstreams();
   if (DISABLED_MODELS.size) {

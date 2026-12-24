@@ -10,10 +10,10 @@ library;
 import 'dart:io' show Platform;
 
 /// 版本名，与 `pubspec.yaml` 的 `version:` 冒号前一致。
-const String kAppVersion = '2.2.10';
+const String kAppVersion = '2.3.0';
 
 /// 版本号（versionCode），与 `pubspec.yaml` 的 `+` 后一致。
-const int kAppBuildNumber = 2000030;
+const int kAppBuildNumber = 2000031;
 
 /// 所有出站请求统一的 UA。
 ///

@@ -1,0 +1,76 @@
+{
+  "version": 1,
+  "groups": [
+    {
+      "id": "chatgpt",
+      "name": "ChatGPT"
+    },
+    {
+      "id": "gemini",
+      "name": "Gemini"
+    },
+    {
+      "id": "claude",
+      "name": "Claude"
+    },
+    {
+      "id": "deepseek",
+      "name": "DeepSeek"
+    },
+    {
+      "id": "glm",
+      "name": "GLM"
+    },
+    {
+      "id": "qwen",
+      "name": "千问"
+    },
+    {
+      "id": "hunyuan",
+      "name": "混元"
+    },
+    {
+      "id": "kimi",
+      "name": "Kimi"
+    },
+    {
+      "id": "mimo",
+      "name": "Mimo"
+    },
+    {
+      "id": "minimax",
+      "name": "MiniMax"
+    },
+    {
+      "id": "other_cn",
+      "name": "其他国模"
+    }
+  ],
+  "modelGroups": {
+    "kimi-k3.1-pro|antdigital": "kimi",
+    "qwen4-max|antdigital": "qwen",
+    "minimax-m4|antdigital": "minimax",
+    "glm-5.4|antdigital": "glm",
+    "@cf/qwen/qwen3.8-27b|cloudflare": "qwen",
+    "claude-opus-4-5|speed4": "claude",
+    "claude-sonnet-4-5|speed4": "claude",
+    "claude-haiku-5-5|xxs": "claude",
+    "抗截断-gemini-4-neon|77625": "gemini",
+    "gemini-3.8-flash|gemini": "gemini",
+    "gemini-3.6-flash|gemini": "gemini",
+    "gemini-3.5-flash-lite|gemini": "gemini",
+    "deepseek-v4-1-flash-1017|coarena": "deepseek",
+    "deepseek-flash|sensenova": "deepseek",
+    "opencode-zen-free/deepseek-v4.1-flash-free|opencode": "deepseek",
+    "opencode-zen-free/mimo-v2.6-flash-free|opencode": "mimo",
+    "opencode-zen-free/hy4-flash-free|opencode": "hunyuan",
+    "glm-5.3|sensenova": "glm",
+    "glm-4.6v-flash|zhipu-free": "glm",
+    "kimi-k3|sensenova": "kimi",
+    "gpt-6.3-astra|arcabox": "chatgpt",
+    "gpt-6.1-sol|arcabox": "chatgpt",
+    "gpt-6.2-sol|arcabox": "chatgpt"
+  },
+  "updatedAt": "2026-12-24T23:58:58+08:00",
+  "note": "11 个模型群组；默认用户组为 deepseek（DeepSeek），other_cn 仅作未归类模型兜底与手动分组。"
+}

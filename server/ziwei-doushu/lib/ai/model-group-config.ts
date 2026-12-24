@@ -1,12 +1,13 @@
 /**
  * AI 模型群组配置（运行时读取 data/model-groups.json，运维面板可改，无需重启）。
- * 群组固定 6 类：ChatGPT / Gemini / Claude / DeepSeek / GLM / 其他国模。
- * 模型未显式配置时按模型名做启发式归类，兜底归入「其他国模」。
+ * 群组固定 11 类：ChatGPT / Gemini / Claude / DeepSeek / GLM / 千问 / 混元 / Kimi / Mimo / MiniMax / 其他国模。
+ * 模型未显式配置时按模型名做启发式归类，兜底归入「其他国模」（other_cn 不自动授予新用户）。
+ * 用户模型群组默认值为 DeepSeek（deepseek）：所有用户与未登录请求默认只使用 DeepSeek 群组。
  */
 import fs from 'node:fs';
 import path from 'node:path';
 
-export type ModelGroupId = 'chatgpt' | 'gemini' | 'claude' | 'deepseek' | 'glm' | 'other_cn';
+export type ModelGroupId = 'chatgpt' | 'gemini' | 'claude' | 'deepseek' | 'glm' | 'qwen' | 'hunyuan' | 'kimi' | 'mimo' | 'minimax' | 'other_cn';
 
 export type ModelGroupDef = { id: ModelGroupId; name: string };
 
@@ -16,10 +17,15 @@ export const MODEL_GROUPS: readonly ModelGroupDef[] = [
   { id: 'claude', name: 'Claude' },
   { id: 'deepseek', name: 'DeepSeek' },
   { id: 'glm', name: 'GLM' },
+  { id: 'qwen', name: '千问' },
+  { id: 'hunyuan', name: '混元' },
+  { id: 'kimi', name: 'Kimi' },
+  { id: 'mimo', name: 'Mimo' },
+  { id: 'minimax', name: 'MiniMax' },
   { id: 'other_cn', name: '其他国模' },
 ];
 
-export const DEFAULT_MODEL_GROUP: ModelGroupId = 'other_cn';
+export const DEFAULT_MODEL_GROUP: ModelGroupId = 'deepseek';
 export const GROUP_IDS: readonly string[] = MODEL_GROUPS.map((g) => g.id);
 
 const FILE = process.env.AI_MODEL_GROUPS_FILE || path.join(process.cwd(), 'data', 'model-groups.json');
@@ -67,13 +73,18 @@ export function heuristicGroup(modelOrId: string): ModelGroupId {
   const raw = String(modelOrId || '').trim();
   const cut = raw.indexOf('|');
   const model = (cut >= 0 ? raw.slice(0, cut) : raw).toLowerCase();
-  if (!model) return DEFAULT_MODEL_GROUP;
-  if (/(^|[\/_-])(gpt|gpt-oss|chatgpt)([\/_.-]|$)/.test(model) || model.startsWith('gpt-') || model.includes('openai/')) return 'chatgpt';
+  if (!model) return 'other_cn';
+  if (/(^|[\/_\-])(gpt|gpt-oss|chatgpt)([\/_.\-]|$)/.test(model) || model.startsWith('gpt-') || model.includes('openai/')) return 'chatgpt';
   if (model.includes('gemini') || model.includes('gemma')) return 'gemini';
   if (model.includes('claude')) return 'claude';
   if (model.includes('deepseek')) return 'deepseek';
   if (model.includes('glm') || model.includes('z-ai') || model.includes('zhipu')) return 'glm';
-  return DEFAULT_MODEL_GROUP;
+  if (model.includes('qwen') || model.includes('qwq')) return 'qwen';
+  if (model.includes('kimi')) return 'kimi';
+  if (model.includes('hunyuan') || /(^|[\/_\-])hy[34]([\/_.\-]|$)/.test(model)) return 'hunyuan';
+  if (model.includes('minimax')) return 'minimax';
+  if (model.includes('mimo')) return 'mimo';
+  return 'other_cn';
 }
 
 /** 查模型所属群组：显式配置优先（整条复合 ID → 裸模型名），否则启发式。 */
