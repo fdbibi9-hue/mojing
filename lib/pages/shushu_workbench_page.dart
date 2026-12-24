@@ -1634,8 +1634,8 @@ class _ShushuWorkbenchPageState extends State<ShushuWorkbenchPage> {
           _mode == InterpretMode.local
               ? '本地模式不联网、不耗积分，只显示上面的盘面与口径。'
               : _mode == InterpretMode.quick
-                  ? '快速：短提示词，几秒出结果，消耗 ${_costLabel(InterpretMode.quick, state.rewards)}。'
-                  : '完整：长提示词，更细，耗时更久，消耗 ${_costLabel(InterpretMode.full, state.rewards)}。',
+                  ? '快速：只讲基础盘面要点，约 20–40 秒，消耗 ${_costLabel(InterpretMode.quick, state.rewards)}。'
+                  : '完整：结合资料深入展开，约 1分30秒–2分，消耗 ${_costLabel(InterpretMode.full, state.rewards)}。',
           style: TextStyle(
             fontFamily: MjFont.sans,
             fontSize: MjFont.tiny,

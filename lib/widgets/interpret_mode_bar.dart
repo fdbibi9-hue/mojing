@@ -7,8 +7,8 @@ import '../remote/auth_api.dart' show MjRewards;
 /// 解读三档统一切换条：本地 / 快速 / 完整。
 ///
 /// - 本地：本地模板，断网可用，最快，不耗积分；
-/// - 快速：只发基础盘面数据（quick 价）；
-/// - 完整：基础盘面 + 本门口径资料（full 价）；该门没资料时置灰并提示可切换的档位。
+/// - 快速：只讲基础盘面要点，预计约 20–40 秒（quick 价）；
+/// - 完整：基础盘面 + 本门口径资料，预计约 1.5–2 分钟（full 价）；该门没资料时置灰。
 class InterpretModeBar extends StatelessWidget {
   const InterpretModeBar({
     super.key,

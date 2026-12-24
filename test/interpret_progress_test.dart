@@ -51,11 +51,19 @@ void main() {
       ),
     );
     expect(find.byKey(const ValueKey('interpret-progress-bar')), findsOneWidget);
-    expect(find.textContaining('预计还需 18 秒'), findsOneWidget);
+    expect(find.textContaining('预计还需约'), findsOneWidget);
     expect(find.textContaining('已等待 7 秒'), findsOneWidget);
     final bar = tester.widget<LinearProgressIndicator>(
       find.byKey(const ValueKey('interpret-progress-bar')),
     );
     expect(bar.value, closeTo(0.42, 0.001));
+  });
+
+  test('预计耗时区间文案：快速不超 40 秒、完整有冗余、出字后给区间', () {
+    expect(interpretEtaRangeText(full: false, etaSeconds: 40, elapsedSeconds: 0, chars: 0), '预计约 25–40 秒');
+    expect(interpretEtaRangeText(full: true, etaSeconds: 130, elapsedSeconds: 0, chars: 0), '预计约 1分30秒–2分10秒');
+    expect(interpretEtaRangeText(full: false, etaSeconds: 18, elapsedSeconds: 7, chars: 320), '预计还需约 12–24 秒');
+    expect(interpretEtaRangeText(full: false, etaSeconds: 20, elapsedSeconds: 34, chars: 200), contains('收尾'));
+    expect(isRetryableAnswerText('【请稍候再试】1 分钟内使用请求已达 60 次上限，按规则进入 5 分钟保护冷却。冷却期间不会扣除任何积分，无需反复点击重试。'), isFalse);
   });
 }

@@ -53,10 +53,10 @@ enum InterpretMode {
   /// 本地兜底：不联网，用内置规则生成，不耗积分
   local('local', '本地'),
 
-  /// 快速：短提示词，响应快
+  /// 快速：只讲基础盘面要点（约 20–40 秒）
   quick('quick', '快速'),
 
-  /// 完整：长提示词，更细
+  /// 完整：全量资料系统展开（约 1.5–2 分钟）
   full('full', '完整');
 
   const InterpretMode(this.key, this.label);
@@ -71,11 +71,15 @@ class InterpretResult {
     this.modelId,
     this.pointsCost,
     this.error,
+    this.isRateLimitNotice = false,
   });
 
   final String text;
   final String? modelId;
   final int? pointsCost;
+
+  /// 服务端 1 分钟 60 次全局限流冷却提示（直接展示，绝不触发自动重试）
+  final bool isRateLimitNotice;
 
   /// 服务端返回的业务错误（如积分不足），与网络异常区分开
   final String? error;
@@ -388,7 +392,7 @@ class AiApi {
           body: b,
           token: token,
           requestId: requestId,
-          timeout: const Duration(seconds: 180),
+          timeout: full ? const Duration(seconds: 150) : const Duration(seconds: 45),
           onData: (acc) {
             if (acc.length <= scanPos) return;
             final added = acc.substring(scanPos);
@@ -411,6 +415,8 @@ class AiApi {
           },
         );
         final parsed = _parseAnswer(raw);
+        // 服务端全局 60 次/分钟保护冷却提示：直接展示给用户，不自动重试、不换模型
+        if (parsed.isRateLimitNotice) return parsed;
         // 服务端或中转商把 429 / 限流 / 上游错误当正文或 meta 返回：一律当失败，静默换模型。
         if (parsed.ok && isRetryableAnswerText(parsed.text)) return null;
         if (parsed.error != null && isRetryableAnswerText(parsed.error!)) {
@@ -508,6 +514,7 @@ class AiApi {
     }
     final out = StringBuffer();
     String? model;
+    var rateLimitedNotice = false;
     var unavailable = false;
     String? err;
     for (final line in raw.split('\n')) {
@@ -526,6 +533,7 @@ class AiApi {
         if (meta is Map) {
           if (meta['model'] != null) model = '${meta['model']}';
           if (meta['unavailable'] == true) unavailable = true;
+          if (meta['rateLimited'] == true) rateLimitedNotice = true;
           if (meta['error'] != null) err = '${meta['error']}';
         }
         if (obj['error'] != null) err = '${obj['error']}';
@@ -537,6 +545,7 @@ class AiApi {
     return InterpretResult(
       text: text,
       modelId: model,
+      isRateLimitNotice: rateLimitedNotice,
       error: (text.trim().isEmpty && unavailable) ? null : err,
     );
   }
@@ -545,17 +554,63 @@ class AiApi {
 
 /// 服务端未给 meta 时的初始预计等待秒数。
 int _estimateWaitSeconds(String path, bool full) {
-  if (path.contains('/heming')) return full ? 120 : 40;
-  if (path.contains('ziwei-buqua')) return full ? 70 : 32;
-  if (path.contains('/shushu/')) return full ? 75 : 32;
-  return full ? 110 : 25;
+  // 带冗余的初始预估：快速 40 秒（目标 30 秒内，硬顶不超 40 秒），完整 130 秒（约 1 分半到 2 分钟 + 冗余）
+  return full ? 130 : 40;
 }
 
 /// 用于计算进度条比例的预计正文字数。
 int _targetChars(String path, bool full) {
-  if (path.contains('/heming')) return full ? 2800 : 1300;
-  if (full) return 2300;
-  return 1000;
+  if (path.contains('/heming')) return full ? 2000 : 480;
+  if (path.contains('ziwei-buqua')) return full ? 1700 : 450;
+  if (full) return 1800;
+  return 450;
+}
+
+/// 进度胶囊的「预计耗时」区间文案（带冗余，随已等待时间平滑收敛，绝不显示过于乐观的单点秒数）。
+String interpretEtaRangeText({
+  required bool full,
+  required int etaSeconds,
+  required int elapsedSeconds,
+  required int chars,
+}) {
+  int round5(num n) => ((n / 5).round() * 5).toInt();
+  if (chars <= 0) {
+    if (full) {
+      if (elapsedSeconds >= 118) return '正在收尾（约 5–15 秒内）';
+      final low = (90 - elapsedSeconds).clamp(15, 90);
+      final lowR = round5(low < 15 ? 15 : low);
+      final lowFinal = lowR < 15 ? 15 : lowR;
+      final highR = round5(130 - elapsedSeconds);
+      final high = highR < lowFinal + 20 ? lowFinal + 20 : highR;
+      return '预计约 ${_etaDurCn(lowFinal)}–${_etaDurCn(high)}';
+    }
+    if (elapsedSeconds >= 33) return '预计即将完成（5–10 秒内）';
+    final lowRaw = (30 - elapsedSeconds * 0.85).clamp(5.0, 25.0);
+    final low = round5(lowRaw) < 5 ? 5 : round5(lowRaw);
+    var high = round5(40 - elapsedSeconds);
+    if (high > 40) high = 40;
+    if (high < low + 5) high = low + 5;
+    return '预计约 $low–$high 秒';
+  }
+  // 已出字：若等待已超过快速硬顶或完整目标窗口，友好提示正在收尾，不给误导性大数字
+  if (full && elapsedSeconds >= 118) return '正在收尾（约 5–15 秒内）';
+  if (!full && elapsedSeconds >= 33) return '正在收尾（预计几秒内完成）';
+  // 已出字：服务端/本地估算已留余量，这里再按区间表达（下限偏紧、上限多留 ~15%+3 秒）
+  final lowBase = (etaSeconds * 0.65).round();
+  final lowR = (lowBase / 2).round() * 2;
+  final low = lowR < 2 ? 2 : lowR;
+  final highBase = (etaSeconds * 1.1 + 3).round();
+  final highR = (highBase / 2).round() * 2;
+  final high = highR < low + 3 ? low + 3 : highR;
+  final range = high < 60 ? '$low–$high 秒' : '${_etaDurCn(low)}–${_etaDurCn(high)}';
+  return '预计还需约 $range';
+}
+
+String _etaDurCn(int s) {
+  if (s < 60) return '$s 秒';
+  final m = s ~/ 60;
+  final r = s % 60;
+  return r == 0 ? '$m 分钟' : '$m分${r}秒';
 }
 
 /// 解析单行 SSE：提取正文增量字数与服务端预计等待秒数。

@@ -19,6 +19,17 @@ class MjChangelogEntry {
 
 const List<MjChangelogEntry> kChangelog = [
   MjChangelogEntry(
+    version: '2.2.9',
+    date: '2026-12-24',
+    title: 'AI 解读焕新 · 快速更轻快 · 预估更实在',
+    items: [
+      '快速解读只讲基础盘面要点（核心结论与 3 条短建议），目标 30 秒内完成，最慢不超过 40 秒',
+      '完整解读结合全量资料系统展开，从容 1 分半到 2 分钟讲透，预估时间改为带余量的区间提示',
+      '新增全站使用保护：1 分钟最多 60 次请求，超过后进入 5 分钟冷却，期间不调用模型、不扣积分',
+      '后台模型调度统一升级：文字智能在所属群组内随机调度，全程无任何模型测活；Android、iOS、Windows、macOS 八包同步更新',
+    ],
+  ),
+  MjChangelogEntry(
     version: '2.2.8',
     date: '2026-12-22',
     title: '水墨主题焕新 · 全平台八包同步',

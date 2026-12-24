@@ -80,28 +80,23 @@ class InterpretProgressCard extends StatelessWidget {
   final InterpretMode mode;
   final String label;
 
-  static String _fmtDuration(int seconds) {
-    if (seconds <= 0) return '即将完成';
-    if (seconds < 60) return '$seconds 秒';
-    final m = seconds ~/ 60;
-    final s = seconds % 60;
-    return s == 0 ? '$m 分钟' : '$m 分 $s 秒';
-  }
-
   @override
   Widget build(BuildContext context) {
     final p = progress ??
         AiProgress(
           fraction: 0.04,
-          etaSeconds: mode == InterpretMode.full ? 110 : 25,
+          etaSeconds: mode == InterpretMode.full ? 130 : 40,
           elapsedSeconds: 0,
           stage: '正在连接模型…',
         );
     final fraction = p.fraction.clamp(0.0, 1.0).toDouble();
     final percent = (fraction * 100).round();
-    final etaText = p.etaSeconds <= 2 && fraction > 0.8
-        ? '即将完成'
-        : '预计还需 ${_fmtDuration(p.etaSeconds)}';
+    final etaText = interpretEtaRangeText(
+      full: mode == InterpretMode.full,
+      etaSeconds: p.etaSeconds,
+      elapsedSeconds: p.elapsedSeconds,
+      chars: p.chars,
+    );
 
     return Container(
       key: const ValueKey('interpret-progress-card'),
