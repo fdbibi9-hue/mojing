@@ -1,0 +1,14 @@
+[Unit]
+Description=Watch server source and push to GitHub
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/sbin/ziwei-watch-server.sh
+Restart=always
+RestartSec=10
+Nice=10
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,11 @@
+[Unit]
+Description=Every-10-days refresh of the single best Cloudflare dynamic 00 model
+
+[Timer]
+# 每日检查一次是否已满 10 天；未满 10 天脚本直接退出，不发起任何模型测试。
+OnCalendar=*-*-* 04:10:00
+RandomizedDelaySec=120
+Persistent=true
+
+[Install]
+WantedBy=timers.target

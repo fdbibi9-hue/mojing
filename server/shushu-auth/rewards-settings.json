@@ -1,0 +1,14 @@
+{
+  "chart": 10,
+  "local": 0,
+  "quick": 30,
+  "full": 50,
+  "checkin": 1000,
+  "discount": 0.9,
+  "ziweiSurcharge": 1.5,
+  "hemingSurcharge": 3,
+  "defaultPoints": 1000,
+  "referralBonus": 1000,
+  "musicDownloadCost": 1000,
+  "musicDownloadDailyLimit": 1
+}

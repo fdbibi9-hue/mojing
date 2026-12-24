@@ -1,0 +1,17 @@
+[Unit]
+Description=Shushu Auth API
+After=network.target postgresql.service shushu-db-tunnel.service
+Wants=shushu-db-tunnel.service
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/shushu-auth
+EnvironmentFile=/opt/shushu-auth/.env
+ExecStart=/opt/node22/bin/node dist/main.js
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

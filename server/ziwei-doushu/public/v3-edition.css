@@ -1,0 +1,139 @@
+/* ─────────────────────────────────────────────────────────────
+   V3.0 · 墨金纸感 3.0
+   只做视觉与可访问性的叠加，不改动既有布局与交互逻辑。
+   设计基线：纸感卡片、墨金胶囊、朱丝栏留白、砼核千禧年装饰。
+   ───────────────────────────────────────────────────────────── */
+
+:root {
+  --v3-paper: #f4ecd9;
+  --v3-paper-deep: #e8dcc4;
+  --v3-ink: #17130c;
+  --v3-gold: #b8922a;
+  --v3-gold-bright: #d8b45c;
+  --v3-line: rgba(184, 146, 42, 0.24);
+  --v3-glow: 0 18px 48px rgba(0, 0, 0, 0.22);
+}
+
+/* 版本胶囊：只在首页出现，保持克制的编辑感 */
+.v3-release-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: -2px auto 24px;
+  padding: 7px 13px 6px;
+  border: 1px solid var(--v3-line);
+  border-radius: 999px;
+  color: var(--ac);
+  background:
+    linear-gradient(120deg, rgba(255, 255, 255, 0.045), rgba(184, 146, 42, 0.055)),
+    rgba(8, 12, 20, 0.28);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  line-height: 1;
+  white-space: nowrap;
+}
+.v3-release-pill__dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--v3-gold-bright);
+  box-shadow: 0 0 0 4px rgba(184, 146, 42, 0.10), 0 0 12px rgba(216, 180, 92, 0.55);
+  flex: none;
+}
+[data-theme="light"] .v3-release-pill {
+  background:
+    linear-gradient(120deg, rgba(255, 255, 255, 0.82), rgba(184, 146, 42, 0.07)),
+    rgba(250, 246, 235, 0.9);
+  box-shadow: 0 5px 18px rgba(90, 62, 18, 0.07);
+}
+
+/* 纸感卡片：在既有描边之上加一层非常轻的纸纤维高光 */
+.ui-card--paper {
+  background-image:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.34), transparent 44%),
+    linear-gradient(315deg, rgba(184, 146, 42, 0.035), transparent 58%);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.18) inset,
+    0 16px 36px rgba(90, 62, 18, 0.08);
+}
+[data-theme="dark"] .ui-card--paper {
+  background-image:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.035), transparent 42%),
+    linear-gradient(315deg, rgba(184, 146, 42, 0.045), transparent 58%);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.035) inset,
+    0 18px 42px rgba(0, 0, 0, 0.20);
+}
+
+/* 重要卡片悬停时只抬 1px，避免低端设备上出现大幅位移 */
+.ui-card--interactive:hover,
+a.ui-card:hover,
+button.ui-card:hover {
+  transform: translateY(-1px);
+}
+
+/* 统一的键盘焦点环：不影响鼠标点击 */
+:where(a, button, input, textarea, select, [role="button"]):focus-visible {
+  outline: 2px solid var(--ac);
+  outline-offset: 3px;
+}
+:where(a, button, [role="button"]):focus:not(:focus-visible) {
+  outline: none;
+}
+
+::selection {
+  background: rgba(184, 146, 42, 0.32);
+  color: inherit;
+}
+
+/* 模型卡片的可读性微调 */
+.home-model-hero {
+  border-color: var(--v3-line);
+}
+.home-model-hero:hover {
+  border-color: rgba(216, 180, 92, 0.48);
+}
+
+/* 移动端：压缩非内容留白，保留纸感层次 */
+@media (max-width: 640px) {
+  .v3-release-pill {
+    margin-bottom: 18px;
+    padding: 6px 10px;
+    font-size: 9px;
+    letter-spacing: 0.13em;
+  }
+  .ui-card--paper {
+    box-shadow:
+      0 1px 0 rgba(255, 255, 255, 0.16) inset,
+      0 10px 24px rgba(90, 62, 18, 0.07);
+  }
+  .home-model-hero {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+}
+
+/* 尊重系统减少动态效果设置 */
+@media (prefers-reduced-motion: reduce) {
+  .ui-card--interactive:hover,
+  a.ui-card:hover,
+  button.ui-card:hover {
+    transform: none;
+  }
+}
+
+
+/* 手机 / 小平板：首页卡片强制单列，避免 4 栏栅格里只占 3 栏留下半张空卡 */
+@media (max-width: 900px) {
+  .zg-grid,
+  .zg-grid--three {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .zg-grid > *,
+  .zg-grid--three > * {
+    grid-column: 1 / -1 !important;
+    width: 100%;
+    min-width: 0;
+  }
+}

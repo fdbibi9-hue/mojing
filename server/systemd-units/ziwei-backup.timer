@@ -1,0 +1,7 @@
+[Unit]
+Description=Daily ziwei self-backup
+[Timer]
+OnCalendar=*-*-* 03:47:00
+Persistent=true
+[Install]
+WantedBy=timers.target

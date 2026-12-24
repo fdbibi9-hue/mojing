@@ -1,0 +1,11 @@
+[Unit]
+Description=Shushu database cold backup to data node
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/shushu-db-backup-sync.sh
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7

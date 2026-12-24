@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily cleanup of server junk
+
+[Timer]
+OnCalendar=*-*-* 04:10:00
+Persistent=true
+AccuracySec=10min
+
+[Install]
+WantedBy=timers.target

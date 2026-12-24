@@ -1,0 +1,9 @@
+[Unit]
+Description=Every 3 days sync server code/data to internal data node
+[Timer]
+OnBootSec=20min
+OnUnitActiveSec=3d
+Persistent=true
+AccuracySec=1h
+[Install]
+WantedBy=timers.target

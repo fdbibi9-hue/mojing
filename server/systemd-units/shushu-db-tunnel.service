@@ -1,0 +1,14 @@
+[Unit]
+Description=Shushu DB SSH tunnel to data node
+After=network-online.target
+Before=docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/ssh -NT -o BatchMode=yes -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -o StrictHostKeyChecking=no -i /root/.ssh/id_ed25519_data_node -L 127.0.0.1:15432:127.0.0.1:5432 -L 10.0.0.10:13307:127.0.0.1:3306 -L 172.18.0.1:13307:127.0.0.1:3306 root@10.0.0.20
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

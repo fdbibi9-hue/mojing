@@ -1,0 +1,9 @@
+[Unit]
+Description=Daily cleanup of server junk and temp files
+
+[Service]
+TimeoutStartSec=600
+Type=oneshot
+ExecStart=/usr/local/sbin/ziwei-cleanup.py
+Nice=15
+IOSchedulingClass=idle

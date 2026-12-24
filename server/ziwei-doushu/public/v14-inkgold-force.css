@@ -1,0 +1,114 @@
+/* ═══════════════════════════════════════════════════════════════
+   V14 · INK-GOLD FINAL GUARD
+   最后加载，压掉 V5 OCEAN 的蓝色根背景与蓝色变量。
+   V5 只保留栅格/间距，不再决定颜色。
+   ═══════════════════════════════════════════════════════════════ */
+html,
+body {
+  background-color: #0D0905 !important;
+  background-image:
+    radial-gradient(1100px 680px at 82% -10%, rgba(126, 91, 36, .20), transparent 64%),
+    radial-gradient(760px 520px at 4% 100%, rgba(88, 55, 21, .14), transparent 70%),
+    linear-gradient(160deg, #120C06 0%, #0B0704 52%, #090603 100%) !important;
+  background-attachment: fixed !important;
+  color: #E9DDC7 !important;
+}
+
+[data-theme="dark"],
+html[data-theme="dark"] {
+  --v5-sapphire: #120C06;
+  --v5-sapphire-2: #0B0704;
+  --v5-sapphire-3: #090603;
+  --v5-ocean: #C8A96A;
+  --v5-jade: #E4C47F;
+  --v5-ink: #0B0704;
+  --v5-ink-2: #120C06;
+  --v5-panel: rgba(26, 19, 9, .78);
+  --v5-panel-2: rgba(18, 12, 6, .90);
+  --v5-line: rgba(200, 169, 106, .18);
+  --v5-line-strong: rgba(200, 169, 106, .30);
+  --v5-text: #F5E7C8;
+  --v5-text-2: #E9DDC7;
+  --v5-muted: #B7A68A;
+
+  --bg-0: #0D0905;
+  --bg-1: #120C06;
+  --bg-2: #1A1209;
+  --bg-page: transparent;
+  --bg-card: rgba(26, 19, 9, .82);
+  --bg-inv: #F5E7C8;
+  --tx-0: #F5E7C8;
+  --tx-1: #E9DDC7;
+  --tx-2: #C8B79A;
+  --tx-3: #8F806A;
+  --tx-inv: #1A1209;
+  --tx-inv2: rgba(26, 18, 9, .64);
+  --ac: #C8A96A;
+  --ac-dim: #A98545;
+  --ac-bg: rgba(200, 169, 106, .075);
+  --ac-bdr: rgba(200, 169, 106, .28);
+  --bdr: rgba(200, 169, 106, .13);
+  --bdr-med: rgba(200, 169, 106, .22);
+  --bdr-heavy: rgba(200, 169, 106, .34);
+  --border-soft: rgba(200, 169, 106, .13);
+  --border-medium: rgba(200, 169, 106, .25);
+  --ui-paper: #1A1209;
+  --ui-paper-deep: #0D0905;
+  --ui-ink: #F5E7C8;
+  --ui-ink-soft: #B7A68A;
+  --ui-paper-line: rgba(200, 169, 106, .16);
+  --ui-gold: #C8A96A;
+  --ui-gold-bright: #E4C47F;
+  --imp-gold: #C8A96A;
+  --imp-gold-bright: #E4C47F;
+  --imp-patina: #8CD3AC;
+  --imp-vermilion: #E29A8E;
+}
+
+/* V5 可能用 !important 写死蓝色卡片/边线，这里统一收回墨金。 */
+html[data-theme="dark"] body,
+html[data-theme="dark"] .card,
+html[data-theme="dark"] .panel,
+html[data-theme="dark"] .sheet,
+html[data-theme="dark"] .paper,
+html[data-theme="dark"] .glass,
+html[data-theme="dark"] .modal,
+html[data-theme="dark"] .dialog {
+  border-color: rgba(200, 169, 106, .18) !important;
+}
+
+html[data-theme="dark"] body {
+  color: var(--tx-1) !important;
+}
+
+/* v5 的 ocean 专属背景元素，页面里若还挂着类名，一并压回墨色 */
+html[data-theme="dark"] .ocean-bg,
+html[data-theme="dark"] .ocean-page,
+html[data-theme="dark"] .v5-bg,
+html[data-theme="dark"] [data-v5-bg] {
+  background: #0D0905 !important;
+  color: #E9DDC7 !important;
+}
+
+/* 1.0.14：主页不再使用圆形月盘，改为三盘索引卡 */
+.moon-orbit--index::after { display: none !important; }
+.moon-orbit--index {
+  justify-content: center !important;
+  background:
+    radial-gradient(420px 320px at 50% 0%, rgba(255, 215, 0, .10), transparent 70%),
+    linear-gradient(160deg, #14130f 0%, #1b1810 58%, #12110e 100%) !important;
+}
+.moon-orbit--index .moon-orbit__indexfoot {
+  position: relative; z-index: 1; display: flex; justify-content: space-between; gap: 12px;
+  width: 100%; margin-top: 28px; padding-top: 18px;
+  border-top: 1px solid rgba(200, 169, 106, .18);
+  color: rgba(217, 204, 178, .42); font-family: var(--font-mono, monospace);
+  font-size: 8px; letter-spacing: .18em;
+}
+.moon-orbit--index .moon-orbit__link b[aria-hidden] { color: #d9b86c !important; }
+.moon-orbit--index .moon-orbit__link:hover { background: rgba(255, 215, 0, .07) !important; border-color: rgba(255, 215, 0, .34) !important; }
+.moon-orbit--index .moon-orbit__intro {
+  position: relative; z-index: 1; max-width: 292px; margin: 16px 0 0;
+  color: rgba(217, 204, 178, .60); font-size: 11.5px; line-height: 1.9;
+  letter-spacing: .03em; text-align: center;
+}

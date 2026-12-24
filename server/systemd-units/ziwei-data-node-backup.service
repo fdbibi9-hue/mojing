@@ -1,0 +1,9 @@
+[Unit]
+Description=Sync server code and data to internal data node
+After=network-online.target
+Wants=network-online.target
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/ziwei-data-node-backup.py
+TimeoutStartSec=1800
+Nice=10

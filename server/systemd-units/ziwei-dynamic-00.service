@@ -1,0 +1,10 @@
+[Unit]
+Description=Refresh dynamic 00 model pick (Cloudflare only)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/ziwei/ziwei-doushu
+ExecStart=/opt/node22/bin/node /opt/ziwei/ziwei-doushu/scripts/refresh-dynamic-00.mjs
+TimeoutStartSec=1800

@@ -1,0 +1,680 @@
+/* ═══════════════════════════════════════════════════════════════════
+   V9 · 墨金主色层（只作用于主页 / 积分 / 模型说明）
+   整体 70% 墨金 · 25% 星雪银/冷月灰 · 5% 暮光紫/雾霜蓝/霞雾粉
+   不改知识库、排盘、解读等页面的 v8 冷月灰体系。
+   ═══════════════════════════════════════════════════════════════════ */
+
+:root {
+  --ig-night: #0D2349;
+  --ig-silver: #BDCDDC;
+  --ig-gray: #768294;
+  --ig-purple: #977DBF;
+  --ig-frost: #96A7C9;
+  --ig-pink: #D6AAC2;
+  --ig-gold: #C8A96A;
+  --ig-gold-bright: #E4C47F;
+  --ig-gold-deep: #8A6A2F;
+  --ig-gold-ink: #72551F;
+  --ig-ink: #140D06;
+  --ig-ink-2: #1D1409;
+  --ig-line: rgba(200, 169, 106, .24);
+}
+
+/* ── 底层三四层极淡柔光，给玻璃提供可折射的光场 ───────────── */
+html:has(.moon-home),
+html:has(.moon-points),
+html:has(.models-page) {
+  background-color: #140D06 !important;
+  background-image:
+    radial-gradient(1100px 760px at 82% -12%, rgba(200, 169, 106, .22), transparent 62%),
+    radial-gradient(860px 700px at -8% 18%, rgba(151, 125, 191, .13), transparent 66%),
+    radial-gradient(780px 620px at 18% 88%, rgba(150, 167, 201, .10), transparent 70%),
+    radial-gradient(700px 520px at 92% 102%, rgba(214, 170, 194, .08), transparent 72%),
+    linear-gradient(168deg, #1A1209 0%, #140D06 42%, #160F07 72%, #1C1409 100%) !important;
+}
+
+html:has(.moon-home) body,
+html:has(.moon-points) body,
+html:has(.models-page) body,
+body:has(.moon-home),
+body:has(.moon-points),
+body:has(.models-page) {
+  color: var(--ig-silver) !important;
+  background-color: #140D06 !important;
+  background-image:
+    radial-gradient(1100px 760px at 82% -12%, rgba(200, 169, 106, .24), transparent 62%),
+    radial-gradient(860px 700px at -8% 18%, rgba(151, 125, 191, .13), transparent 66%),
+    radial-gradient(780px 620px at 18% 88%, rgba(150, 167, 201, .10), transparent 70%),
+    radial-gradient(700px 520px at 92% 102%, rgba(214, 170, 194, .08), transparent 72%),
+    linear-gradient(168deg, #1A1209 0%, #140D06 42%, #160F07 72%, #1C1409 100%) !important;
+  background-attachment: scroll !important;
+}
+
+body:has(.moon-home)::before,
+body:has(.moon-points)::before,
+body:has(.models-page)::before {
+  opacity: .32 !important;
+  background-image:
+    linear-gradient(rgba(200, 169, 106, .055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(200, 169, 106, .045) 1px, transparent 1px) !important;
+  background-size: 72px 72px !important;
+  mask-image: linear-gradient(to bottom, black, transparent 78%) !important;
+}
+
+.moon-home,
+.moon-points,
+.models-page {
+  position: relative;
+  isolation: isolate;
+  min-height: 100vh;
+  color: var(--ig-silver);
+}
+
+/* ── 主页：外层字色与分隔线 ───────────────────────────────── */
+.moon-home .moon-section__head h2 {
+  color: var(--ig-silver) !important;
+}
+.moon-home .moon-section__head h2 em {
+  color: var(--ig-gold-bright) !important;
+}
+.moon-home .moon-section__head p {
+  color: rgba(189, 205, 220, .68) !important;
+}
+.moon-home .moon-section {
+  border-top-color: rgba(200, 169, 106, .22) !important;
+}
+.moon-home .moon-section__no {
+  color: var(--ig-gold) !important;
+}
+
+/* 主视觉纸面：星雪银玻璃。保留可读性，只把周围压成墨金。 */
+.moon-home .moon-hero__paper {
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, .48), transparent 40%),
+    repeating-linear-gradient(0deg, rgba(13, 35, 73, .014) 0 1px, transparent 1px 5px),
+    linear-gradient(155deg, #DCE6EE 0%, #BDCDDC 52%, #96A7C9 100%) !important;
+  border-color: rgba(200, 169, 106, .58) !important;
+  box-shadow:
+    0 34px 90px rgba(58, 39, 12, .48),
+    0 0 60px rgba(200, 169, 106, .10),
+    inset 1.5px 1.5px 0 rgba(255, 255, 255, .78),
+    inset -1px -1px 0 rgba(13, 35, 73, .10) !important;
+  backdrop-filter: blur(18px) saturate(1.08);
+}
+.moon-home .moon-hero__paper::before {
+  color: rgba(114, 85, 31, .075) !important;
+}
+.moon-home .moon-title em {
+  color: var(--ig-gold-deep) !important;
+}
+.moon-home .moon-title em::after {
+  color: var(--ig-purple) !important;
+}
+.moon-home .moon-hero__actions .atl-btn--jade,
+.moon-home .moon-hero__actions .atl-btn--gold {
+  background: linear-gradient(135deg, #8A6A2F, #C8A96A) !important;
+  color: #140D06 !important;
+  border-color: rgba(228, 196, 127, .82) !important;
+  box-shadow: 0 12px 28px rgba(80, 55, 15, .28) !important;
+}
+.moon-home .moon-hero__actions .atl-btn:not(.atl-btn--jade):not(.atl-btn--gold) {
+  background: rgba(13, 35, 73, .06) !important;
+  border-color: rgba(13, 35, 73, .28) !important;
+  color: var(--ig-night) !important;
+}
+
+/* 轨道盘：墨金夜底 + 星雪银月 */
+.moon-home .moon-orbit {
+  background:
+    radial-gradient(circle at 50% 36%, rgba(151, 125, 191, .24), transparent 48%),
+    radial-gradient(circle at 72% 18%, rgba(200, 169, 106, .12), transparent 46%),
+    linear-gradient(160deg, #2B1E0E 0%, #190F07 56%, #24180B 100%) !important;
+  border-color: rgba(200, 169, 106, .48) !important;
+  box-shadow:
+    0 34px 90px rgba(0, 0, 0, .48),
+    inset 1.5px 1.5px 0 rgba(228, 196, 127, .18) !important;
+}
+.moon-home .moon-orbit::before {
+  background-image: radial-gradient(rgba(200, 169, 106, .34) .6px, transparent .6px) !important;
+  opacity: .32 !important;
+}
+.moon-home .moon-orbit::after {
+  border-color: rgba(200, 169, 106, .24) !important;
+}
+.moon-home .moon-disc {
+  background:
+    radial-gradient(circle at 31% 26%, rgba(255, 255, 255, .98) 0 4%, rgba(189, 205, 220, .92) 15%, transparent 36%),
+    radial-gradient(circle at 46% 42%, #E4C47F 0 8%, #BDCDDC 23%, #96A7C9 42%, #5D4A77 66%, #20150A 84%) !important;
+  box-shadow:
+    0 0 100px rgba(200, 169, 106, .34),
+    0 0 0 1px rgba(228, 196, 127, .34) inset,
+    -24px -30px 70px rgba(20, 13, 6, .46) inset !important;
+}
+.moon-home .moon-disc__seal {
+  background: rgba(20, 13, 6, .66) !important;
+  border-color: rgba(228, 196, 127, .72) !important;
+  color: var(--ig-gold-bright) !important;
+  box-shadow: 0 0 0 8px rgba(20, 13, 6, .24), 0 0 44px rgba(200, 169, 106, .18) !important;
+}
+.moon-home .moon-orbit__caption b { color: var(--ig-silver) !important; }
+.moon-home .moon-orbit__caption span { color: rgba(189, 205, 220, .48) !important; }
+.moon-home .moon-orbit__link {
+  color: rgba(189, 205, 220, .78) !important;
+  border-color: rgba(189, 205, 220, .18) !important;
+  background: rgba(20, 13, 6, .20);
+}
+.moon-home .moon-orbit__link span { color: var(--ig-gold) !important; }
+.moon-home .moon-orbit__link:hover {
+  color: #F2F7FA !important;
+  border-color: rgba(200, 169, 106, .58) !important;
+  background: rgba(200, 169, 106, .14) !important;
+}
+
+/* 核心陈述：墨金玻璃，底影混紫金淡彩 */
+.moon-home .moon-thesis {
+  background:
+    linear-gradient(145deg, rgba(200, 169, 106, .14), transparent 48%),
+    linear-gradient(160deg, rgba(43, 30, 14, .78), rgba(20, 13, 6, .76)) !important;
+  border-color: rgba(200, 169, 106, .30) !important;
+  box-shadow:
+    0 20px 54px rgba(0, 0, 0, .28),
+    0 18px 40px rgba(151, 125, 191, .08),
+    inset 1.5px 1.5px 0 rgba(228, 196, 127, .14) !important;
+  backdrop-filter: blur(18px) saturate(1.06);
+  color: var(--ig-silver) !important;
+}
+.moon-home .moon-thesis__label { color: var(--ig-gold) !important; }
+.moon-home .moon-thesis__body p { color: rgba(189, 205, 220, .78) !important; }
+.moon-home .moon-thesis__body b { color: #F2F7FA !important; }
+
+/* 三张主盘：一张星雪银数据卡 + 两张墨金玻璃卡 */
+.moon-home .moon-chart-list {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+}
+.moon-home .moon-chart-card {
+  color: var(--ig-silver) !important;
+  background:
+    linear-gradient(145deg, rgba(189, 205, 220, .10), transparent 46%),
+    linear-gradient(160deg, rgba(43, 30, 14, .66), rgba(20, 13, 6, .62)) !important;
+  border-color: rgba(189, 205, 220, .20) !important;
+  box-shadow:
+    0 18px 44px rgba(0, 0, 0, .22),
+    inset 1.5px 1.5px 0 rgba(228, 196, 127, .13) !important;
+  backdrop-filter: blur(14px) saturate(1.05);
+}
+.moon-home .moon-chart-card:hover {
+  background:
+    linear-gradient(145deg, rgba(200, 169, 106, .16), transparent 46%),
+    linear-gradient(160deg, rgba(52, 37, 18, .74), rgba(24, 16, 8, .68)) !important;
+  border-color: rgba(200, 169, 106, .52) !important;
+}
+.moon-home .moon-chart-card__mark {
+  border-color: rgba(189, 205, 220, .30) !important;
+  color: var(--ig-silver) !important;
+}
+.moon-home .moon-chart-card__body b { color: var(--ig-silver) !important; }
+.moon-home .moon-chart-card__body small { color: var(--ig-gold) !important; }
+.moon-home .moon-chart-card__body p { color: rgba(189, 205, 220, .62) !important; }
+.moon-home .moon-chart-card__go { color: var(--ig-gold) !important; }
+
+.moon-home .moon-chart-card:first-child {
+  color: var(--ig-night) !important;
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, .48), transparent 42%),
+    linear-gradient(155deg, #DCE6EE 0%, #BDCDDC 56%, #96A7C9 100%) !important;
+  border-color: rgba(200, 169, 106, .58) !important;
+  box-shadow:
+    0 24px 58px rgba(43, 28, 10, .38),
+    inset 1.5px 1.5px 0 rgba(255, 255, 255, .72) !important;
+}
+.moon-home .moon-chart-card:first-child .moon-chart-card__mark {
+  border-color: rgba(13, 35, 73, .28) !important;
+  color: var(--ig-night) !important;
+}
+.moon-home .moon-chart-card:first-child .moon-chart-card__body b { color: var(--ig-night) !important; }
+.moon-home .moon-chart-card:first-child .moon-chart-card__body small { color: var(--ig-gold-ink) !important; }
+.moon-home .moon-chart-card:first-child .moon-chart-card__body p { color: rgba(13, 35, 73, .70) !important; }
+.moon-home .moon-chart-card:first-child .moon-chart-card__go { color: var(--ig-gold-ink) !important; }
+
+.moon-home .moon-chart-note {
+  margin: 13px 0 0;
+  padding: 10px 14px;
+  border-left: 2px solid var(--ig-gold);
+  border-radius: 0 10px 10px 0;
+  background: rgba(200, 169, 106, .07);
+  color: rgba(189, 205, 220, .60);
+  font-size: 10.5px;
+  line-height: 1.8;
+}
+.moon-home .moon-chart-note a {
+  color: var(--ig-gold-bright);
+  text-decoration: none;
+  border-bottom: 1px solid rgba(200, 169, 106, .38);
+}
+
+/* 命相卜卡片 */
+.moon-home .moon-pillar {
+  color: var(--ig-silver) !important;
+  background:
+    linear-gradient(145deg, rgba(189, 205, 220, .09), transparent 44%),
+    rgba(20, 13, 6, .52) !important;
+  border-color: rgba(189, 205, 220, .18) !important;
+  box-shadow:
+    0 16px 40px rgba(0, 0, 0, .20),
+    inset 1.5px 1.5px 0 rgba(228, 196, 127, .10) !important;
+  backdrop-filter: blur(14px);
+}
+.moon-home .moon-pillar:hover {
+  background:
+    linear-gradient(145deg, rgba(200, 169, 106, .16), transparent 44%),
+    rgba(36, 25, 12, .64) !important;
+  border-color: rgba(200, 169, 106, .48) !important;
+}
+.moon-home .moon-pillar__no { color: var(--ig-gold) !important; }
+.moon-home .moon-pillar__mark { color: rgba(189, 205, 220, .07) !important; }
+.moon-home .moon-pillar h3 { color: var(--ig-silver) !important; }
+.moon-home .moon-pillar small { color: var(--ig-gold) !important; }
+.moon-home .moon-pillar p { color: rgba(189, 205, 220, .60) !important; }
+.moon-home .moon-pillar__foot {
+  border-top-color: rgba(189, 205, 220, .13) !important;
+  color: rgba(189, 205, 220, .48) !important;
+}
+.moon-home .moon-pillar__foot b { color: var(--ig-gold-bright) !important; }
+.moon-home .moon-pillar__foot span { color: var(--ig-gold) !important; }
+
+/* 东玄 / 西玄切换 */
+.moon-home .moon-tabs {
+  background: rgba(20, 13, 6, .50) !important;
+  border-color: rgba(189, 205, 220, .18) !important;
+  backdrop-filter: blur(12px);
+}
+.moon-home .moon-tab {
+  color: rgba(189, 205, 220, .66) !important;
+}
+.moon-home .moon-tab.is-on {
+  background: linear-gradient(135deg, #8A6A2F, #C8A96A) !important;
+  color: #140D06 !important;
+  box-shadow: 0 6px 16px rgba(80, 55, 15, .28);
+}
+
+/* 模型条 */
+.moon-home .moon-models {
+  border-color: rgba(200, 169, 106, .22) !important;
+  background: rgba(200, 169, 106, .16) !important;
+}
+.moon-home .moon-model {
+  background: rgba(20, 13, 6, .52) !important;
+}
+.moon-home .moon-model b { color: var(--ig-silver) !important; }
+.moon-home .moon-model b i { background: var(--ig-purple) !important; }
+.moon-home .moon-model span { color: rgba(189, 205, 220, .50) !important; }
+.moon-home .moon-models__more {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 8px 13px;
+  border: 1px solid rgba(200, 169, 106, .28);
+  border-radius: 999px;
+  background: rgba(200, 169, 106, .06);
+  color: var(--ig-gold) !important;
+  font-size: 10px;
+  letter-spacing: .04em;
+  text-decoration: none;
+}
+.moon-home .moon-models__more:hover {
+  background: rgba(200, 169, 106, .14);
+  border-color: rgba(200, 169, 106, .54);
+}
+
+/* 页脚 */
+.moon-home .moon-foot {
+  border-top-color: rgba(200, 169, 106, .20) !important;
+  color: rgba(189, 205, 220, .48) !important;
+}
+.moon-home .moon-foot__brand { color: var(--ig-silver) !important; }
+.moon-home .moon-foot__brand small { color: var(--ig-gold-ink) !important; }
+.moon-home .moon-foot__links a { color: rgba(189, 205, 220, .66) !important; }
+.moon-home .moon-foot p { color: rgba(189, 205, 220, .46) !important; }
+
+/* ── 积分页 ─────────────────────────────────────────────── */
+.moon-points .moon-plain-head {
+  border-bottom-color: rgba(200, 169, 106, .24) !important;
+}
+.moon-points .moon-plain-head h1 { color: var(--ig-silver) !important; }
+.moon-points .moon-plain-head p { color: var(--ig-gold) !important; }
+.moon-points .moon-section { border-top-color: rgba(200, 169, 106, .20) !important; }
+.moon-points .moon-section__head h2 { color: var(--ig-silver) !important; }
+.moon-points .moon-section__head h2 em { color: var(--ig-gold-bright) !important; }
+.moon-points .moon-section__head p { color: rgba(189, 205, 220, .64) !important; }
+.moon-points .moon-section__no { color: var(--ig-gold) !important; }
+
+.moon-points .moon-points-balance {
+  background:
+    radial-gradient(420px 300px at 92% -8%, rgba(200, 169, 106, .24), transparent 66%),
+    radial-gradient(360px 300px at 8% 112%, rgba(151, 125, 191, .16), transparent 68%),
+    linear-gradient(145deg, #3A2A12 0%, #24180B 56%, #190F07 100%) !important;
+  border-color: rgba(200, 169, 106, .48) !important;
+  box-shadow:
+    0 28px 70px rgba(0, 0, 0, .36),
+    inset 1.5px 1.5px 0 rgba(228, 196, 127, .18) !important;
+  color: var(--ig-silver) !important;
+}
+.moon-points .moon-points-balance::after {
+  color: rgba(189, 205, 220, .045) !important;
+}
+.moon-points .moon-points-balance__k { color: var(--ig-gold) !important; }
+.moon-points .moon-points-balance b { color: #F4F8FB !important; }
+.moon-points .moon-points-balance p { color: rgba(189, 205, 220, .60) !important; }
+.moon-points .moon-points-balance .atl-btn--jade {
+  background: linear-gradient(135deg, #8A6A2F, #C8A96A) !important;
+  color: #140D06 !important;
+  border-color: rgba(228, 196, 127, .78) !important;
+}
+.moon-points .moon-points-balance .atl-btn:not(.atl-btn--jade) {
+  background: rgba(189, 205, 220, .08) !important;
+  color: var(--ig-silver) !important;
+  border-color: rgba(189, 205, 220, .26) !important;
+}
+
+/* 右侧状态卡：唯一一块大面积星雪银，占约 25% 辅助色 */
+.moon-points .moon-points-side {
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, .50), transparent 42%),
+    linear-gradient(155deg, #DCE6EE 0%, #BDCDDC 58%, #96A7C9 100%) !important;
+  border-color: rgba(200, 169, 106, .52) !important;
+  color: var(--ig-night) !important;
+  box-shadow:
+    0 24px 60px rgba(43, 28, 10, .36),
+    inset 1.5px 1.5px 0 rgba(255, 255, 255, .74) !important;
+  backdrop-filter: blur(16px);
+}
+.moon-points .moon-points-side .moon-points-balance__k { color: var(--ig-gold-ink) !important; }
+.moon-points .moon-points-side h3 { color: var(--ig-night) !important; }
+.moon-points .moon-points-side p { color: rgba(13, 35, 73, .72) !important; }
+.moon-points .moon-points-side__status { color: var(--ig-gold-ink) !important; }
+.moon-points .moon-points-side__status i { background: var(--ig-purple) !important; }
+
+/* 积分包 */
+.moon-points .moon-pack {
+  color: var(--ig-silver) !important;
+  background:
+    linear-gradient(145deg, rgba(189, 205, 220, .09), transparent 44%),
+    rgba(20, 13, 6, .52) !important;
+  border-color: rgba(189, 205, 220, .18) !important;
+  box-shadow:
+    0 16px 38px rgba(0, 0, 0, .20),
+    inset 1.5px 1.5px 0 rgba(228, 196, 127, .10) !important;
+  backdrop-filter: blur(12px);
+}
+.moon-points .moon-pack:hover {
+  background:
+    linear-gradient(145deg, rgba(200, 169, 106, .16), transparent 44%),
+    rgba(36, 25, 12, .64) !important;
+  border-color: rgba(200, 169, 106, .48) !important;
+}
+.moon-points .moon-pack.is-on {
+  background:
+    linear-gradient(145deg, rgba(200, 169, 106, .22), transparent 48%),
+    rgba(44, 31, 15, .72) !important;
+  border-color: rgba(200, 169, 106, .76) !important;
+  box-shadow:
+    0 20px 46px rgba(0, 0, 0, .26),
+    0 0 0 1px rgba(228, 196, 127, .18) inset,
+    inset 1.5px 1.5px 0 rgba(228, 196, 127, .22) !important;
+}
+.moon-points .moon-pack small { color: var(--ig-gold) !important; }
+.moon-points .moon-pack b { color: var(--ig-silver) !important; }
+.moon-points .moon-pack.is-on b { color: var(--ig-gold-bright) !important; }
+.moon-points .moon-pack b span { color: rgba(189, 205, 220, .52) !important; }
+.moon-points .moon-pack em { color: rgba(189, 205, 220, .62) !important; }
+.moon-points .moon-pack em strong { color: var(--ig-gold-bright) !important; }
+.moon-points .moon-pack p { color: rgba(189, 205, 220, .48) !important; }
+.moon-points .moon-pack.is-on::after { color: var(--ig-gold-bright) !important; }
+
+/* 已选操作条 */
+.moon-points .moon-points-actions {
+  background:
+    linear-gradient(145deg, rgba(189, 205, 220, .08), transparent 46%),
+    rgba(20, 13, 6, .50) !important;
+  border-color: rgba(189, 205, 220, .18) !important;
+  box-shadow:
+    0 14px 34px rgba(0, 0, 0, .18),
+    inset 1.5px 1.5px 0 rgba(228, 196, 127, .10) !important;
+  backdrop-filter: blur(12px);
+}
+.moon-points .moon-points-actions p { color: rgba(189, 205, 220, .64) !important; }
+.moon-points .moon-points-actions b { color: var(--ig-gold-bright) !important; }
+.moon-points .moon-points-actions button {
+  background: linear-gradient(135deg, #8A6A2F, #C8A96A) !important;
+  border-color: rgba(228, 196, 127, .70) !important;
+  color: #140D06 !important;
+}
+.moon-points .moon-points-actions button.ghost {
+  background: transparent !important;
+  color: var(--ig-silver) !important;
+  border-color: rgba(189, 205, 220, .28) !important;
+}
+
+/* 本地草稿 */
+.moon-points .moon-draft {
+  background: rgba(20, 13, 6, .46) !important;
+  border-color: rgba(200, 169, 106, .24) !important;
+  color: var(--ig-silver);
+}
+.moon-points .moon-draft b { color: var(--ig-silver) !important; }
+.moon-points .moon-draft span { color: rgba(189, 205, 220, .48) !important; }
+.moon-points .moon-draft button { color: var(--ig-gold) !important; border-color: rgba(200, 169, 106, .30) !important; }
+.moon-points .moon-empty { color: rgba(189, 205, 220, .46) !important; }
+.moon-points .moon-disclaimer { color: rgba(189, 205, 220, .42) !important; }
+.moon-points .moon-hot__msg { color: var(--ig-gold) !important; }
+
+/* 签到星花：保留仪式感，改成金色 */
+.moon-points .moon-bloom {
+  background:
+    radial-gradient(320px 220px at 50% 0%, rgba(200, 169, 106, .20), transparent 70%),
+    linear-gradient(155deg, rgba(43, 30, 14, .96), rgba(20, 13, 6, .96)) !important;
+  border-color: rgba(200, 169, 106, .58) !important;
+  color: var(--ig-silver) !important;
+}
+.moon-points .moon-bloom b { color: var(--ig-gold-bright) !important; }
+.moon-points .moon-bloom small { color: rgba(189, 205, 220, .56) !important; }
+
+/* ── 模型说明页 ─────────────────────────────────────────── */
+.models-page { padding-bottom: 120px; }
+.models-shell { width: min(1180px, 100%); margin: 0 auto; padding: 20px clamp(18px, 4vw, 44px) 0; }
+.models-hero {
+  position: relative; overflow: hidden;
+  margin: 12px 0 30px; padding: clamp(28px, 5vw, 58px) clamp(22px, 5vw, 54px);
+  border: 1px solid rgba(200, 169, 106, .38);
+  border-radius: 34px 34px 34px 12px;
+  background:
+    radial-gradient(700px 420px at 92% -12%, rgba(200, 169, 106, .22), transparent 66%),
+    radial-gradient(560px 400px at 4% 110%, rgba(151, 125, 191, .14), transparent 68%),
+    linear-gradient(155deg, rgba(52, 37, 18, .78), rgba(20, 13, 6, .82));
+  box-shadow:
+    0 34px 84px rgba(0, 0, 0, .36),
+    inset 1.5px 1.5px 0 rgba(228, 196, 127, .16);
+  backdrop-filter: blur(18px);
+}
+.models-hero::after {
+  content: '模'; position: absolute; right: -14px; bottom: -86px;
+  color: rgba(189, 205, 220, .04); font-family: var(--font-serif, serif); font-size: 360px; line-height: 1;
+  pointer-events: none;
+}
+.models-hero__eyebrow {
+  position: relative; z-index: 1; color: var(--ig-gold);
+  font-family: var(--font-mono, monospace); font-size: 9px; letter-spacing: .26em;
+}
+.models-hero h1 {
+  position: relative; z-index: 1; margin: 22px 0 0; color: var(--ig-silver);
+  font-family: var(--font-serif, serif); font-weight: 500; font-size: clamp(38px, 6.4vw, 82px);
+  line-height: 1.04; letter-spacing: -.04em;
+}
+.models-hero h1 em { color: var(--ig-gold-bright); font-style: normal; }
+.models-hero > p {
+  position: relative; z-index: 1; max-width: 720px; margin: 20px 0 0;
+  color: rgba(189, 205, 220, .72); font-size: 13.5px; line-height: 2.05;
+}
+.models-hero__meta {
+  position: relative; z-index: 1; display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  margin-top: 24px; color: rgba(189, 205, 220, .52); font-family: var(--font-mono, monospace); font-size: 9px; letter-spacing: .12em;
+}
+.models-hero__meta i { width: 4px; height: 4px; border-radius: 50%; background: var(--ig-gold); }
+
+.models-section { padding: 26px 0 8px; border-top: 1px solid rgba(200, 169, 106, .20); margin-top: 24px; }
+.models-section__head { display: flex; flex-direction: column; gap: 8px; max-width: 840px; margin-bottom: 20px; }
+.models-section__head > span { color: var(--ig-gold); font-family: var(--font-mono, monospace); font-size: 9px; letter-spacing: .22em; }
+.models-section__head h2 { margin: 0; color: var(--ig-silver); font-family: var(--font-serif, serif); font-size: clamp(26px, 4vw, 44px); font-weight: 500; letter-spacing: -.02em; }
+.models-section__head p { margin: 0; color: rgba(189, 205, 220, .60); font-size: 12px; line-height: 1.85; }
+
+.models-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.models-card {
+  position: relative; overflow: hidden; padding: 24px 22px 20px; border-radius: 22px;
+  border: 1px solid rgba(189, 205, 220, .18);
+  background:
+    linear-gradient(145deg, rgba(189, 205, 220, .08), transparent 46%),
+    rgba(20, 13, 6, .52);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, .18), inset 1.5px 1.5px 0 rgba(228, 196, 127, .10);
+  backdrop-filter: blur(12px);
+}
+.models-card__no {
+  position: absolute; right: 16px; top: 10px; color: rgba(200, 169, 106, .14);
+  font-family: var(--font-serif, serif); font-size: 58px; line-height: 1;
+}
+.models-card__en { color: var(--ig-gold); font-family: var(--font-mono, monospace); font-size: 8px; letter-spacing: .20em; }
+.models-card h3 { margin: 12px 0 7px; color: var(--ig-silver); font-family: var(--font-serif, serif); font-size: 22px; font-weight: 500; letter-spacing: .03em; }
+.models-card p { margin: 0; color: rgba(189, 205, 220, .60); font-size: 11.5px; line-height: 1.85; }
+
+.models-scenes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 22px; }
+.models-scene { display: grid; grid-template-columns: 42px minmax(0, 1fr); gap: 12px; padding: 16px 0; border-top: 1px solid rgba(189, 205, 220, .12); }
+.models-scene:first-child, .models-scene:nth-child(2) { border-top: 0; }
+.models-scene > b { color: var(--ig-gold); font-family: var(--font-mono, monospace); font-size: 10px; letter-spacing: .12em; padding-top: 3px; }
+.models-scene h3 { margin: 0 0 4px; color: var(--ig-silver); font-size: 13px; font-weight: 600; }
+.models-scene p { margin: 0; color: rgba(189, 205, 220, .56); font-size: 11px; line-height: 1.8; }
+
+.models-tiers { display: grid; grid-template-columns: 190px minmax(0, 1fr); border-top: 1px solid rgba(200, 169, 106, .18); }
+.models-tier { display: contents; }
+.models-tier__name {
+  padding: 16px 16px 16px 0; border-bottom: 1px solid rgba(189, 205, 220, .12);
+  color: var(--ig-gold-bright); font-family: var(--font-serif, serif); font-size: 20px; letter-spacing: .04em;
+}
+.models-tier__name small { display: block; margin-top: 2px; color: rgba(189, 205, 220, .46); font-family: var(--font-sans, sans-serif); font-size: 9.5px; letter-spacing: .04em; }
+.models-tier p { margin: 0; padding: 17px 0; border-bottom: 1px solid rgba(189, 205, 220, .12); color: rgba(189, 205, 220, .62); font-size: 11.5px; line-height: 1.85; }
+
+.models-families { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.models-family {
+  padding: 19px 18px; border: 1px solid rgba(189, 205, 220, .16); border-radius: 18px;
+  background: rgba(20, 13, 6, .44);
+}
+.models-family b { display: block; color: var(--ig-silver); font-family: var(--font-serif, serif); font-size: 21px; font-weight: 500; }
+.models-family span { display: block; margin-top: 4px; color: var(--ig-gold); font-family: var(--font-mono, monospace); font-size: 8.5px; letter-spacing: .10em; }
+.models-family p { margin: 9px 0 0; color: rgba(189, 205, 220, .58); font-size: 11px; line-height: 1.8; }
+
+.models-note {
+  display: grid; grid-template-columns: 100px minmax(0, 1fr); gap: 18px;
+  margin: 28px 0 0; padding: 22px 24px; border-radius: 22px;
+  border: 1px solid rgba(200, 169, 106, .52);
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, .50), transparent 42%),
+    linear-gradient(155deg, #DCE6EE, #BDCDDC 58%, #96A7C9);
+  color: var(--ig-night);
+  box-shadow: 0 22px 56px rgba(43, 28, 10, .34), inset 1.5px 1.5px 0 rgba(255, 255, 255, .72);
+}
+.models-note b { color: var(--ig-gold-ink); font-family: var(--font-serif, serif); font-size: 21px; font-weight: 500; }
+.models-note p { margin: 0; color: rgba(13, 35, 73, .76); font-size: 11.5px; line-height: 1.9; }
+
+.models-cta { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 22px; }
+.models-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 42px; padding: 0 19px; border-radius: 999px;
+  border: 1px solid rgba(200, 169, 106, .38);
+  background: rgba(200, 169, 106, .06);
+  color: var(--ig-gold) !important; font-size: 11px; letter-spacing: .04em; text-decoration: none;
+}
+.models-btn:hover { background: rgba(200, 169, 106, .14); border-color: rgba(200, 169, 106, .62); }
+.models-btn--solid { background: linear-gradient(135deg, #8A6A2F, #C8A96A); border-color: rgba(228, 196, 127, .72); color: #140D06 !important; font-weight: 700; }
+.models-btn--ghost { border-color: rgba(189, 205, 220, .24); color: rgba(189, 205, 220, .72) !important; }
+
+/* 窄屏：标题不遮挡、卡片不挤 */
+@media (max-width: 980px) {
+  .moon-home .moon-chart-list { grid-template-columns: 1fr !important; }
+  .models-tiers { grid-template-columns: 1fr; }
+  .models-tier { display: block; padding: 14px 0; border-bottom: 1px solid rgba(189, 205, 220, .12); }
+  .models-tier__name { padding: 0; border: 0; font-size: 18px; }
+  .models-tier p { padding: 6px 0 0; border: 0; }
+}
+@media (max-width: 760px) {
+  .models-grid, .models-scenes, .models-families { grid-template-columns: 1fr; }
+  .models-scene:nth-child(2) { border-top: 1px solid rgba(189, 205, 220, .12); }
+  .models-note { grid-template-columns: 1fr; gap: 8px; }
+  .moon-home .moon-title { font-size: clamp(62px, 18vw, 92px) !important; letter-spacing: -.065em !important; }
+  .moon-home .moon-title em { padding-left: .34em; }
+  .moon-home .moon-hero__en { letter-spacing: .18em; }
+  .moon-home .moon-hero__paper { min-height: auto; }
+  .moon-home .moon-chart-card { min-height: 108px; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 12px; padding: 16px; }
+  .moon-home .moon-chart-card__mark { width: 46px; height: 46px; font-size: 21px; }
+  .moon-home .moon-chart-card__body b { font-size: 18px; }
+  .moon-home .moon-chart-note { font-size: 10px; }
+  .moon-points .moon-pack { min-height: 146px; }
+  .models-shell { padding-left: 16px; padding-right: 16px; }
+  .models-hero { border-radius: 26px 26px 26px 8px; }
+  .models-hero h1 { font-size: clamp(36px, 11vw, 56px); }
+  .models-hero > p { font-size: 12.5px; }
+}
+
+@media (max-width: 430px) {
+  .moon-home .moon-hero__paper { padding: 22px 17px 18px; border-radius: 24px 24px 24px 8px; }
+  .moon-home .moon-title { font-size: clamp(58px, 17vw, 82px) !important; }
+  .moon-home .moon-title em { padding-left: .22em; }
+  .moon-home .moon-eyebrow { font-size: 8px; letter-spacing: .12em; }
+  .moon-home .moon-eyebrow__vol { padding: 4px 7px; }
+  .moon-home .moon-lede { font-size: 12.5px; line-height: 1.95; }
+  .moon-home .moon-stat b { font-size: 19px; }
+  .moon-home .moon-stat span { font-size: 7px; }
+  .moon-home .moon-hero__actions { gap: 7px; }
+  .moon-home .moon-hero__actions .atl-btn { font-size: 10px; padding: 0 12px; }
+  .moon-points .moon-points-balance { padding: 21px; border-radius: 24px; }
+  .moon-points .moon-points-balance b { font-size: clamp(44px, 14vw, 62px); }
+  .moon-points .moon-points-side { padding: 17px; border-radius: 22px; }
+  .models-hero { padding: 26px 18px; }
+  .models-hero__meta { font-size: 8px; gap: 8px; }
+}
+
+/* 积分页底部入口：旧版深色字在墨金底上不可读 */
+.moon-points .moon-ledger {
+  border-top-color: rgba(200, 169, 106, .22) !important;
+}
+.moon-points .moon-ledger a,
+.moon-points .moon-ledger button {
+  color: rgba(189, 205, 220, .74) !important;
+  border-bottom-color: rgba(189, 205, 220, .12) !important;
+}
+.moon-points .moon-ledger a:hover,
+.moon-points .moon-ledger button:hover {
+  color: var(--ig-gold-bright) !important;
+}
+.moon-points .moon-ledger a span:last-child,
+.moon-points .moon-ledger button span:last-child {
+  color: var(--ig-gold) !important;
+}
+
+/* 静态离线页首屏兜底：服务端渲染的 nav 变量直接定位滑块，避免 /me 等页面在 hydration 前滑块停在第一格 */
+.imp-bottomnav__thumb{transform:translateX(calc(var(--nav-index,0) * (100% + 3px)));}
+
+/* 有底栏的页面，音乐悬浮球始终让出导航高度（兼容静态首屏尚未 hydration 的情况） */
+html:has(.imp-bottomnav), body:has(.imp-bottomnav){--shushu-nav-offset:94px;}
+
+/* 全局音乐悬浮球收口到墨金/星雪银，不再沿用旧版薄荷绿 */
+:is(button[aria-label^="音乐"], button[aria-label="打开音乐播放器"]) {
+  background: linear-gradient(145deg, rgba(43, 30, 14, .96), rgba(20, 13, 6, .94) 62%, rgba(114, 85, 31, .72)) !important;
+  border-color: rgba(200, 169, 106, .52) !important;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, .34), inset 1.5px 1.5px 0 rgba(228, 196, 127, .30) !important;
+}
+:is(button[aria-label^="音乐"], button[aria-label="打开音乐播放器"]) > span:first-child {
+  color: #E4C47F !important;
+}
+:is(button[aria-label^="音乐"], button[aria-label="打开音乐播放器"]) > span:last-child {
+  background: #C8A96A !important;
+  box-shadow: 0 0 0 3px rgba(200, 169, 106, .14) !important;
+}

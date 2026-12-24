@@ -1,0 +1,11 @@
+[Unit]
+Description=Sync main server logs to data node
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/rsync -a --delete --numeric-ids -e "ssh -i /root/.ssh/id_ed25519_data_node -o StrictHostKeyChecking=no -o BatchMode=yes" --exclude=*.sock --exclude=btmp --exclude=wtmp /var/log/ root@10.0.0.20:/opt/shushu-logs/main/var-log/
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7

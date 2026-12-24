@@ -1,0 +1,160 @@
+#{include file="./Header.html"}
+#{item_var($item)}
+<main class="container py-4">
+
+    <div class="panel mt-3 item-panel">
+        <div class="panel-body">
+            <div class="row g-4 align-items-stretch">
+
+                <div class="col-12 col-lg-6 d-flex">
+                    <div class="acg-card w-100 acg-cover">
+                        <img src="#{$item.cover}" class="item-cover">
+                    </div>
+                </div>
+
+
+                <div class="col-12 col-lg-6 d-flex">
+                    <div class="flex-fill item-buy">
+                        <h4 class="item-name">#{lang($item.name)}</h4>
+                        <div class="d-flex align-items-center gap-2 mb-2">
+                            #{if $item.seckill_status == 1}
+                                <span class="badge-soft snap-up" style="display: none;"></span>
+                            #{/if}
+                            <span class="badge-soft badge-soft-success">人工发放</span>
+                            <span class="badge-soft badge-soft-primary">人工审核</span>
+                            <span class="badge-soft badge-soft-success">24H 到账</span>
+                            <span class="badge-soft badge-soft-info shared-button"><i
+                                        class="fa-duotone fa-regular fa-share-from-square"></i></span>
+                        </div>
+                        <div class="d-flex align-items-baseline gap-2 mb-3 abacus">
+                            <div class="price"><i class="fa-duotone fa-regular fa-spinner-third icon-spin fs-6"></i></div>
+                        </div>
+                        <div class="buy-divider"></div>
+                        <form method="post" class="vstack gap-3">
+                            <div style="border:1px solid #f0c36d;background:#fff8e6;color:#8a5a00;border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.7;margin-bottom:2px">
+                                <b>到账说明：</b>支付成功后 <b>24 小时内</b>发放积分；超过 24 小时未到账，请联系管理员。<br>
+                                管理员 QQ：<b>2629932694</b>　QQ群：<b>586147774</b><br>
+                                <span style="font-size:12px;color:#a0782e">安装、账号、积分到账问题都可以直接联系管理员。</span>
+                            </div>
+                            #{if !empty($item.config.category)}
+                                <div>
+                                    <label class="form-label mb-1">#{t("宝贝类型")}</label>
+                                    <div class="sku-list">
+                                        #{foreach $item.config.category as $race => $price}
+                                            #{* data-sku 是下单/匹配卡密用的键，必须保持中文原值，只翻译展示文字 *}
+                                            <a class="switch-race sku #{if $price@first}is-primary#{/if}"
+                                               data-sku="#{$race|escape:'html'}"
+                                               data-price="#{$price}"
+                                               href="javascript:void(0);">#{lang($race)}<span
+                                                        class="badge-money">#{$config.currency_symbol}#{$price}</span></a>
+                                        #{/foreach}
+                                    </div>
+                                </div>
+                            #{/if}
+
+                            #{if !empty($item.config.sku)}
+                                #{foreach $item.config.sku as $name => $sku}
+                                    <div>
+                                        <label class="form-label mb-1">#{lang($name)}</label>
+                                        <div class="sku-list">
+                                            #{foreach $sku as $key => $price}
+                                                #{* data-sku/data-value 是下单与匹配卡密用的键，必须保持中文原值，只翻译展示文字 *}
+                                                <a class="switch-sku sku #{if $price@first}is-primary#{/if}"
+                                                   data-sku="#{$name|escape:'html'}"
+                                                   data-value="#{$key|escape:'html'}" data-price="#{$price}"
+                                                   href="javascript:void(0);">#{lang($key)}#{if $price > 0}<span
+                                                            class="badge-money">
+                                                        +#{$config.currency_symbol}#{$price}</span>#{/if}</a>
+                                            #{/foreach}
+                                        </div>
+                                    </div>
+                                #{/foreach}
+                            #{/if}
+
+                            #{if $item.draft_status == 1}
+                                <div>
+                                    <input type="hidden" name="card_id" class="form-control">
+                                    <label class="form-label mb-1">#{t("自选账号")}</label>
+                                    <button type="button" class="optional-card">#{t("未自选,将随机发货")}</button>
+                                </div>
+                            #{/if}
+
+                            <div>
+                                <label class="form-label mb-1">接收积分的邮箱</label>
+                                <input type="email" name="contact" class="form-control" required
+                                       inputmode="email" autocomplete="email"
+                                       placeholder="请填写注册本应用时使用的邮箱">
+                                <div style="font-size:12px;color:#8a6d3b;margin-top:5px;line-height:1.6">积分会发放到这个邮箱对应的账户，请务必填写注册邮箱。</div>
+                            </div>
+
+                            #{if $item.coupon == 1}
+                                <div>
+                                    <label class="form-label mb-1">#{t("优惠券")}</label>
+                                    <input type="text" class="form-control" name="coupon"
+                                           placeholder="#{t('优惠券代码，没有则不填')}">
+                                </div>
+                            #{/if}
+
+                            #{widget_render($item.widget)}
+
+                            #{if $item.password_status == 1}
+                                <div>
+                                    <label class="form-label mb-1">#{t("查询密码")}</label>
+                                    <input type="password" class="form-control" name="password"
+                                           placeholder="#{t('设置查询订单的密码')}">
+                                </div>
+                            #{/if}
+
+                            <div>
+                                <label class="form-label mb-1">#{t("购买数量")}</label>
+                                <div class="input-group qty-group">
+                                    <button type="button" class="change-num-sub">-</button>
+                                    <input type="number" class="form-control text-center" name="num"
+                                           value="#{if $item.minimum > 0}#{$item.minimum}#{else}1#{/if}">
+                                    <button type="button" class="change-num-add">+</button>
+                                </div>
+                            </div>
+
+                            #{if $item.trade_captcha == 1}
+                                <div>
+                                    <label class="form-label mb-1">图形验证码</label>
+                                    <div class="trade-captcha-row">
+                                        <input type="text" class="form-control captcha-input" placeholder="输入右侧验证码"
+                                               name="captcha" autocomplete="off">
+                                        <img class="captcha-img"
+                                             src="/user/captcha/image?action=trade" alt="更换验证码">
+                                    </div>
+                                </div>
+                            #{/if}
+
+                            <div class="cash-pay" style="display: none;">
+                                <label class="form-label mb-2"><i class="fa-duotone fa-regular fa-cart-shopping"></i>
+                                    支付方式</label>
+                                <div class="pay-list">
+                                </div>
+                                <p class="pay-hint">选择支付宝或微信后生成订单，跳转扫码支付；填写注册邮箱，支付成功后 24 小时内发放积分。</p>
+                            </div>
+                        </form>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+
+    <div class="panel mt-3 item-detail">
+        <div class="panel-header">
+            <span class="icon"><i class="fa-duotone fa-regular fa-memo-circle-info"></i></span>
+            <h6 class="panel-title">商品说明</h6>
+        </div>
+        <div class="panel-body">
+            #{lang($item.description)}
+        </div>
+    </div>
+
+
+</main>
+#{ready("/assets/user/controller/index/item.js")}
+#{include file="./Footer.html"}

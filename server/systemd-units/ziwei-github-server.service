@@ -1,0 +1,12 @@
+[Unit]
+Description=Push server code and data to GitHub (mojing-private main)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+TimeoutStartSec=600
+Type=oneshot
+ExecStart=/usr/local/sbin/ziwei-github-server-once.sh
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7

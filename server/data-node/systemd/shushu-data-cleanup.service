@@ -1,0 +1,6 @@
+[Unit]
+Description=Daily cleanup of data node junk
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/shushu-data-cleanup.py
+Nice=15

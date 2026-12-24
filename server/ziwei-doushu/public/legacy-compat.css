@@ -1,0 +1,175 @@
+/*!
+ * 墨荆 · 老机型兼容样式（仅 html[data-legacy="1"] 生效）
+ * 不用 :has / color-mix / dvh / backdrop-filter，不改变现代浏览器。
+ */
+
+html[data-legacy="1"] {
+  background: #0d0905 !important;
+  color-scheme: dark;
+}
+
+html[data-legacy="1"] body {
+  background: #0d0905 !important;
+  overflow-x: hidden;
+}
+
+/* 旧 WebView 的合成器扛不住实时毛玻璃和 prism 动画 */
+html[data-legacy="1"] *,
+html[data-legacy="1"] *::before,
+html[data-legacy="1"] *::after {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+html[data-legacy="1"] .moon-prism,
+html[data-legacy="1"] .snbg-sky,
+html[data-legacy="1"] .snbg-intro {
+  display: none !important;
+}
+
+html[data-legacy="1"] .pagefade,
+html[data-legacy="1"] .atl-page,
+html[data-legacy="1"] .moon-shell,
+html[data-legacy="1"] .moon-prism,
+html[data-legacy="1"] .imp-bottomnav,
+html[data-legacy="1"] .imp-bottomnav__thumb {
+  animation: none !important;
+  transition: none !important;
+}
+
+/* inset 在 Chrome 87 以下不生效；固定层退回四边定位 */
+html[data-legacy="1"] .atl-modal-mask,
+html[data-legacy="1"] .lg-modal-mask,
+html[data-legacy="1"] .ui-place-mask,
+html[data-legacy="1"] .atl-open,
+html[data-legacy="1"] .v5-opening {
+  top: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  left: 0 !important;
+}
+html[data-legacy="1"] .v5-nav-wrap {
+  top: 8px !important;
+  right: 0 !important;
+  bottom: auto !important;
+  left: 0 !important;
+}
+
+/* 底栏：旧内核不支持 gap，隐藏拖拽滑块，用每个按钮自己的胶囊态 */
+html[data-legacy="1"] .imp-bottomnav.liquid-glass {
+  left: 9px !important;
+  right: 9px !important;
+  bottom: 8px !important;
+  bottom: calc(8px + env(safe-area-inset-bottom, 0px)) !important;
+  width: auto !important;
+  transform: none !important;
+  padding: 6px !important;
+  border-radius: 19px !important;
+  background: #17110a !important;
+  border: 1px solid rgba(200, 169, 106, .34) !important;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, .55), inset 0 1px 0 rgba(255, 240, 205, .12) !important;
+}
+html[data-legacy="1"] .imp-bottomnav__inner {
+  display: flex !important;
+  gap: 0 !important;
+  align-items: stretch !important;
+}
+html[data-legacy="1"] .imp-bottomnav__thumb {
+  display: none !important;
+}
+html[data-legacy="1"] .imp-bottomnav__item {
+  flex: 1 1 20% !important;
+  min-width: 0 !important;
+  min-height: 44px !important;
+  margin: 0 1px !important;
+  padding: 6px 2px !important;
+  border-radius: 14px !important;
+  color: rgba(233, 221, 199, .68) !important;
+  font-size: 9.5px !important;
+  line-height: 1.2 !important;
+}
+html[data-legacy="1"] .imp-bottomnav__item svg {
+  width: 15px !important;
+  height: 15px !important;
+  color: rgba(233, 221, 199, .66) !important;
+}
+html[data-legacy="1"] .imp-bottomnav__item.is-active,
+html[data-legacy="1"] .imp-bottomnav__item.is-drag-target {
+  background: #c8a96a !important;
+  color: #1a1209 !important;
+}
+html[data-legacy="1"] .imp-bottomnav__item.is-active svg,
+html[data-legacy="1"] .imp-bottomnav__item.is-drag-target svg {
+  color: #1a1209 !important;
+  filter: none !important;
+}
+
+/* 页面底部必须给固定底栏留出真实高度，避免内容被遮住 */
+html[data-legacy="1"] .pagefade {
+  padding-bottom: 116px !important;
+}
+html[data-legacy="1"] .atl-page {
+  padding-bottom: 128px !important;
+}
+html[data-legacy="1"] .moon-shell {
+  width: 100% !important;
+  max-width: 1240px !important;
+  padding-left: 16px !important;
+  padding-right: 16px !important;
+}
+
+/* clamp()/min() 在旧内核里会让字号回退得过大或过小，这里给手机档固定值 */
+@media (max-width: 640px) {
+  html[data-legacy="1"] .atl-page-head {
+    display: block !important;
+    padding-top: 22px !important;
+  }
+  html[data-legacy="1"] .atl-page-head h1 {
+    font-size: 42px !important;
+    line-height: 1.02 !important;
+    letter-spacing: -.035em !important;
+  }
+  html[data-legacy="1"] .atl-page-head p {
+    max-width: none !important;
+    margin-top: 10px !important;
+  }
+  html[data-legacy="1"] .moon-hero__title,
+  html[data-legacy="1"] .moon-h1 {
+    font-size: 38px !important;
+    line-height: 1.05 !important;
+  }
+}
+
+/* 登录/账户卡：低端机上去掉大面积模糊与渐变叠层，但保留墨金纸感 */
+html[data-legacy="1"] .moon-passbook,
+html[data-legacy="1"] .moon-account,
+html[data-legacy="1"] .atl-card,
+html[data-legacy="1"] .lg-card {
+  background: #1b1309 !important;
+  border-color: rgba(200, 169, 106, .28) !important;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, .32) !important;
+}
+
+/* 旧内核不支持 aspect-ratio 时，避免图片/卡片高度塌成 0 */
+html[data-legacy="1"] img {
+  height: auto;
+}
+
+/* 100dvh 不支持时退回 100vh */
+html[data-legacy="1"] .zw-kline-full,
+html[data-legacy="1"] .insight-full,
+html[data-legacy="1"] .chart-full {
+  height: 100vh !important;
+  min-height: 100vh !important;
+  max-height: 100vh !important;
+}
+
+/* 低端机不跑大面积阴影/发光 */
+html[data-legacy="1"] .moon-cover,
+html[data-legacy="1"] .knowledge-cover,
+html[data-legacy="1"] .atl-orb,
+html[data-legacy="1"] .moon-orbit,
+html[data-legacy="1"] .lg-orb {
+  box-shadow: none !important;
+  filter: none !important;
+}

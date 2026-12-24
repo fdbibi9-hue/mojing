@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily Shushu database cold backup sync
+
+[Timer]
+OnCalendar=*-*-* 04:40:00
+Persistent=true
+RandomizedDelaySec=300
+
+[Install]
+WantedBy=timers.target

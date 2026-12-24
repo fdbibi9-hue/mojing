@@ -1,0 +1,109 @@
+{
+ "schemaVersion": 1,
+ "app": "mojing",
+ "channel": "prod",
+ "updatedAt": "2026-12-18T03:02:00Z",
+ "disabledVersions": [],
+ "releases": [
+  {
+   "resourceVersion": "2026.12.18.4",
+   "minAppVersion": "1.7.11",
+   "publishedAt": "2026-12-18T03:02:00Z",
+   "disabled": false,
+   "forceUpdate": false,
+   "rollout": {
+    "percent": 100,
+    "salt": "2026.12.18.4",
+    "allowDevices": [],
+    "denyDevices": []
+   },
+   "notes": {
+    "en": "Hot-update 2026.12.18.4: resource index refresh for Mojing 2.0.2 (history delete fix)",
+    "zh-CN": "资源热更 2026.12.18.4：同步 2.0.2 资源索引与样式令牌；主页排盘记录删除按钮修复随 2.0.2 客户端生效"
+   },
+   "full": {
+    "url": "https://shushu.cyou/res/v2/packages/mojing-res-2026.12.18.4.zip",
+    "size": 15037,
+    "sha256": "8abbf62cf683abce86075d9d42e4496ffca5d4d211a453b5d008532fb5009635",
+    "fileCount": 5,
+    "unpackedSize": 37873
+   },
+   "patches": []
+  },
+  {
+   "resourceVersion": "2026.12.18.3",
+   "minAppVersion": "1.7.11",
+   "publishedAt": "2026-12-18T01:40:00Z",
+   "disabled": false,
+   "forceUpdate": false,
+   "rollout": {
+    "percent": 100,
+    "salt": "2026.12.18.3",
+    "allowDevices": [],
+    "denyDevices": []
+   },
+   "notes": {
+    "en": "Hot-update 2026.12.18.3 for Mojing 2.0.1 secondary glass and AI flow analysis",
+    "zh-CN": "资源热更 2026.12.18.3：新增二级界面全页毛玻璃样式令牌与资源索引刷新；AI 流年流月全面解读随服务端更新直接生效"
+   },
+   "full": {
+    "url": "https://shushu.cyou/res/v2/packages/mojing-res-2026.12.18.3.zip",
+    "size": 15040,
+    "sha256": "144d6322ca4e66c2d6e967f59258ba798c6af6cf433214bdb3f92124803384b4",
+    "fileCount": 5,
+    "unpackedSize": 37874
+   },
+   "patches": []
+  },
+  {
+   "resourceVersion": "2026.12.18.2",
+   "minAppVersion": "1.7.11",
+   "publishedAt": "2026-12-17T19:59:27Z",
+   "disabled": false,
+   "forceUpdate": false,
+   "rollout": {
+    "percent": 100,
+    "salt": "2026.12.18.2",
+    "allowDevices": [],
+    "denyDevices": []
+   },
+   "notes": {
+    "en": "Hot-update 2026.12.18.2 for Mojing 2.0.0 launch verification",
+    "zh-CN": "资源热更 2026.12.18.2：配套 2.0.0 开屏自动热更校验，刷新样式令牌与资料索引；全程不安装安装包"
+   },
+   "full": {
+    "url": "https://shushu.cyou/res/v2/packages/mojing-res-2026.12.18.2.zip",
+    "size": 14798,
+    "sha256": "01138d4b9f832b514293cb35622cbbd3347f0470b64158696f5bde00c84d516f",
+    "fileCount": 5,
+    "unpackedSize": 37483
+   },
+   "patches": []
+  },
+  {
+   "resourceVersion": "2026.12.18.1",
+   "minAppVersion": "1.7.11",
+   "publishedAt": "2026-12-17T17:52:37Z",
+   "disabled": false,
+   "forceUpdate": false,
+   "rollout": {
+    "percent": 100,
+    "salt": "2026.12.18.1",
+    "allowDevices": [],
+    "denyDevices": []
+   },
+   "notes": {
+    "en": "Hot-update v2 initial release",
+    "zh-CN": "资源热更 v2 首发：本地模板、MBTI 题库、14 门词条资料、26 门流派视角与样式令牌"
+   },
+   "full": {
+    "url": "https://shushu.cyou/res/v2/packages/mojing-res-2026.12.18.1.zip",
+    "size": 14779,
+    "sha256": "a639d2b27003847b4b02b6c079e8482ff3c01cbfe6f9530e28c81f2b0a27dd8d",
+    "fileCount": 5,
+    "unpackedSize": 37445
+   },
+   "patches": []
+  }
+ ]
+}

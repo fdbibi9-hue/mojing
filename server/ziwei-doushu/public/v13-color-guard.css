@@ -1,0 +1,142 @@
+/* V13 · 残留夜海蓝人工收口（CSS 层） */
+.moon-home main p,
+.moon-home .moon-hero p,
+.moon-home .moon-intro p { color: rgba(233, 221, 199, .68) !important; }
+.moon-tabs { border-color: rgba(200, 169, 106, .22) !important; }
+.moon-tab { color: rgba(233, 221, 199, .62) !important; }
+.moon-tab.is-on, .moon-tab.is-active { color: #E4C47F !important; }
+.moon-pillar { border-color: rgba(200, 169, 106, .22) !important; }
+.moon-pillar p, .moon-pillar__foot, .moon-pillar__sub { color: rgba(233, 221, 199, .58) !important; }
+.moon-pillar__mark { color: rgba(233, 221, 199, .065) !important; }
+.moon-pillar__foot { border-top-color: rgba(200, 169, 106, .14) !important; }
+.moon-chart-card__mark { border-color: rgba(200, 169, 106, .30) !important; }
+.moon-foot, .moon-foot p, .moon-foot a, .moon-foot__links { color: rgba(233, 221, 199, .46) !important; }
+.moon-foot a:hover { color: #E4C47F !important; }
+
+.moon-points p, .moon-points small, .moon-points .moon-empty,
+.moon-points .moon-disclaimer { color: rgba(233, 221, 199, .58) !important; }
+.moon-points .atl-btn:not(.atl-btn--gold) { background: rgba(200, 169, 106, .10) !important; border-color: rgba(200, 169, 106, .28) !important; color: #E9DDC7 !important; }
+.moon-points-actions { border-color: rgba(200, 169, 106, .22) !important; }
+.moon-points a { color: rgba(233, 221, 199, .72) !important; border-color: rgba(200, 169, 106, .38) !important; }
+
+.models-page p, .models-page small, .models-page .models-hero__meta,
+.models-page .models-scene, .models-page .models-family { color: rgba(233, 221, 199, .58) !important; }
+.models-page .models-hero__meta { border-color: rgba(200, 169, 106, .22) !important; }
+.models-page .models-scene { border-color: rgba(200, 169, 106, .16) !important; }
+.models-page .models-family { border-color: rgba(200, 169, 106, .20) !important; }
+.models-page .models-family h3, .models-page .models-scene h3 { color: #F5E7C8 !important; }
+
+button[aria-label*="签到"], button[title*="签到"] {
+  background: rgba(200, 169, 106, .10) !important;
+  border-color: rgba(200, 169, 106, .28) !important;
+  color: #E9DDC7 !important;
+}
+
+@media (max-width: 767px) {
+  .zw-side-panel,
+  .zw-sheet { padding-bottom: calc(112px + env(safe-area-inset-bottom)) !important; }
+  .zw-side-panel > :last-child,
+  .zw-sheet > :last-child { margin-bottom: 0 !important; }
+}
+
+/* V14 · 人生 K 线入口：旧夜海蓝渐变收口为墨金 */
+.zw-kline-entry {
+  background:
+    radial-gradient(360px 180px at 100% 0%, rgba(200, 169, 106, .20), transparent 68%),
+    linear-gradient(135deg, #2A1E10 0%, #1A130B 55%, #0F0B07 100%) !important;
+  border-color: rgba(200, 169, 106, .38) !important;
+  color: #E9DDC7 !important;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, .40), inset 0 1px 0 rgba(255, 245, 220, .07) !important;
+}
+.zw-kline-entry:hover {
+  background:
+    radial-gradient(360px 180px at 100% 0%, rgba(228, 196, 127, .24), transparent 68%),
+    linear-gradient(135deg, #332414 0%, #20170D 55%, #120D08 100%) !important;
+  border-color: rgba(228, 196, 127, .62) !important;
+}
+.zw-kline-entry strong { color: #F5E7C8 !important; }
+.zw-kline-entry__sub { color: rgba(233, 221, 199, .60) !important; }
+.zw-kline-entry__go {
+  color: #E4C47F !important;
+  background: rgba(200, 169, 106, .12) !important;
+  border-color: rgba(200, 169, 106, .26) !important;
+}
+.zw-kline-entry__mark {
+  color: #E4C47F !important;
+  background: rgba(200, 169, 106, .12) !important;
+  border-color: rgba(200, 169, 106, .28) !important;
+}
+
+/* V14 · 液态玻璃只保留深色墨金：隐藏浅色/跟随系统两个旧选项 */
+.lg-settings__theme { grid-template-columns: 1fr !important; }
+.lg-settings__theme > button:nth-child(2),
+.lg-settings__theme > button:nth-child(3) { display: none !important; }
+.lg-settings__theme > button:first-child {
+  width: 100%;
+  color: #121212 !important;
+  font-weight: 700;
+  background: linear-gradient(145deg, #E4C47F, #C8A96A 52%, #A98545) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .56), 0 6px 16px rgba(200, 169, 106, .14);
+}
+
+/* V14 · 手机端 K 线入口收紧排版，避免「算法演示」被拆成两行 */
+@media (max-width: 420px) {
+  .zw-kline-entry { gap: 10px !important; padding: 13px 12px !important; }
+  .zw-kline-entry__mark {
+    flex-basis: 40px !important; width: 40px !important; height: 40px !important;
+    font-size: 20px !important; border-radius: 12px !important;
+  }
+  .zw-kline-entry__kicker {
+    font-size: 8.6px !important; letter-spacing: .08em !important; white-space: nowrap;
+  }
+  .zw-kline-entry__copy strong { font-size: 16px !important; letter-spacing: .10em !important; }
+  .zw-kline-entry__go {
+    padding: 6px 9px !important; font-size: 10.5px !important; gap: 3px !important;
+  }
+  .zw-kline-entry__sub { font-size: 10.2px !important; letter-spacing: 0 !important; }
+}
+
+/* V14 · 去掉弹层焦点描边造成的双重金框 */
+.lg-modal:focus,
+.lg-modal:focus-visible,
+.atl-modal:focus,
+.atl-modal:focus-visible { outline: none !important; }
+
+/* V14 · 只有一条历史记录时，选择条不再留下空框 */
+.moon-kline-picker.is-single {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
+/* V14 · 手机端弹层整体抬到底部导航之上，避免按钮被导航压住 */
+@media (max-width: 767px) {
+  .atl-modal-mask { padding-bottom: calc(78px + env(safe-area-inset-bottom)) !important; }
+  .lg-modal { max-height: calc(100dvh - 110px) !important; }
+}
+
+/* V14 · 弹层打开时收起音乐浮钮，避免压住底部按钮 */
+body:has(.atl-modal-mask) .music-fab { display: none !important; opacity: 0 !important; pointer-events: none !important; }
+
+/* ── V14.1 旧浅色纸标签底色在深色页上形成空框，统一去掉 ── */
+.atl-page .atl-kicker,
+.atl-kicker {
+  background: transparent !important;
+  background-image: none !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  color: rgba(200, 169, 106, .95) !important;
+}
+
+/* ── V14.2 K 线空状态不再套第二层空框；单记录选择条保持无底 ── */
+.moon-composite .moon-kline-empty {
+  background: transparent !important;
+  background-image: none !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+.moon-composite .moon-kline-picker:has(> button:only-of-type) {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}

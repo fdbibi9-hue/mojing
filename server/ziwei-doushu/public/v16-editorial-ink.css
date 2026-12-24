@@ -1,0 +1,425 @@
+/* ==========================================================================
+   墨荆 · v16 Editorial Ink（v1.7.6 全站视觉重做层）
+   --------------------------------------------------------------------------
+   这一层加载在所有历史 CSS 之后，是全站统一的新皮肤：
+   - 墨金暖纸墨底 + 朱丝栏竖格暗纹
+   - 卡片：纸感半透明深墨 + 暖金细框 + 同心圆角 24/16
+   - 按钮：胶囊形，主按钮墨金渐变
+   - 表单：深墨底 + 暖金细框 + 聚焦金晕
+   - 标题：楷/宋衬线，字距放宽，印章感
+   - 表格 / 弹窗 / 导航 / 滚动条 全部统一
+   ========================================================================== */
+
+:root {
+  --bg-0: #0B0704;
+  --bg-1: #110C08;
+  --bg-2: #19110A;
+  --bg-page: #0B0704;
+  --bg-card: rgba(28, 20, 12, 0.74);
+  --bg-inv: #0B0704;
+
+  --tx-0: #F6EAD2;
+  --tx-1: #D9C8A6;
+  --tx-2: #B7A586;
+  --tx-3: #8C7A5E;
+  --tx-inv: #F6EAD2;
+  --tx-inv2: rgba(246, 234, 210, 0.66);
+
+  --ac: #D9B36B;
+  --ac-dim: #8E6E2E;
+  --ac-bg: rgba(217, 179, 107, 0.08);
+  --ac-bdr: rgba(217, 179, 107, 0.26);
+
+  --bdr: rgba(217, 179, 107, 0.16);
+  --bdr-med: rgba(217, 179, 107, 0.26);
+  --bdr-heavy: rgba(217, 179, 107, 0.38);
+
+  --r-xs: 6px;
+  --r-sm: 10px;
+  --r-md: 14px;
+  --r-lg: 16px;
+  --r-xl: 24px;
+  --r-pill: 999px;
+
+  --v16-gold: #D9B36B;
+  --v16-gold-bright: #EAD29A;
+  --v16-ink: #0B0704;
+  --v16-card: rgba(25, 17, 10, 0.78);
+  --v16-line: rgba(217, 179, 107, 0.22);
+  --v16-serif: 'ZW WenKai', 'Noto Serif SC', 'Songti SC', serif;
+}
+
+html {
+  color-scheme: dark;
+  background: #0B0704 !important;
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: #0B0704 !important;
+  background-image:
+    radial-gradient(1100px 520px at 12% -8%, rgba(217, 179, 107, 0.12), transparent 64%),
+    radial-gradient(900px 460px at 98% 8%, rgba(127, 100, 52, 0.10), transparent 60%),
+    radial-gradient(900px 600px at 50% 110%, rgba(70, 102, 82, 0.10), transparent 64%),
+    repeating-linear-gradient(
+      90deg,
+      rgba(217, 179, 107, 0.028) 0,
+      rgba(217, 179, 107, 0.028) 1px,
+      transparent 1px,
+      transparent calc((100vw - 48px) / 4)
+    ) !important;
+  background-attachment: fixed !important;
+  color: var(--tx-0) !important;
+  font-family: 'ZW Sans SC', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif !important;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: rgba(217, 179, 107, 0.35);
+  color: #FFF6E0;
+}
+
+/* 滚动条 */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: rgba(11, 7, 4, 0.6); }
+::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, rgba(217, 179, 107, 0.42), rgba(142, 110, 46, 0.35));
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover { background: rgba(234, 210, 154, 0.6); }
+
+/* 标题：衬线 + 金米色，h1 带轻微金渐层 */
+h1, h2, h3, .moon-title, .atl-title, [class*="hero-title"], [class*="page-title"] {
+  font-family: var(--v16-serif) !important;
+  letter-spacing: 0.05em !important;
+  color: var(--tx-0) !important;
+}
+
+h1, .moon-title, [class*="hero-title"] {
+  background: linear-gradient(120deg, #FFF4DA 0%, #EAD29A 46%, #C9A45C 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  text-shadow: 0 0 34px rgba(217, 179, 107, 0.12);
+}
+
+h2, h3 { text-shadow: 0 1px 0 rgba(0, 0, 0, 0.4); }
+
+/* 段落与说明文字 */
+p, li, dd, dt, figcaption {
+  color: var(--tx-1);
+}
+small, .muted, [class*="muted"], [class*="desc"], [class*="caption"] {
+  color: var(--tx-2);
+}
+
+a {
+  color: var(--v16-gold-bright);
+  text-decoration-color: rgba(217, 179, 107, 0.4);
+  text-underline-offset: 4px;
+  transition: color 0.18s ease, opacity 0.18s ease;
+}
+a:hover { color: #FFF2D2; }
+
+/* --------------------------------------------------------------------------
+   卡片 / 面板 / 纸感容器
+   -------------------------------------------------------------------------- */
+[class*="card"],
+[class*="Card"],
+[class*="panel"],
+[class*="Panel"],
+[class*="paper"],
+[class*="glass"],
+[class*="block"],
+.moon-stat,
+.atl-panel {
+  background: linear-gradient(155deg, rgba(35, 24, 14, 0.86), rgba(16, 11, 7, 0.82)) !important;
+  border: 1px solid var(--v16-line) !important;
+  border-radius: 24px !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 240, 205, 0.06),
+    0 18px 40px rgba(0, 0, 0, 0.32) !important;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  transition: border-color 0.22s ease, transform 0.22s ease, box-shadow 0.22s ease;
+}
+
+a[class*="card"]:hover,
+button[class*="card"]:hover,
+[class*="card"][role="button"]:hover {
+  border-color: rgba(234, 210, 154, 0.5) !important;
+  transform: translateY(-2px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 240, 205, 0.10),
+    0 22px 48px rgba(0, 0, 0, 0.42),
+    0 0 28px rgba(217, 179, 107, 0.10) !important;
+}
+
+/* 卡片内的分隔线 */
+hr,
+[class*="divider"],
+[class*="Divider"] {
+  border-color: rgba(217, 179, 107, 0.16) !important;
+  background-color: transparent;
+}
+
+/* --------------------------------------------------------------------------
+   按钮：胶囊形
+   -------------------------------------------------------------------------- */
+button,
+.atl-btn,
+[class*="btn"],
+[class*="Button"],
+input[type="submit"],
+input[type="button"] {
+  border-radius: 999px !important;
+  font-family: 'ZW Sans SC', sans-serif !important;
+  letter-spacing: 0.06em !important;
+  transition: transform 0.15s ease, box-shadow 0.2s ease, background 0.2s ease, border-color 0.2s ease !important;
+}
+
+button:not(:disabled):active,
+.atl-btn:not(:disabled):active,
+[class*="btn"]:not(:disabled):active {
+  transform: scale(0.97);
+}
+
+button:focus-visible,
+.atl-btn:focus-visible,
+a:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible,
+[class*="btn"]:focus-visible {
+  outline: 2px solid rgba(234, 210, 154, 0.75) !important;
+  outline-offset: 2px;
+}
+
+/* 主按钮：墨金渐变 + 深色字 */
+.atl-btn--jade,
+.btn-primary,
+.button-primary,
+[class*="btn-primary"],
+[class*="btnPrimary"],
+button[type="submit"],
+.primary-button {
+  background: linear-gradient(135deg, #EAD29A 0%, #C9A45C 55%, #A9833F 100%) !important;
+  color: #14100A !important;
+  border: 1px solid rgba(255, 240, 200, 0.35) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 10px 24px rgba(180, 140, 70, 0.22) !important;
+  font-weight: 600 !important;
+}
+.atl-btn--jade:hover,
+.btn-primary:hover,
+[class*="btn-primary"]:hover,
+button[type="submit"]:hover {
+  background: linear-gradient(135deg, #F7E4B6 0%, #DDB873 55%, #BE964D 100%) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 12px 30px rgba(200, 160, 80, 0.30) !important;
+}
+
+/* 次按钮：幽灵金边 */
+.atl-btn--ink,
+.btn-secondary,
+[class*="btn-ghost"],
+[class*="btn-secondary"],
+[class*="btn-outline"] {
+  background: rgba(11, 7, 4, 0.55) !important;
+  color: var(--v16-gold-bright) !important;
+  border: 1px solid rgba(217, 179, 107, 0.34) !important;
+}
+.atl-btn--ink:hover,
+.btn-secondary:hover,
+[class*="btn-ghost"]:hover,
+[class*="btn-secondary"]:hover {
+  background: rgba(217, 179, 107, 0.10) !important;
+  border-color: rgba(234, 210, 154, 0.62) !important;
+}
+
+/* --------------------------------------------------------------------------
+   表单：输入框 / 选择框 / 文本域
+   -------------------------------------------------------------------------- */
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+textarea,
+select,
+[contenteditable="true"] {
+  background: rgba(11, 7, 4, 0.72) !important;
+  color: var(--tx-0) !important;
+  border: 1px solid rgba(217, 179, 107, 0.22) !important;
+  border-radius: 14px !important;
+  padding: 12px 14px !important;
+  box-shadow: inset 0 1px 0 rgba(255, 240, 205, 0.04);
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+  caret-color: var(--v16-gold-bright);
+}
+input::placeholder,
+textarea::placeholder {
+  color: rgba(140, 122, 94, 0.82) !important;
+}
+input:focus,
+textarea:focus,
+select:focus,
+[contenteditable="true"]:focus {
+  outline: none !important;
+  border-color: rgba(234, 210, 154, 0.82) !important;
+  background: rgba(16, 11, 7, 0.88) !important;
+  box-shadow: 0 0 0 3px rgba(217, 179, 107, 0.14) !important;
+}
+label, [class*="label"] {
+  color: var(--tx-2) !important;
+  letter-spacing: 0.04em;
+}
+
+/* --------------------------------------------------------------------------
+   表格
+   -------------------------------------------------------------------------- */
+table {
+  border-collapse: separate !important;
+  border-spacing: 0 !important;
+  border: 1px solid rgba(217, 179, 107, 0.16) !important;
+  border-radius: 16px !important;
+  overflow: hidden;
+  background: rgba(16, 11, 7, 0.62);
+}
+th {
+  font-family: var(--v16-serif) !important;
+  color: var(--v16-gold-bright) !important;
+  font-weight: 500 !important;
+  letter-spacing: 0.08em;
+  background: rgba(217, 179, 107, 0.08) !important;
+  border-bottom: 1px solid rgba(217, 179, 107, 0.24) !important;
+}
+td { border-bottom: 1px solid rgba(217, 179, 107, 0.10) !important; color: var(--tx-1); }
+tr:last-child td { border-bottom: none !important; }
+tr:hover td { background: rgba(217, 179, 107, 0.045); }
+
+/* --------------------------------------------------------------------------
+   导航 / 顶栏 / 底部栏
+   -------------------------------------------------------------------------- */
+header,
+nav,
+[class*="topbar"],
+[class*="top-bar"],
+[class*="navbar"],
+[class*="nav-bar"],
+[class*="footer"] {
+  background: linear-gradient(180deg, rgba(12, 8, 5, 0.88), rgba(12, 8, 5, 0.66)) !important;
+  border-color: rgba(217, 179, 107, 0.16) !important;
+  backdrop-filter: blur(16px) saturate(1.15);
+  -webkit-backdrop-filter: blur(16px) saturate(1.15);
+}
+
+[class*="nav"] a,
+[class*="tab"] {
+  letter-spacing: 0.06em;
+}
+[class*="tab"][class*="active"],
+[class*="active"][class*="tab"],
+[aria-current="page"] {
+  color: var(--v16-gold-bright) !important;
+}
+
+/* 选中态胶囊 */
+[class*="chip"][class*="active"],
+[class*="segment"][class*="active"],
+[class*="pill"][class*="active"],
+[class*="selected"] {
+  background: rgba(217, 179, 107, 0.16) !important;
+  border-color: rgba(234, 210, 154, 0.55) !important;
+  color: #FFF2D2 !important;
+}
+
+/* --------------------------------------------------------------------------
+   弹窗 / 抽屉 / 轻提示
+   -------------------------------------------------------------------------- */
+dialog,
+[role="dialog"],
+[class*="modal"],
+[class*="Modal"],
+[class*="dialog"],
+[class*="Dialog"],
+[class*="drawer"],
+[class*="popover"],
+[class*="toast"] {
+  background: linear-gradient(160deg, #23180C, #120C07) !important;
+  color: var(--tx-0) !important;
+  border: 1px solid rgba(217, 179, 107, 0.28) !important;
+  border-radius: 24px !important;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 240, 205, 0.08) !important;
+}
+
+/* 遮罩 */
+[class*="backdrop"],
+[class*="overlay"] {
+  background: rgba(5, 3, 2, 0.72) !important;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+/* 徽标 / 角标 */
+[class*="badge"],
+[class*="tag"],
+[class*="pill"] {
+  border-radius: 999px !important;
+  letter-spacing: 0.05em;
+}
+
+/* 代码 / 等宽排版 */
+code, pre, kbd, [class*="mono"] {
+  font-family: 'ZW Mono', ui-monospace, SFMono-Regular, Menlo, monospace !important;
+  color: #E9D3A0;
+}
+
+/* 图片 / 图标容器圆角统一 */
+img { border-radius: 12px; }
+
+/* --------------------------------------------------------------------------
+   页面进入动效（轻量，不抢戏）
+   -------------------------------------------------------------------------- */
+@keyframes v16FadeUp {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+main > section,
+main > div {
+  animation: v16FadeUp 0.42s cubic-bezier(0.22, 0.8, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   移动端适配：4 栏朱丝栏、16 栅距
+   -------------------------------------------------------------------------- */
+@media (max-width: 768px) {
+  body {
+    background-image:
+      radial-gradient(680px 360px at 10% -6%, rgba(217, 179, 107, 0.13), transparent 64%),
+      radial-gradient(620px 420px at 96% 108%, rgba(70, 102, 82, 0.10), transparent 62%),
+      repeating-linear-gradient(
+        90deg,
+        rgba(217, 179, 107, 0.026) 0,
+        rgba(217, 179, 107, 0.026) 1px,
+        transparent 1px,
+        transparent 25vw
+      ) !important;
+  }
+  [class*="card"],
+  [class*="panel"],
+  [class*="modal"] {
+    border-radius: 16px !important;
+  }
+  input:not([type="checkbox"]):not([type="radio"]),
+  textarea,
+  select,
+  button {
+    min-height: 44px;
+  }
+  h1, .moon-title { letter-spacing: 0.03em !important; }
+}

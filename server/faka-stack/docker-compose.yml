@@ -1,0 +1,91 @@
+name: faka-stack
+
+services:
+  acg:
+    image: ghcr.io/lizhipay/acg-faka:latest
+    container_name: faka-acg
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Shanghai
+      ACG_DB_HOST: 172.18.0.1
+      ACG_DB_PORT: "13306"
+      ACG_DB_DATABASE: acg_faka
+      ACG_DB_USERNAME: acg
+      ACG_DB_PASSWORD: "${ACG_DB_PASSWORD}"
+      ACG_DB_PREFIX: acg_
+    ports:
+      - "127.0.0.1:18081:80"
+    volumes:
+      - acg_data:/data
+      - ./acg-faka/app/Pay/Epay:/var/www/html/app/Pay/Epay
+      - ./acg-faka/theme/ziwei.css:/var/www/html/assets/user/css/ziwei.css:ro
+      - ./acg-faka/theme/ziwei:/var/www/html/assets/user/images/ziwei:ro
+      - ./acg-faka/app/Service/Bind/Order.php:/var/www/html/app/Service/Bind/Order.php:ro
+      - ./acg-faka/app/View/Admin/Authentication/Login.html:/var/www/html/app/View/Admin/Authentication/Login.html:ro
+      - /opt/ziwei/ziwei-doushu/public/download:/var/www/html/download:ro
+      - /opt/ziwei/ziwei-doushu/public/download.html:/var/www/html/download.html:ro
+      - /opt/ziwei/ziwei-doushu/public/fonts:/var/www/html/fonts:ro
+      - ./acg-faka/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./acg-faka/app/Controller/Admin/Api/Refund.php:/var/www/html/app/Controller/Admin/Api/Refund.php:ro
+      - ./acg-faka/assets/admin/controller/trade/order.js:/var/www/html/assets/admin/controller/trade/order.js:ro
+      - ./acg-faka/assets/admin/js/mobile/recipes.js:/var/www/html/assets/admin/js/mobile/recipes.js:ro
+    mem_limit: 384m
+    memswap_limit: 704m
+
+  mpay:
+    healthcheck:
+      disable: true
+    build:
+      context: ./mpay
+      dockerfile: Dockerfile
+    image: faka-mpay:local
+    container_name: faka-mpay
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Shanghai
+    ports:
+      - "127.0.0.1:18082:80"
+    volumes:
+      - ./mpay/.env:/var/www/mpay/.env:ro
+      - ./mpay/runtime:/var/www/mpay/runtime
+      - ./mpay/public/storage:/var/www/mpay/public/storage
+      - ./mpay/docker-nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./mpay/app/service/payment/order/PayOrderAdminActionService.php:/var/www/mpay/app/service/payment/order/PayOrderAdminActionService.php:ro
+      - ./mpay/app/http/api/controller/EpayV1Controller.php:/var/www/mpay/app/http/api/controller/EpayV1Controller.php:ro
+    mem_limit: 256m
+    memswap_limit: 512m
+
+  mpay-worker:
+    image: faka-mpay:local
+    container_name: faka-mpay-worker
+    healthcheck:
+      disable: true
+    restart: unless-stopped
+    depends_on:
+      - mpay
+    environment:
+      TZ: Asia/Shanghai
+    volumes:
+      - ./mpay/.env:/var/www/mpay/.env:ro
+      - ./mpay/runtime:/var/www/mpay/runtime
+      - ./mpay/public/storage:/var/www/mpay/public/storage
+      - ./mpay/app/service/payment/order/PayOrderAdminActionService.php:/var/www/mpay/app/service/payment/order/PayOrderAdminActionService.php:ro
+    entrypoint: ["php"]
+    command: ["think", "payment:work"]
+    mem_limit: 128m
+    memswap_limit: 256m
+    stop_grace_period: 30s
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: faka-tunnel
+    restart: unless-stopped
+    network_mode: host
+    command: tunnel --no-autoupdate --metrics 127.0.0.1:20241 run
+    environment:
+      TUNNEL_TOKEN: "${TUNNEL_TOKEN}"
+    mem_limit: 96m
+
+volumes:
+  faka_mysql:
+  acg_data:

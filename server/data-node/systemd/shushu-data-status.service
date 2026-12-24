@@ -1,0 +1,6 @@
+[Unit]
+Description=Shushu data node status snapshot
+After=network.target
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/shushu-data-status.py

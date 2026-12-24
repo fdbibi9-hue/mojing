@@ -1,0 +1,6 @@
+[Unit]
+Description=Ziwei weekly self-contained snapshot
+[Service]
+Type=oneshot
+ExecStart=/opt/ziwei/backup/backup-site.sh
+MemoryMax=100M

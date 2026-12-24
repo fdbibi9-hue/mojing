@@ -1,210 +1,341 @@
 # 墨荆（Mojing）
 
-> 东方术数研习 · Flutter 原生多端客户端（Android / iOS / Windows / macOS）
+> 东方术数研习 · Flutter 原生多端客户端 + 完整服务端源码（公开脱敏版）
 >
 > **开源协议：PolyForm Noncommercial 1.0.0 —— 仅限非商业用途，禁止商用。**
 
 <img src="assets/brand/app_icon.png" width="132" alt="墨荆应用图标">
 
-墨荆是一款以中华传统术数为主题的应用：紫微斗数、子平八字、吠陀占星与二十多门术数排盘**全部在本机完成**，离线也能排盘；联网时可使用 AI 解读、国风音乐、古籍知识库与人生 K 线等能力。
+墨荆是一款以中华传统术数为主题的应用：紫微斗数、子平八字、吠陀占星与二十余门术数排盘**全部在本机完成**，离线也能排盘；联网时可使用 AI 解读、国风音乐、古籍知识库、积分与内购、人生 K 线等能力。
+
+本仓库是墨荆对外公开的完整代码仓，包含：
+
+1. **Flutter 全平台客户端完整源码**（`lib/`、`android/`、`ios/`、`macos/`、`windows/`、`packages/`、`assets/`、`test/`、`hotupdate/`、`tools/`），与生产客户端源码一致；
+2. **服务端完整源码与配置模板**（`server/`）：Next.js 官网与排盘/AI API 主站、NestJS 账户认证与积分奖励服务（含完整编译产物 `dist/`）、Node.js 运维面板、发卡/收银台 PHP 代码与 Docker Compose 编排、nginx 反代配置、systemd 服务与定时器单元、CDN 节点配置、数据节点脚本、运维脚本；
+3. **全栈文档**（`docs/`）：架构说明、开发与构建、功能特性、资源热更新、服务端部署指南、API 接口说明、安全与脱敏说明。
+
+> **安全与脱敏承诺**：本公开仓不含任何真实 API Key、数据库密码、JWT 密钥、邮箱口令、Cloudflare Token、SSH 私钥、安卓签名密钥、支付私钥、内网/源站真实 IP 或个人隐私邮箱；`MJ_API` 默认值为空字符串 `''`，不内置后端地址。所有服务端环境变量均需自行填写。
+
+---
+
+## 目录
+
+- [一、联系方式与官网](#一联系方式与官网)
+- [二、2.2.10 全平台安装包（4 个正式版）](#二2210-全平台安装包4-个正式版)
+- [三、当前核心特性与版本亮点](#三当前核心特性与版本亮点)
+- [四、仓库目录全景](#四仓库目录全景)
+- [五、客户端快速开始](#五客户端快速开始)
+- [六、服务端快速开始](#六服务端快速开始)
+- [七、架构总览](#七架构总览)
+- [八、账户注册、邮箱验证与积分权益](#八账户注册邮箱验证与积分权益)
+- [九、应用更新与资源热更新](#九应用更新与资源热更新)
+- [十、服务稳定性与零测活原则](#十服务稳定性与零测活原则)
+- [十一、文档索引](#十一文档索引)
+- [十二、开源协议与素材许可](#十二开源协议与素材许可)
+
+---
+
+## 一、联系方式与官网
 
 - 官网 / 下载页：<https://shushu.cyou/download.html>
-- 官方邮箱：support@shushu.cyou
-- 官方 QQ：2629932694　·　QQ 群：586147774
-- 当前版本：`2.2.10`
+- 官方邮箱：`support@shushu.cyou`
+- 官方 QQ：`2629932694`　·　QQ 群：`586147774`
+- 当前客户端版本：`2.2.10`（versionCode `2000030`）
 - 更新日志：[`CHANGELOG.md`](CHANGELOG.md)
 
-## 2.2.10 全平台安装包（4 个正式版）
+---
+
+## 二、2.2.10 全平台安装包（4 个正式版）
 
 所有安装包同步发布在 GitHub Releases（[`v2.2.10`](https://github.com/fdbibi9-hue/mojing/releases/tag/v2.2.10)）；官网下载页 `https://shushu.cyou/download.html` 提供国内加速下载。
 
-| 平台 | 适用人群 | 安装包 | 特效 |
-|---|---|---|---|
-| Android 64 位 | Android 7.0 及以上的 64 位设备（arm64-v8a） | `mojing-2.2.10-arm64.apk`（约 29.3 MB） | 全特效 |
-| iOS 26+ | iOS 26.0 及以上（推荐 iPhone 15 以上机型） | `mojing-2.2.10-ios26-full.ipa`（约 17.7 MB） | 全特效 |
-| Windows 11+ | Windows 11 及以上系统 | `mojing-2.2.10-windows11-full.zip`（约 20.8 MB） | 全特效 |
-| macOS 26+ | macOS 26.0 及以上系统（Apple 芯片 / Intel 通用） | `mojing-2.2.10-macos26-full.zip`（约 30.3 MB） | 全特效 |
+| 平台 | 适用人群 | 安装包文件名 | 大小（字节） | SHA-256 |
+|---|---|---|---|---|
+| Android 64 位 | Android 7.0 及以上，arm64-v8a 设备 | `mojing-2.2.10-arm64.apk` | 30,673,948（约 29.2 MB） | `405ab69029d79ef185c7cead9dc00bb959d349bd6e90073a92a74fc5f1965906` |
+| iOS 26+ | iOS 26.0 及以上 | `mojing-2.2.10-ios26-full.ipa` | 18,530,441（约 17.7 MB） | `2720975bed1cb2756d82d8ec9dc4c9b8c5e88758b0db7fc7c13e6d6e7476a758` |
+| Windows 11+ | Windows 11 及以上 | `mojing-2.2.10-windows11-full.zip` | 21,807,689（约 20.8 MB） | `6ad5d56934a5b9db3fd81201f547838191bacdf9473989b2babb0ce145328e49` |
+| macOS 26+ | macOS 26.0 及以上（Apple 芯片 / Intel 通用） | `mojing-2.2.10-macos26-full.zip` | 31,780,509（约 30.3 MB） | `12031fa858746710bfdf9dad8fc5d166c946d0f85cc765b6df9f1a53098851dd` |
 
-> 自 2.2.10 起，安装包精简为以上 4 个全特效正式版（安卓 64 位、iOS 26、Windows 11、macOS 26）；原安卓 32 位、iOS 16、Windows 10、macOS 16 兼容包不再提供。
+> **平台精简说明**：自 2.2.10 起，官方安装包统一精简为以上 **4 个全特效正式包**（安卓只留 64 位 `arm64-v8a`、Windows 只留 Win11、苹果只留 iOS 26 与 macOS 26）。原安卓 32 位（`arm`）、iOS 16 兼容包（`ios16-compat`）、Windows 10 包、macOS 16 包已从官网下载页、CDN 和版本清单中退役（请求旧文件名返回 HTTP 410）。Flutter 代码本身仍保留 `MJ_NO_EFFECTS` 编译开关，可自行构建其他变体。
 
-> **苹果端（iOS / macOS）安装与签名说明**：苹果端安装包暂未签名 / 暂未测试，可能需要按官网下载页的「安装与签名」步骤自行处理，**可能会有 Bug，遇到问题请反馈**。
+> **苹果端（iOS / macOS）安装与签名说明**：苹果端安装包**暂未签名 / 暂未实测**，可能需要按官网下载页「安装与签名」说明自行处理（如 Sideloadly / AltStore 自签、macOS 移除隔离属性），**可能会有 Bug，遇到问题请反馈**。
 
-> 本仓库是墨荆**唯一的公开仓库**，包含多端 Flutter 客户端完整源码与相应文档（已脱敏），不包含服务端代码、任何 API Key、签名证书或用户数据。联网能力需要自行部署兼容的后端，或通过 `--dart-define=MJ_API=...` 指向你自己的服务。
-
----
-
-## 功能特性
-
-### 排盘引擎（全部本地、离线可用）
-
-- **紫微斗数**：十二宫、十四主星、辅星、四化、大限、流年流月、格局判定、空宫借星、宫干自化
-- **子平八字**：四柱、十神、大运、流年，支持八字反推
-- **吠陀占星**：恒星黄道、二十七宿、大运（自包含星历实现）
-- **合盘**：紫微双盘对照与合盘解读
-- **二十余门术数**：六爻、奇门遁甲、大六壬、梅花易数、太乙神数、小六壬、皇极经世、玄空飞星、八宅、七政四余、五运六气、黄历、灵签、塔罗、雷诺曼、MBTI、解梦、相术、测字、卡巴拉、卜卦占星、择时占星等
-- **人生 K 线**：综合多门术数绘制人生走势曲线
-
-### AI 解读
-
-- 三档解读：**本地**（规则模板，不耗积分）、**快速**、**完整**
-- 三种场景：紫微、八字、合盘，以及各门二级术数的解读
-- 模型按账号分组展示（ChatGPT / Gemini / Claude / DeepSeek / GLM / 其他国产模型），仅展示并调用所在分组可用的模型
-- 流式输出、三档结果独立缓存、失败自动退回积分
-- 手相 / 面相：选图压缩后上传，由视觉模型解读
-
-### 内容与体验
-
-- **音乐**：在线搜索、试听、按积分下载
-- **知识库**：古籍原典、紫微十四主星专题、术数资料集、v4.0 数据参考（674,976 张命盘）
-- **双主题**：墨金深色与白色淡灰「水墨」一键切换；两套独立开屏动画随主题切换
-- **画质自适应**：按机型和屏幕自动调节模糊、动画与光效，手动画质优先
-- **资源热更新**：图片、JSON、文本、样式令牌等静态资源可增量更新（不下发、不执行任何代码）
-- **账户与积分**：邮箱 + 邀请码 + 人机验证注册（注册不发邮箱验证码）、邮箱验证码验证（「我的」内完成享积分折扣）、邮箱验证码登录、密码登录、每日签到、邀请奖励、积分流水、充值内购
-- **排盘记录**：删除前弹窗确认，回收站支持恢复与彻底删除
-
-### 隐私与安全
-
-- 出生信息与命盘计算默认只保存在本机，不自动上传
-- 安装包内**零密钥**：所有上游 AI Key、支付密钥、邮箱凭据均由服务端持有
-- Android 禁止明文 HTTP（`usesCleartextTraffic=false`），关闭应用备份与换机迁移导出
+> **安卓签名证书指纹**：正式签名证书 SHA-256 为 `468b0770ec15f2b8bb6993b5625cfbc69d28cef8effcb681f0d102aab98df195`。自行构建或二次打包时签名证书不同，覆盖安装官方包前需先备份并卸载旧签名包（系统签名机制限制）。
 
 ---
 
-## 技术栈
+## 三、当前核心特性与版本亮点
 
-| 层面 | 技术 |
+### 2.2.10 新体验：注册免邮箱验证码 + 人机验证防刷
+
+1. **注册只需四要素**：邮箱 + 密码 + 邀请码 + 算术人机验证（`captchaToken` + `captchaAnswer`）。
+   - 人机验证由服务端签发 HMAC 签名挑战题（加减法，5 分钟有效、一次性使用、服务端防重放）。
+   - 注册阶段**不向邮箱发送验证码**，注册成功直接登录。
+2. **邮箱验证码验证移到「我的」**：
+   - 登录后在「我的 → 邮箱验证」发送 6 位验证码并填写，即可完成邮箱归属验证。
+   - 严格校验**只能验证本人当前账号的邮箱**（服务端校验归属，防止绑定他人邮箱）。
+   - 老客户端兼容：仍传邮箱 `code` 的旧版客户端可继续走原邮箱验证码注册通道，平滑过渡。
+3. **验证后的真实权益**：
+   - 完成邮箱验证后，AI 解读积分消耗享 **9 折**（`discount = 0.9`）。
+   - 新用户注册自动获得自己的专属邀请码；邀请奖励在**被邀请人完成邮箱验证后**结算给邀请人（按 `referralRewardedAt` 幂等 + 数据库行锁防重复发放，杜绝批量虚假邮箱刷奖励）。
+4. **全站 AI 频率保护**：共享 **1 分钟最多 60 次请求**，超出进入 **5 分钟冷却保护**，冷却期间不消耗积分。
+
+---
+
+## 四、仓库目录全景
+
+```
+mojing/                              # 公开仓根目录（客户端源码置于根目录，服务端在 server/）
+├── README.md                        # 本文件：项目总览、下载、全仓导览与快速上手
+├── CHANGELOG.md                     # 客户端版本更新记录
+├── LICENSE                          # PolyForm Noncommercial 1.0.0
+├── pubspec.yaml / pubspec.lock      # Flutter 依赖与版本声明（2.2.10+2000030）
+├── analysis_options.yaml            # Dart 静态分析规则
+├── lib/                             # Flutter 客户端 Dart 源码（纯本地排盘 + 远程能力封装）
+│   ├── main.dart / startup/         # 应用入口与墨金/水墨双开屏流程
+│   ├── core/                        # 核心契约：api_config.dart（MJ_API 默认 ''）、热更文本读取
+│   ├── domain/                      # 纯 Dart 领域模型（命盘历史、回收站条目等）
+│   ├── engine/                      # 纯 Dart 离线排盘引擎（紫微/八字/吠陀/二十余门术数/星历）
+│   ├── data/                        # 静态资料、城市经纬度、古籍索引、本地解读模板、合规文案
+│   ├── remote/                      # 网络接口层（统一 MjHttp 客户端、认证、AI SSE、音乐、历史、内购）
+│   ├── state/                       # 全局状态、登录态、积分、主题、画质自适应、本地持久化
+│   ├── design/                      # 墨金 / 水墨设计令牌（颜色、字号、圆角、间距、动效）
+│   ├── widgets/                     # 通用组件（纸感卡片、盘面、K 线、模型选择器等）
+│   ├── pages/                       # 一级页面与 pages/methods/ 下 40+ 门术数工作台
+│   ├── music/                       # 音乐播放队列与控制器
+│   ├── update/                      # 版本检查与跳浏览器下载、热更资源加载
+│   └── app_version.dart             # 版本号常量（与 pubspec.yaml 同步维护）
+├── android/ ios/ macos/ windows/    # 四平台原生宿主工程（不含签名密钥与 local.properties）
+├── assets/                          # 字体（SIL OFL）、品牌图标、内置古籍与合规文本
+├── packages/                        # 本地依赖包：mojing_hot_update_core / mojing_hot_update
+├── hotupdate/                       # Rust 热更新内核（FFI/CLI）、脚本、Nginx 片段与 01~09 设计文档
+├── test/                            # 单元测试、Widget 测试、黄金样本对拍、架构分层守卫测试
+├── tools/                           # 客户端辅助工具脚本
+├── server/                          # 【服务端完整源码（脱敏）】详见 server/README.md
+│   ├── README.md                    # 服务端总架构图、模块说明、环境变量表与部署顺序
+│   ├── ziwei-doushu/                # Next.js 官网与 API 主站（30 个 app/api 路由、排盘/AI 逻辑）
+│   ├── shushu-auth/                 # NestJS 认证与积分服务（完整 dist/、src/、邮件模板）
+│   ├── ziwei-ops/                   # 运维面板 Node.js 服务（v2.6.3 全代码，不含 config.json 密码文件）
+│   ├── faka-stack/                  # acg-faka 发卡 + MPAY 收银台 PHP 源码与 docker-compose 模板
+│   ├── nginx-conf/                  # 主站、支付回调、直连与证书站点 nginx 配置
+│   ├── systemd-units/               # 所有 .service / .timer 与 drop-in 单元文件
+│   ├── ops-scripts/                 # 备份同步、清理、GitHub 快照等服务器运维脚本
+│   ├── cdn-node/                    # CDN 边缘缓存节点 nginx 配置模板
+│   └── data-node/                   # 数据节点状态采集、清理脚本与 systemd 单元
+└── docs/                            # 项目文档（客户端 + 服务端 + API + 安全）
+    ├── 架构说明.md                  # 客户端分层与全栈拓扑、数据流与设计边界
+    ├── 开发与构建.md                # 环境依赖、四平台构建命令、签名、测试与 CI 构建
+    ├── 功能特性.md                  # 全功能清单、积分价目、平台矩阵与版本演进
+    ├── 热更新.md                    # 静态资源热更新协议、安全约束与 Rust/Dart 链路
+    ├── 服务端部署指南.md            # 从零自建全栈服务端的分步部署手册
+    ├── API接口说明.md               # 认证、人机验证、邮箱验证、积分、AI、排盘、音乐、内购 API 契约
+    ├── 安全与脱敏说明.md            # 脱敏范围、占位符图例、零密钥原则与模型零测活说明
+    ├── ARCHITECTURE.md              # 英文架构补充说明
+    ├── ENGINE_PORT.md               # 英文排盘引擎移植说明
+    └── FEATURE_MATRIX.md            # 英文功能矩阵
+```
+
+> 说明：客户端 Flutter 源码放在仓库根目录，方便执行 `flutter pub get` 直接开发与构建；服务端代码统一放在 `server/` 目录。客户端 `lib/` 与私有仓 `app-flutter/lib/` 完全一致，`lib/core/api_config.dart` 中 `MJ_API` 默认保持空字符串。
+
+---
+
+## 五、客户端快速开始
+
+### 1. 环境要求
+
+| 工具 | 版本要求（来自工程配置） |
 |---|---|
-| 客户端 | Flutter / Dart 3（Material 定制，无第三方 UI 框架） |
-| 平台 | Android（Kotlin 宿主）/ iOS / Windows / macOS |
-| 状态与存储 | ChangeNotifier + `shared_preferences` + 本地文件缓存 |
-| 网络 | `dart:io HttpClient`（统一请求层）、SSE 流式解析 |
-| 排盘引擎 | 纯 Dart 实现（农历 `lunar`、自包含星历） |
-| 热更新 | Rust FFI（SHA-256 / 安全解压 / bsdiff / 原子切换）+ Dart 调度层 + Flutter UI |
-| 音频 | `just_audio` + `audio_session` |
-| 图片 | `image_picker` + `image` |
-| 测试 | `flutter_test`，含排盘黄金样本、分层依赖边界守卫、布局与视觉冒烟测试 |
+| Flutter | ≥ 3.50（`pubspec.yaml` 约束） |
+| Dart SDK | ≥ 3.14.0 且 < 4.0.0 |
+| JDK | 17（`JavaVersion.VERSION_17` / `JvmTarget.JVM_17`） |
+| Android Gradle Plugin / Kotlin / Gradle | AGP `9.3.1` / Kotlin `2.4.20` / Gradle `9.5.0` |
+| Xcode（仅 iOS / macOS） | 需在 macOS 构建，建议使用支持 iOS 26 / macOS 26 的 Xcode 版本 |
+| Visual Studio（仅 Windows） | Visual Studio 2022（含「使用 C++ 的桌面开发」工作负载） |
+| Rust（可选） | 仅在重新编译热更新 FFI 动态库或 `mojing-res` 打包工具时需要 |
 
----
-
-## 分层架构与仓库结构
-
-```
-.
-├── lib/
-│   ├── core/            核心契约：后端配置与异常、热更资源读取接口（不依赖任何业务层）
-│   ├── domain/          纯 Dart 领域模型（起课历史 / 回收站条目等）
-│   ├── design/          设计令牌与主题（单一来源）
-│   ├── widgets/         通用基础组件（纸感卡片、液态玻璃、五栏导航等）
-│   ├── pages/           页面（首页、命盘、解读、知识库、音乐、我的…）
-│   │   └── methods/     各门术数页面
-│   ├── engine/          本地排盘引擎
-│   │   ├── iztro/       紫微斗数
-│   │   ├── bazi/        子平八字
-│   │   ├── vedic/       吠陀占星
-│   │   ├── shushu/      二十余门术数
-│   │   └── astro/       星历与天文计算
-│   ├── remote/          服务端接口层（AI / 账户 / 音乐 / 知识库 / 历史）
-│   ├── music/           音乐播放控制器与队列
-│   ├── state/           全局状态、画质档位、缓存
-│   ├── startup/         开屏动画与启动流程
-│   ├── update/          版本检查、下载跳转、热更资源重载
-│   └── data/            城市、古籍索引、模板、题库、门派配置等静态数据
-├── android/             Android 工程（Kotlin / Gradle）
-├── ios/                 iOS 工程
-├── windows/             Windows 工程
-├── macos/               macOS 工程
-├── assets/              字体、图标、内置古籍 JSON、字体许可
-├── packages/            热更新 Dart 包（mojing_hot_update / _core）
-├── hotupdate/           热更新方案：Rust 源码、CLI、脚本、服务端片段与设计文档
-├── test/                单元测试、Widget 测试、黄金样本、分层边界测试
-├── tools/               辅助脚本（古籍数据生成、字体处理）
-├── docs/                项目文档
-├── pubspec.yaml
-└── LICENSE
-```
-
-依赖方向：`core → domain → engine/data → remote → state/music/update → widgets → pages → startup/main`。下层不得反向引用上层；`test/architecture_layers_test.dart` 会在 `flutter test` 时自动检查。详见 [`docs/架构说明.md`](docs/架构说明.md)。
-
----
-
-## 快速开始
-
-环境要求：Flutter ≥ 3.50（Dart ≥ 3.14）、对应平台工具链（Android SDK / Xcode / Visual Studio / Xcode macOS）。
+### 2. 运行与测试
 
 ```bash
+# 1. 拉取依赖（含本地 packages/）
 flutter pub get
+
+# 2. 静态检查与全部测试（含排盘黄金样本对拍、分层架构守卫）
 flutter analyze
 flutter test
+
+# 3. 本地运行（需指定你自己的后端地址才能使用联网功能）
+flutter run --dart-define=MJ_API=https://your-backend.example
 ```
 
-### Android 构建
+> **关于 `MJ_API`**：`lib/core/api_config.dart` 中定义为 `const String mjApiBase = String.fromEnvironment('MJ_API', defaultValue: '');`。
+> - 默认值为空字符串，公开仓不内置任何私有后端地址。
+> - 未配置 `MJ_API` 时，**排盘等本地离线功能全部正常可用**；涉及账户、AI、音乐、内购的联网功能会明确提示「后端地址未配置」，不会向任何第三方发送数据。
+
+### 3. 构建四平台正式版（全特效，对应官方 2.2.10 配置）
 
 ```bash
-# 安卓 64 位全特效正式版
-flutter build apk --release --target-platform android-arm64 --obfuscate --split-debug-info=build/symbols --dart-define=MJ_NO_EFFECTS=false --dart-define=MJ_API=https://你的服务域名
+# Android 64 位全特效版（arm64-v8a）
+flutter build apk --release --target-platform android-arm64 \
+  --obfuscate --split-debug-info=build/symbols \
+  --dart-define=MJ_NO_EFFECTS=false \
+  --dart-define=MJ_API=https://your-backend.example
+
+# iOS（macOS + Xcode 环境执行；未配置 Apple 开发者证书时可加 --no-codesign）
+flutter build ipa --release --no-codesign --dart-define=MJ_NO_EFFECTS=false --dart-define=MJ_API=https://your-backend.example
+
+# macOS（macOS + Xcode 环境执行）
+flutter build macos --release --dart-define=MJ_NO_EFFECTS=false --dart-define=MJ_API=https://your-backend.example
+
+# Windows（Windows + Visual Studio 2022 环境执行）
+flutter build windows --release --dart-define=MJ_NO_EFFECTS=false --dart-define=MJ_API=https://your-backend.example
 ```
 
-### iOS / macOS 构建
-
-```bash
-# iOS 26 全特效版（在 macOS 上，需先按 Xcode 要求配置签名）
-flutter build ipa --release --dart-define=MJ_NO_EFFECTS=false
-
-# macOS 26 全特效版
-flutter build macos --release --dart-define=MJ_NO_EFFECTS=false
-```
-
-### Windows 构建
-
-```bash
-flutter build windows --release --dart-define=MJ_NO_EFFECTS=false  # Windows 11 全特效版
-```
-
-具体打包与校验脚本见 [`docs/开发与构建.md`](docs/开发与构建.md)。
-
-### 配置你自己的后端
-
-本仓库**不内置任何后端地址或密钥**，下载源码后请自行部署兼容的后端，并在构建时通过 `MJ_API` 指定（未配置时本地排盘、八字、吠陀、术数等离线功能可正常使用，联网功能会提示「后端地址未配置」）：
-
-```bash
-flutter build apk --release --target-platform android-arm64 --dart-define=MJ_API=https://your-server.example
-```
-
-后端需要实现的接口清单见 [`docs/架构说明.md`](docs/架构说明.md) 第五节。
-
-### 发布签名
-
-仓库不包含任何签名文件或证书。Android 正式包：将 `android/key.properties.example` 复制为 `android/key.properties`，填入**你自己的** keystore 路径与口令；`key.properties` 与 `*.jks` 已被 `.gitignore` 忽略。iOS / macOS 需使用你自己的 Apple Developer 证书与描述文件签名；官方安装包暂未签名 / 暂未测试，按官网「安装与签名」说明操作，**可能会有 Bug，遇到问题请反馈**。
-
-### 热更新
-
-热更新只针对静态资源，设计与接入说明见 [`hotupdate/README.md`](hotupdate/README.md) 与 [`hotupdate/docs/`](hotupdate/docs)。Rust 工具链与 Android NDK 用于编译 FFI 动态库；不修改热更新功能时无需重新编译。
+完整的签名配置（`key.properties`、证书指纹核对）、低内存构建注意事项与 CI 构建方法见 [`docs/开发与构建.md`](docs/开发与构建.md)。
 
 ---
 
-## 文档
+## 六、服务端快速开始
 
-- [`docs/架构说明.md`](docs/架构说明.md) —— 分层架构与依赖规则、本地 / 远程分工、设计约束
-- [`docs/功能特性.md`](docs/功能特性.md) —— 功能清单与页面地图
-- [`docs/开发与构建.md`](docs/开发与构建.md) —— 环境、多平台构建、测试与发布流程
-- [`docs/热更新.md`](docs/热更新.md) —— 资源热更新概览
+`server/` 下的服务端代码是生产系统真实代码经脱敏后的完整快照，适用于自建一套兼容墨荆客户端的后端。
 
----
+核心服务与默认监听端口：
 
-## 开源协议
+| 服务 | 目录 | 技术栈 | 默认监听 | 作用 |
+|---|---|---|---|---|
+| 官网与 API 主站（`ziwei-doushu`） | `server/ziwei-doushu/` | Next.js（Node.js） | `127.0.0.1:3000` | 官网、下载页、排盘计算、AI 流式解读、音乐、内购下单与回调、认证反向代理 |
+| 认证与积分服务（`shushu-auth`） | `server/shushu-auth/` | NestJS（Node.js） | `127.0.0.1:3100` | 注册/登录/JWT 会话、人机验证、邮箱验证、积分/签到/兑换码/邀请奖励 |
+| 运维面板（`ziwei-ops`） | `server/ziwei-ops/` | Node.js 原生 HTTP | 自定义绑定端口（示例内网 `:32190`） | 服务健康、证书、备份、CDN 缓存命中率与安装包矩阵自检（需登录保护） |
+| 发卡与收银台（`faka-stack`） | `server/faka-stack/` | PHP（acg-faka）+ MPAY + Docker Compose | `127.0.0.1:18081`（发卡）、`127.0.0.1:18082`（收银台） | 积分卡密生成/发卡、支付通道回调与收银台页面 |
 
-本项目采用 **[PolyForm Noncommercial License 1.0.0](LICENSE)**：
+最小部署顺序（详细命令、环境变量清单和 nginx 反代规则见 [`docs/服务端部署指南.md`](docs/服务端部署指南.md)）：
 
-- ✅ 允许：个人学习、研究、实验、自用、业余项目，以及教育 / 公益 / 研究机构等非商业用途使用与修改
-- ❌ 禁止：任何商业用途（包括但不限于商业产品销售、付费服务、商业广告变现、企业内部商业部署等）
-- 分发或修改时须保留本协议与版权声明
-
-内置字体遵循各自 SIL Open Font License（见 `assets/legal/`）；古籍与知识库资料的许可见应用内说明，标注 CC BY-NC-SA 4.0 的内容不得商用。
-
-## 免责声明
-
-墨荆提供的术数排盘与生成内容属于中华传统文化研究范畴，仅供参考与自我省思，**不构成医疗、法律、投资、婚姻等任何专业意见或决策依据**。AI 生成文字可能存在不准确之处，请理性看待、自行判断。
+1. **准备数据库与缓存**：部署 PostgreSQL（供 `shushu-auth` 使用，数据库名默认 `shushu_auth`）、MySQL/MariaDB 与 Redis（供 Next.js 购买模块/缓存和发卡/收银台使用）。
+2. **启动 `shushu-auth`**：复制 `server/shushu-auth/.env.example` 为 `.env`，填写数据库密码、JWT 密钥、`AUTH_CAPTCHA_SECRET`（人机验证 HMAC 密钥）、`BOOTSTRAP_INVITE_CODE`（引导邀请码）与 SMTP 参数；仓库已包含完整 `dist/` 编译产物，直接执行 `npm install --omit=dev` 后 `node dist/main.js` 即可启动（也可修改 `src/` 源码后 `npm run build` 重编译）。
+3. **启动 Next.js 主站**：进入 `server/ziwei-doushu/`，配置 `AUTH_SERVICE_URL=http://127.0.0.1:3100` 与模型上游环境变量（如 `AI_SOURCES`），执行 `npm ci && npm run build && npm start`（默认 3000 端口）。
+4. **配置 nginx 与 HTTPS**：参考 `server/nginx-conf/` 将域名 443 反代到 `127.0.0.1:3000`，确保 `/api/auth/v1/*` 正常由 Next 路由代理到 `shushu-auth`（Next 内部已完成 `x-auth-token` → `Authorization: Bearer` 转换）。
+5. **按需部署附加组件**：发卡与收银台（`faka-stack`，`docker compose up -d` 前填写 `.env` 中的密码，Compose 内已写为 `${VAR}` 占位）、运维面板（`ziwei-ops`，必须自行配置访问口令 `config.json` 并限制监听地址，切勿未鉴权暴露公网）。
 
 ---
 
-Copyright © 2026 fdbibi9-hue
+## 七、架构总览
+
+墨荆采用**「本地排盘为主、服务端能力为辅」**的架构：
+
+```
+┌────────────────────────────────────────────────────────────────────┐
+│                       客户端（Flutter / 四平台）                    │
+│  lib/engine/ 纯 Dart 离线排盘（紫微、八字、吠陀、二十余门术数）      │
+│  lib/pages + lib/widgets + lib/design 墨金/水墨主题 UI               │
+│  lib/remote 统一网络层（x-auth-token / JWT 刷新 / 超时 / 幂等请求ID）│
+└───────────────────────────────┬────────────────────────────────────┘
+                                │ HTTPS（用户自行配置的 MJ_API）
+                                ▼
+┌────────────────────────────────────────────────────────────────────┐
+│                         服务端（server/）                           │
+│  nginx（TLS / 限流 / 下载文件精确放行 / 410 退役包拦截 / 缓存头）    │
+│    ├── Next.js ziwei-doushu (:3000)                                 │
+│    │     ├── /api/interpret, /api/shushu/*, /api/bazi* ...（AI SSE）│
+│    │     ├── /api/music/*, /api/knowledge/*, /api/v4/lookup         │
+│    │     ├── /api/purchase/* ──────────────► MPAY 收银台 (:18082)   │
+│    │     ├── /api/app/flutter-latest（读 public/app-version.json）  │
+│    │     └── /api/auth/v1/* ──► NestJS shushu-auth (:3100, /api/v1) │
+│    └── 静态资源 /res/v2/manifest.json、/res/v2/packages/*.zip       │
+│  shushu-auth (:3100) ──► PostgreSQL（用户、会话、积分流水、邀请关系）│
+│  MPAY (:18082) / acg-faka (:18081) ──► MySQL + Redis               │
+│  ziwei-ops ──► 只读健康检查与本地策略核对（不发测试邮件/模型测活）   │
+└────────────────────────────────────────────────────────────────────┘
+```
+
+详细分层规则、允许/禁止的依赖方向与模块职责见 [`docs/架构说明.md`](docs/架构说明.md)。
+
+---
+
+## 八、账户注册、邮箱验证与积分权益
+
+### 1. 注册与验证流程接口
+
+| 环节 | 接口（统一走同源 `/api/auth/v1` 前缀） | 行为 |
+|---|---|---|
+| 获取人机验证题 | `GET /api/auth/v1/auth/captcha` | 返回 `{ token, question, expiresIn }`，5 分钟有效，单题单次有效 |
+| 新流程注册（推荐） | `POST /api/auth/v1/auth/email/register` | 提交 `{ email, password, inviteCode, captchaToken, captchaAnswer }`，不发邮件，直接返回 JWT 登录 |
+| 兼容旧流程注册 | 同上 | 若未传 `captchaToken/captchaAnswer` 而传了 `code`（邮箱验证码），走旧邮箱验证码校验兼容通道 |
+| 「我的」发送邮箱验证码 | `POST /api/auth/v1/auth/email/resend` | 提交 `{ email }`（须为当前登录账号邮箱），发送 `purpose=verify` 用途验证码；**不要用** `send-code`（那是登录验证码） |
+| 「我的」核销邮箱验证码 | `POST /api/auth/v1/auth/email/confirm-code` | 提交 `{ email, code }`（带登录态 `x-auth-token`），服务端校验本人邮箱归属后落库 `emailVerifiedAt` |
+| 邮箱验证码登录 | `POST /api/auth/v1/auth/email/send-code` + `/code-login` | 发送登录验证码并登录（与「邮箱验证」验证码用途分离） |
+
+### 2. 积分消耗与权益表（`rewards-settings.json` 默认值）
+
+| 项目 | 数值 | 说明 |
+|---|---|---|
+| 新用户初始积分 | 1000（`defaultPoints`） | 注册成功后默认赠送 |
+| 每日签到 | +1000（`checkin`） | 每日签到奖励 |
+| 邮箱验证后 AI 折扣 | 0.9（9 折，`discount`） | 未验证邮箱按原价 1.0 计费 |
+| 快速解读（quick） | 30 积分基础价 | 深入程度较轻的快速解读 |
+| 完整解读（full） | 50 积分基础价 | 深入展开完整解读 |
+| 盘面要点（chart） | 10 积分基础价 | 盘面速览 |
+| 本地解读（local） | 0 积分 | 本地模板，不联网、不扣分 |
+| 紫微附加倍率 | 1.5（`ziweiSurcharge`） | 紫微体系加权 |
+| 合盘附加倍率 | 3（`hemingSurcharge`） | 合盘解读加权 |
+| 邀请奖励 | 1000（`referralBonus`） | 被邀请人完成邮箱验证后结算给邀请人（幂等防刷） |
+| 音乐下载 | 1000 积分/首，每日限 1 首 | `musicDownloadCost` / `musicDownloadDailyLimit` |
+
+> 积分单价与折扣以服务端 `server/shushu-auth/rewards-settings.json` 为准，上表为该文件默认出厂值。所有扣费请求带幂等键（`x-request-id`），AI 限流冷却期间不扣分。
+
+---
+
+## 九、应用更新与资源热更新
+
+墨荆区分两种更新，职责清晰、互不混淆：
+
+### 1. 安装包版本更新（跳系统默认浏览器下载）
+
+- 客户端在**启动时**和**「我的 → 软件与更新」手动检查时**，都会拉取 `GET /api/app/flutter-latest`（数据源为 `public/app-version.json`）中的 `versionCode`。
+- 当线上 `versionCode` 大于本机版本时，弹出包含**版本号与更新内容**的弹窗（同一版本自动提醒一次，不反复骚扰）。
+- 点击「前往下载」时，`apkUrl` 指向 `downloadPage`（`https://shushu.cyou/download.html` 或你自建站点的下载页），由系统**默认浏览器打开下载页**，用户自行选择对应平台安装包下载。
+- **不在应用内强制下载安装包、不在应用内强制安装**；覆盖安装保留原有本地数据（前提是签名一致）。
+
+### 2. 静态资源热更新（不碰代码）
+
+- 用于更新静态资源（图片、JSON、文案、样式令牌等），通过 `/res/v2/manifest.json` 和 `/res/v2/packages/` 分发。
+- 支持全量包与差分包、大小与 SHA-256 校验、安全解压（防路径穿越与解压炸弹）、原子切换、灰度比例与失败自动回滚。
+- **严格只热更静态资源**，从不下发或执行任何 Dart / 原生可执行代码。
+
+完整细节见 [`docs/热更新.md`](docs/热更新.md) 与 [`hotupdate/README.md`](hotupdate/README.md)。
+
+---
+
+## 十、服务稳定性与零测活原则
+
+墨荆在客户端、运维面板与自动化脚本中严格执行以下稳定性与隐私纪律：
+
+1. **零 AI 模型测活**：后台运维检查、健康检查脚本与文档配套工具**绝不向 AI 上游发送测试对话、不做模型探测 ping、不增加任何额外模型探针**。线上可用性检查只读取本地配置、文件状态、服务存活状态与已有指标。
+2. **文字与图像模型分工明确**：文字解读模型在文字模型组内随机调度（同名不同来源构成复合 ID 自动均衡与故障切换）；**图片/视觉模型只用于手相、面相等相术视觉解读场景**，不混用于纯文字排盘解读。
+3. **防刷与频率保护**：注册人机验证防机器批量注册；AI 全站共享 **1 分钟 60 次请求**上限，超限进入 **5 分钟保护冷却**，期间不消耗用户积分；积分扣除基于请求 ID 幂等。
+4. **运维面板鉴权保护**：运维接口（如 `/api/auth-policy`、`/api/cdn`、`/api/release/check`）均需登录鉴权，未登录访问返回 **401**；运维面板自身通过健康检查与只读文件比对完成自检，不做破坏性写操作。
+
+---
+
+## 十一、文档索引
+
+| 文档 | 内容 |
+|---|---|
+| [`docs/架构说明.md`](docs/架构说明.md) | 客户端分层架构、依赖守卫规则、服务端拓扑、核心数据流与安全边界 |
+| [`docs/开发与构建.md`](docs/开发与构建.md) | 开发环境、四平台构建命令、安卓签名、低内存构建、测试与 CI 说明 |
+| [`docs/功能特性.md`](docs/功能特性.md) | 本地排盘体系、页面地图、双主题与画质、积分权益、平台矩阵与历史版本记录 |
+| [`docs/热更新.md`](docs/热更新.md) | 静态资源热更新协议、manifest 规范、安全回滚机制与 Rust/Dart 目录导览 |
+| [`docs/服务端部署指南.md`](docs/服务端部署指南.md) | 服务端各组件环境变量清单、数据库初始化、进程守护、nginx、CDN、定时备份与故障排查 |
+| [`docs/API接口说明.md`](docs/API接口说明.md) | 客户端可调用的全部接口契约（认证/人机验证/邮箱验证/积分/AI/排盘/音乐/内购/更新）与示例报文 |
+| [`docs/安全与脱敏说明.md`](docs/安全与脱敏说明.md) | 公开仓脱敏机制、IP/密钥占位符图例、自行部署安全加固清单与零测活承诺 |
+| [`server/README.md`](server/README.md) | 服务端源码目录详解、子系统交互图、配置项说明与部署顺序 |
+| [`hotupdate/README.md`](hotupdate/README.md) | 静态资源热更新系统完整方案（另见 `hotupdate/docs/` 下 01~09 专题文档） |
+| [`CHANGELOG.md`](CHANGELOG.md) | 客户端历史版本更新记录 |
+
+---
+
+## 十二、开源协议与素材许可
+
+- **代码主许可**：PolyForm Noncommercial 1.0.0（见根目录 [`LICENSE`](LICENSE)），**允许个人学习、研究与非商业使用，禁止商业用途**。版权所有 © 2026 fdbibi9-hue。
+- **字体许可**：`assets/` 内字体遵循 SIL Open Font License（见 `assets/legal/`）。
+- **古籍与知识库资料**：遵循各自原始版权与开放许可；标注 CC BY-NC-SA 4.0 的内容禁止商用且需署名-相同方式共享。
+- **第三方开源组件**：紫微算法参考自 iztro（MIT）、农历换算 lunar 库（MIT）以及 `pubspec.yaml` / `server/*/package.json` 所列开源依赖，均遵循其原始许可证。
+- **服务端 PHP 组件**：`server/faka-stack/` 内 acg-faka 与 MPAY 相关源码遵循其各自上游许可证；请在使用前阅读对应子目录内的许可证说明并遵守其分发与使用条款。

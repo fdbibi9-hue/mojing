@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "app": "mojing",
+  "channel": "prod",
+  "updatedAt": "2026-12-17T17:52:37Z",
+  "disabledVersions": [],
+  "releases": [
+    {
+      "resourceVersion": "2026.12.18.1",
+      "minAppVersion": "1.7.11",
+      "publishedAt": "2026-12-17T17:52:37Z",
+      "disabled": false,
+      "forceUpdate": false,
+      "rollout": {
+        "percent": 100,
+        "salt": "2026.12.18.1",
+        "allowDevices": [],
+        "denyDevices": []
+      },
+      "notes": {
+        "en": "Hot-update v2 initial release",
+        "zh-CN": "资源热更 v2 首发：本地模板、MBTI 题库、14 门词条资料、26 门流派视角与样式令牌"
+      },
+      "full": {
+        "url": "https://shushu.cyou/res/v2/packages/mojing-res-2026.12.18.1.zip",
+        "size": 14779,
+        "sha256": "a639d2b27003847b4b02b6c079e8482ff3c01cbfe6f9530e28c81f2b0a27dd8d",
+        "fileCount": 5,
+        "unpackedSize": 37445
+      },
+      "patches": []
+    }
+  ]
+}

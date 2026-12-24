@@ -1,0 +1,12 @@
+{
+  "versionCode": 2000063,
+  "versionName": "2.6.3",
+  "apkUrl": "",
+  "apkSize": "—",
+  "sha256": "",
+  "notes": "墨荆运维 v2.6.3：配合注册流程与安装包矩阵改版。① 新增独立只读模块 lib/auth_policy_monitor.js 与登录保护接口 /api/auth-policy，在 04 网页/CDN 区域展示「注册认证与平台矩阵策略」卡片（只读本地文件与 systemctl is-active，不发测试邮件、不做模型测活、不发外部探测请求），核对服务端人机验证补丁、我的页邮箱验证码验证入口与本人邮箱归属保护、4 包安装包矩阵；② CDN 卡片单包胶囊改用合并缓存状态 effectiveCache（与摘要一致识别 Cloudflare 边缘 HIT 与节点 HIT）；③ 版本号统一递增至 v2.6.3（2000063），冒烟测试扩至 19 项纯只读检查。",
+  "publishedAt": "2026-12-24",
+  "deprecated": false,
+  "webUrl": "https://shushu.cyou/ops/",
+  "updatedAt": "2026-12-24T22:01:32+08:00"
+}

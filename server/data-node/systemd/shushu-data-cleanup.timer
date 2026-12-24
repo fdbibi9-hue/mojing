@@ -1,0 +1,8 @@
+[Unit]
+Description=Daily cleanup of data node junk
+[Timer]
+OnCalendar=*-*-* 04:20:00
+Persistent=true
+AccuracySec=10min
+[Install]
+WantedBy=timers.target

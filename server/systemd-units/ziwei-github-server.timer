@@ -1,0 +1,11 @@
+[Unit]
+Description=Fallback push server code/data to GitHub
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=15min
+Persistent=true
+AccuracySec=1min
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,12 @@
+CREATE DATABASE IF NOT EXISTS `acg_faka` CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
+CREATE DATABASE IF NOT EXISTS `mpay_v1` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+CREATE USER IF NOT EXISTS 'acg'@'%' IDENTIFIED WITH mysql_native_password BY '__ACG_DB_PASSWORD__';
+ALTER USER 'acg'@'%' IDENTIFIED WITH mysql_native_password BY '__ACG_DB_PASSWORD__';
+GRANT ALL PRIVILEGES ON `acg_faka`.* TO 'acg'@'%';
+
+CREATE USER IF NOT EXISTS 'mpay_v1'@'%' IDENTIFIED WITH mysql_native_password BY '__MPAY_DB_PASSWORD__';
+ALTER USER 'mpay_v1'@'%' IDENTIFIED WITH mysql_native_password BY '__MPAY_DB_PASSWORD__';
+GRANT ALL PRIVILEGES ON `mpay_v1`.* TO 'mpay_v1'@'%';
+
+FLUSH PRIVILEGES;

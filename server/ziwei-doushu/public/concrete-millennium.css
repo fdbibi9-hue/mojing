@@ -1,0 +1,293 @@
+/* ============================================================
+   CONCRETE ORBIT / 2000 — Edition 06
+   Editorial Ink × 砼核巨构 × 中式千禧年梦核 × Apple HIG
+   只叠加视觉层，不改排盘、接口、账户、下载与更新逻辑。
+   ============================================================ */
+
+:root {
+  --cm-void: #07080a;
+  --cm-concrete: #101316;
+  --cm-concrete-2: #171b1f;
+  --cm-steel: #2a3035;
+  --cm-paper: #f1e7d2;
+  --cm-paper-deep: #e3d3b6;
+  --cm-ink: #1a1712;
+  --cm-gold: #c8a24a;
+  --cm-gold-hi: #efd38a;
+  --cm-cyan: #9fd4ce;
+  --cm-red: #a9473d;
+  --cm-hair: rgba(220, 204, 170, 0.16);
+  --cm-hair-gold: rgba(200, 162, 74, 0.36);
+  --cm-serif: "ZW WenKai", "ZW Sans SC", serif;
+  --cm-mono: "SFMono-Regular", "Cascadia Mono", "Roboto Mono", "Noto Sans Mono", monospace;
+}
+
+html[data-ui="concrete"] {
+  --bg-0: var(--cm-void);
+  --bg-1: var(--cm-concrete);
+  --bg-2: var(--cm-concrete-2);
+  --bg-card: rgba(255, 255, 255, 0.045);
+  --bg-page: var(--cm-void);
+  --ac: var(--cm-gold);
+  --ac-dim: var(--cm-gold-hi);
+  --ac-bg: rgba(200, 162, 74, 0.10);
+  --ac-bdr: rgba(200, 162, 74, 0.34);
+  --bdr: rgba(220, 204, 170, 0.12);
+  --bdr-med: rgba(220, 204, 170, 0.19);
+  --bdr-heavy: rgba(0, 0, 0, 0.34);
+  --r-outer: 22px;
+  --r-inner: 14px;
+  --r-seam: 8px;
+  --cm-grid-line: rgba(180, 210, 205, 0.055);
+}
+
+html[data-ui="concrete"][data-theme="dark"] {
+  --bg-0: var(--cm-void);
+  --bg-1: var(--cm-concrete);
+  --bg-2: var(--cm-concrete-2);
+  --tx-0: #f2ead9;
+  --tx-1: #d8d0bf;
+  --tx-2: #aeb4b1;
+  --tx-3: #7f8b89;
+  --bg-card: rgba(255, 255, 255, 0.045);
+  --bg-page: var(--cm-void);
+}
+
+html[data-ui="concrete"][data-theme="light"] {
+  --bg-0: #eee7d8;
+  --bg-1: #f6efdf;
+  --bg-2: #e8dcc5;
+  --tx-0: #191712;
+  --tx-1: #2b2820;
+  --tx-2: #5f594c;
+  --tx-3: #817765;
+  --bg-card: rgba(255, 252, 243, 0.88);
+  --bg-page: #eee7d8;
+  --bdr: rgba(74, 61, 39, 0.17);
+  --bdr-med: rgba(74, 61, 39, 0.27);
+}
+
+html[data-ui="concrete"] body {
+  background-color: var(--bg-0);
+  background-image:
+    radial-gradient(80% 40% at 50% -8%, rgba(200, 162, 74, 0.11), transparent 62%),
+    radial-gradient(50% 32% at 92% 28%, rgba(159, 212, 206, 0.045), transparent 70%),
+    linear-gradient(var(--cm-grid-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--cm-grid-line) 1px, transparent 1px);
+  background-size: auto, auto, 48px 48px, 48px 48px;
+  background-attachment: fixed;
+}
+
+html[data-ui="concrete"] .glass-header {
+  border-bottom: 1px solid var(--cm-hair);
+  background-image:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.035), transparent 60%),
+    linear-gradient(90deg, transparent, rgba(200, 162, 74, 0.07), transparent);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.025) inset, 0 10px 34px rgba(0, 0, 0, 0.22);
+  backdrop-filter: blur(18px) saturate(1.08);
+}
+
+html[data-ui="concrete"] .ds-display,
+html[data-ui="concrete"] h1,
+html[data-ui="concrete"] h2 {
+  font-family: var(--cm-serif);
+  font-weight: 600;
+}
+
+html[data-ui="concrete"] .ds-hero-title {
+  text-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.14),
+    0 18px 52px rgba(0, 0, 0, 0.45);
+}
+
+html[data-ui="concrete"] .ui-card,
+html[data-ui="concrete"] .story-card,
+html[data-ui="concrete"] .home-model-hero,
+html[data-ui="concrete"] .home-model-mini,
+html[data-ui="concrete"] .method-card {
+  position: relative;
+  border-radius: var(--r-outer);
+  border: 1px solid var(--cm-hair);
+  background-image:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.055), transparent 36%),
+    radial-gradient(100% 80% at 100% 0%, rgba(200, 162, 74, 0.08), transparent 60%),
+    linear-gradient(160deg, rgba(24, 28, 32, 0.94), rgba(11, 13, 15, 0.97));
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.035) inset,
+    0 22px 54px rgba(0, 0, 0, 0.28);
+}
+
+html[data-ui="concrete"][data-theme="light"] .ui-card,
+html[data-ui="concrete"][data-theme="light"] .story-card,
+html[data-ui="concrete"][data-theme="light"] .home-model-hero,
+html[data-ui="concrete"][data-theme="light"] .home-model-mini,
+html[data-ui="concrete"][data-theme="light"] .method-card {
+  background-image:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.8), transparent 40%),
+    radial-gradient(100% 80% at 100% 0%, rgba(200, 162, 74, 0.12), transparent 60%),
+    linear-gradient(160deg, #f8f1e3, #e9dcc5);
+  box-shadow: 0 22px 54px rgba(74, 61, 39, 0.13), 0 1px 0 rgba(255, 255, 255, 0.8) inset;
+}
+
+/* 砼核切角：四角各留一小段结构线，不依赖伪元素覆盖内容 */
+html[data-ui="concrete"] .ui-card::after,
+html[data-ui="concrete"] .home-model-hero::after,
+html[data-ui="concrete"] .story-card::after {
+  content: "";
+  position: absolute;
+  inset: 9px;
+  border: 1px solid rgba(200, 162, 74, 0.14);
+  border-radius: calc(var(--r-outer) - 8px);
+  pointer-events: none;
+  mask-image: linear-gradient(135deg, #000 0 22%, transparent 22% 78%, #000 78% 100%);
+}
+
+html[data-ui="concrete"] .ui-card > *,
+html[data-ui="concrete"] .home-model-hero > *,
+html[data-ui="concrete"] .story-card > * {
+  position: relative;
+  z-index: 1;
+}
+
+html[data-ui="concrete"] .ui-btn--gold {
+  border: 1px solid rgba(239, 211, 138, 0.62);
+  background-image: linear-gradient(135deg, #a87928 0%, #e8c876 48%, #b0842e 100%);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.45) inset,
+    0 -1px 0 rgba(80, 48, 8, 0.38) inset,
+    0 12px 28px rgba(138, 96, 24, 0.22);
+  color: #17120a;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+html[data-ui="concrete"] .ui-btn--ghost {
+  border-color: var(--cm-hair-gold);
+  background: rgba(200, 162, 74, 0.035);
+}
+
+html[data-ui="concrete"] .ui-chip,
+html[data-ui="concrete"] .home-model-hero__badge,
+html[data-ui="concrete"] .home-model-mini__index {
+  border-radius: 4px;
+  letter-spacing: 0.12em;
+  font-family: var(--cm-mono);
+}
+
+html[data-ui="concrete"] .story-num,
+html[data-ui="concrete"] .home-model-hero__index {
+  font-family: var(--cm-serif);
+  color: rgba(200, 162, 74, 0.33);
+}
+
+html[data-ui="concrete"] .home-model-hero__latin,
+html[data-ui="concrete"] .home-model-hero__spec,
+html[data-ui="concrete"] .story-kicker {
+  font-family: var(--cm-mono);
+  letter-spacing: 0.14em;
+}
+
+/* 千禧年梦核：只用于数据小字和分隔线，避免影响正文可读性 */
+html[data-ui="concrete"] .story-points span,
+html[data-ui="concrete"] .home-model-hero__tags span {
+  border-color: rgba(159, 212, 206, 0.20);
+  color: rgba(193, 224, 219, 0.78);
+  background: rgba(159, 212, 206, 0.035);
+}
+
+html[data-ui="concrete"] .story-card {
+  border-radius: var(--r-outer);
+}
+
+html[data-ui="concrete"] .story-card h3 {
+  font-family: var(--cm-serif);
+  letter-spacing: 0.06em;
+}
+
+html[data-ui="concrete"] .zsnav-drawer,
+html[data-ui="concrete"] .zw-side-panel {
+  background-image:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.035), transparent 40%),
+    linear-gradient(165deg, #15191d, #0c0e10);
+  border-right: 1px solid var(--cm-hair-gold);
+  box-shadow: 24px 0 80px rgba(0, 0, 0, 0.45);
+}
+
+html[data-ui="concrete"] .zsnav-item {
+  border-radius: 6px;
+}
+
+html[data-ui="concrete"] .zsnav-item[data-active="1"] {
+  border-left: 2px solid var(--cm-gold);
+  background: linear-gradient(90deg, rgba(200, 162, 74, 0.12), transparent);
+}
+
+/* 首页 Edition 铭牌 */
+.cm-edition-band {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin: 0 auto 20px;
+  color: var(--cm-gold);
+  font-family: var(--cm-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.28em;
+  line-height: 1;
+  text-transform: uppercase;
+  opacity: 0.9;
+}
+
+.cm-edition-band::before,
+.cm-edition-band::after {
+  content: "";
+  width: clamp(24px, 8vw, 102px);
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--cm-hair-gold));
+}
+
+.cm-edition-band::after {
+  background: linear-gradient(90deg, var(--cm-hair-gold), transparent);
+}
+
+.cm-edition-band__num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 50px;
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid var(--cm-hair-gold);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.07), transparent),
+    rgba(200, 162, 74, 0.08);
+  color: var(--cm-gold-hi);
+  font-size: 10px;
+  letter-spacing: 0.22em;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06) inset;
+}
+
+.cm-edition-band__cn {
+  color: rgba(210, 204, 190, 0.62);
+  font-family: var(--cm-serif);
+  font-size: 10px;
+  letter-spacing: 0.22em;
+}
+
+@media (max-width: 560px) {
+  .cm-edition-band { gap: 8px; font-size: 8px; letter-spacing: 0.18em; }
+  .cm-edition-band__num { min-width: 44px; height: 20px; font-size: 9px; }
+  .cm-edition-band__cn { display: none; }
+  html[data-ui="concrete"] .ui-card::after,
+  html[data-ui="concrete"] .home-model-hero::after,
+  html[data-ui="concrete"] .story-card::after { inset: 7px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-ui="concrete"] body { background-attachment: scroll; }
+}
+
+/* 手机 / 触摸设备：固定背景会在每次滑动时重新绘制整页网格与径向渐变，
+   是"页面看着不卡、滑动发涩"的主因。改为随页面滚动，交给合成器平铺。 */
+@media (max-width: 767px), (pointer: coarse) {
+  html[data-ui="concrete"] body { background-attachment: scroll; }
+}

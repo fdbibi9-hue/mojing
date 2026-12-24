@@ -1,0 +1,50 @@
+import { JwtService } from '@nestjs/jwt';
+import { AuthEmailLoginDto } from './dto/auth-email-login.dto';
+import { AuthUpdateDto } from './dto/auth-update.dto';
+import { SocialInterface } from '../social/interfaces/social.interface';
+import { AuthRegisterLoginDto } from './dto/auth-register-login.dto';
+import { NullableType } from '../utils/types/nullable.type';
+import { LoginResponseDto } from './dto/login-response.dto';
+import { ConfigService } from '@nestjs/config';
+import { JwtRefreshPayloadType } from './strategies/types/jwt-refresh-payload.type';
+import { JwtPayloadType } from './strategies/types/jwt-payload.type';
+import { UsersService } from '../users/users.service';
+import { AllConfigType } from '../config/config.type';
+import { MailService } from '../mail/mail.service';
+import { SessionService } from '../session/session.service';
+import { User } from '../users/domain/user';
+import { InviteCodeService } from '../rewards/invite-code.service';
+import { ReferralService } from '../rewards/referral.service';
+export declare class AuthService {
+    private readonly jwtService;
+    private readonly usersService;
+    private readonly sessionService;
+    private readonly mailService;
+    private readonly configService;
+    private readonly inviteCodeService;
+    private readonly referralService;
+    private readonly logger;
+    constructor(jwtService: JwtService, usersService: UsersService, sessionService: SessionService, mailService: MailService, configService: ConfigService<AllConfigType>, inviteCodeService: InviteCodeService, referralService: ReferralService);
+    validateLogin(loginDto: AuthEmailLoginDto): Promise<LoginResponseDto>;
+    validateSocialLogin(authProvider: string, socialData: SocialInterface): Promise<LoginResponseDto>;
+    register(dto: AuthRegisterLoginDto): Promise<{
+        message: string;
+        email: string;
+    }>;
+    resendConfirmationEmail(email: string): Promise<{
+        message: string;
+    }>;
+    confirmEmail(hash: string): Promise<void>;
+    private sendConfirmationEmail;
+    confirmNewEmail(hash: string): Promise<void>;
+    forgotPassword(email: string): Promise<void>;
+    resetPassword(hash: string, password: string): Promise<void>;
+    me(userJwtPayload: JwtPayloadType): Promise<NullableType<User>>;
+    update(userJwtPayload: JwtPayloadType, userDto: AuthUpdateDto): Promise<NullableType<User>>;
+    refreshToken(data: Pick<JwtRefreshPayloadType, 'sessionId' | 'hash'>): Promise<Omit<LoginResponseDto, 'user'>>;
+    softDelete(userJwtPayload: JwtPayloadType): Promise<void>;
+    logout(data: Pick<JwtPayloadType, 'sessionId'>): Promise<void>;
+    private invalidLoginException;
+    private getForgotSecret;
+    private getTokensData;
+}

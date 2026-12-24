@@ -1,0 +1,62 @@
+{
+  "versionCode": 2000030,
+  "versionName": "2.2.10",
+  "publishedAt": "2026-12-24",
+  "downloadPage": "https://shushu.cyou/download.html",
+  "apkUrl": "https://cdn.shushu.cyou/files/mojing-2.2.10-arm64.apk?v=2.2.10",
+  "apkSize": "29.3 MB",
+  "apkBytes": 30673948,
+  "apkSha256": "405ab69029d79ef185c7cead9dc00bb959d349bd6e90073a92a74fc5f1965906",
+  "apkUrlArm64": "https://cdn.shushu.cyou/files/mojing-2.2.10-arm64.apk?v=2.2.10",
+  "apkSizeArm64": "29.3 MB",
+  "apkBytesArm64": 30673948,
+  "apkSha256Arm64": "405ab69029d79ef185c7cead9dc00bb959d349bd6e90073a92a74fc5f1965906",
+  "notes": "2.2.10：注册更省心——只需邮箱、邀请码和算术人机验证即可注册登录，注册过程不再发送邮箱验证码；邮箱验证码验证改在「我的」里随时完成，验证后 AI 解读享 9 折，邀请奖励同步结算。安装包版本精简为 4 个正式版：安卓 64 位、iOS 26、macOS 26、Windows 11，其他旧兼容版本不再提供。",
+  "platforms": {
+    "android": {
+      "status": "available",
+      "version": "2.2.10",
+      "minimumOS": "Android 7.0+（64 位）",
+      "arm64": "2.2.10"
+    },
+    "ios": {
+      "status": "available",
+      "version": "2.2.10",
+      "ios26": {
+        "version": "2.2.10",
+        "url": "https://cdn.shushu.cyou/files/mojing-2.2.10-ios26-full.ipa?v=2.2.10",
+        "size": "17.7 MB",
+        "bytes": 18530441,
+        "sha256": "2720975bed1cb2756d82d8ec9dc4c9b8c5e88758b0db7fc7c13e6d6e7476a758",
+        "minOS": "iOS 26.0+",
+        "audience": "支持 iOS 26.0 及以上系统（推荐 iPhone 15 以上机型）；全特效"
+      }
+    },
+    "windows": {
+      "status": "available",
+      "version": "2.2.10",
+      "win11": {
+        "version": "2.2.10",
+        "url": "https://cdn.shushu.cyou/files/mojing-2.2.10-windows11-full.zip?v=2.2.10",
+        "size": "20.8 MB",
+        "bytes": 21807689,
+        "sha256": "6ad5d56934a5b9db3fd81201f547838191bacdf9473989b2babb0ce145328e49",
+        "minOS": "Windows 11+",
+        "audience": "Windows 11 及以上，全特效保留版"
+      }
+    },
+    "macos": {
+      "status": "available",
+      "version": "2.2.10",
+      "mac26": {
+        "version": "2.2.10",
+        "url": "https://cdn.shushu.cyou/files/mojing-2.2.10-macos26-full.zip?v=2.2.10",
+        "size": "30.3 MB",
+        "bytes": 31780509,
+        "sha256": "12031fa858746710bfdf9dad8fc5d166c946d0f85cc765b6df9f1a53098851dd",
+        "minOS": "macOS 26.0+",
+        "audience": "macOS 26.0 及以上，全特效版（Apple 芯片 / Intel 通用）"
+      }
+    }
+  }
+}

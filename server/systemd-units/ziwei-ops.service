@@ -1,0 +1,18 @@
+[Unit]
+Description=Ziwei Ops Panel
+After=network.target shushu-db-tunnel.service
+Wants=shushu-db-tunnel.service
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/ziwei-ops
+Environment=NODE_ENV=production
+Environment=OPS_PORT=32190
+ExecStart=/opt/node22/bin/node /opt/ziwei-ops/server.js
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

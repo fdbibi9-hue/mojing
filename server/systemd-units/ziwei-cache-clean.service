@@ -1,0 +1,6 @@
+[Unit]
+Description=Prune v4 decompressed cache (keep newest 10 years)
+[Service]
+Type=oneshot
+ExecStart=/opt/ziwei/backup/cache-clean.sh
+MemoryMax=50M

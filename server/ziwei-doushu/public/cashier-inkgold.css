@@ -1,0 +1,71 @@
+/* 墨荆 · 收银台墨金主题覆盖（2026-12-20）
+ * 仅覆盖 MPAY 的主题色令牌（theme.css 的 --mpay-*），不改布局、交互与组件结构。
+ * 由 nginx 在 /cashier/ 的 HTML 响应里注入本文件；容器升级后若令牌改名需同步调整。
+ * 平台品牌素材（logo、支付方式图标）保持原色；二维码白底保留以保证可扫描。
+ */
+:root {
+    color-scheme: dark;
+
+    /* 品牌与主色：墨金 */
+    --mpay-brand: #C8A96A;
+    --mpay-primary: #E4C47F;
+    --mpay-primary-hover: #F0D6A2;
+    --mpay-primary-dark: #A87C3D;
+    --mpay-on-primary: #171006;
+    --mpay-action: #C8A96A;
+    --mpay-action-hover: #E4C47F;
+    --mpay-on-action: #171006;
+    --mpay-primary-soft: rgba(200, 169, 106, .12);
+    --mpay-primary-border: rgba(200, 169, 106, .34);
+    --mpay-focus-ring: rgba(228, 196, 127, .28);
+
+    /* 文本与中性色 */
+    --mpay-text: #EFE4D0;
+    --mpay-heading: #FFF1D6;
+    --mpay-muted: #B8A98F;
+    --mpay-placeholder: #8C7B63;
+    --mpay-disabled: #6E6252;
+    --mpay-border: rgba(200, 169, 106, .2);
+    --mpay-input-border: rgba(200, 169, 106, .3);
+    --mpay-surface: #150E08;
+    --mpay-background: #0B0704;
+    --mpay-surface-muted: #1B130B;
+    --mpay-neutral-soft: rgba(255, 255, 255, .05);
+    --mpay-link: #E4C47F;
+
+    /* 语义色：保留含义，压低亮度以适配深色底 */
+    --mpay-blue: #8FB8E8;
+    --mpay-on-blue: #0B0704;
+    --mpay-info-soft: rgba(143, 184, 232, .12);
+    --mpay-info-border: rgba(143, 184, 232, .3);
+    --mpay-success: #77D3A2;
+    --mpay-success-text: #9FE0BA;
+    --mpay-success-soft: rgba(119, 211, 162, .12);
+    --mpay-success-border: rgba(119, 211, 162, .3);
+    --mpay-warning: #F0C36B;
+    --mpay-on-warning: #1B130B;
+    --mpay-warning-text: #F2D190;
+    --mpay-warning-soft: rgba(240, 195, 107, .12);
+    --mpay-warning-border: rgba(240, 195, 107, .3);
+    --mpay-danger: #FF8F82;
+    --mpay-danger-text: #FFB0A4;
+    --mpay-danger-soft: rgba(255, 143, 130, .12);
+    --mpay-danger-border: rgba(255, 143, 130, .3);
+
+    /* 阴影 */
+    --mpay-shadow: 0 2px 10px rgba(0, 0, 0, .45);
+    --mpay-shadow-hover: 0 4px 16px rgba(0, 0, 0, .55);
+}
+
+/* 标题用衬线体，与墨荆主站气质一致；金额与正文保持原字体以确保数字清晰 */
+.cashier-page h1,
+.cashier-page h2 {
+    font-family: "Songti SC", "Noto Serif SC", "Source Han Serif SC", serif;
+    letter-spacing: .06em;
+}
+
+/* 深色底下给主内容区一点纸感层次 */
+.cashier-page {
+    background-image: radial-gradient(ellipse 80% 60% at 50% 0%, rgba(200, 169, 106, .08), transparent 70%);
+    background-repeat: no-repeat;
+}

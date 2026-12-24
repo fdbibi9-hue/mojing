@@ -1,0 +1,147 @@
+</div>
+<footer class="zw-footer">
+  <div class="zw-footer__inner">
+    <div>
+      <div class="zw-footer__brand">
+        <img src="/assets/user/images/ziwei/logo.png" alt="#{$config.shop_name}">
+        <b>#{$config.shop_name}</b>
+      </div>
+      <p>术数研习专属积分商城。支付宝 / 微信扫码，填写注册本应用时使用的邮箱，人工审核后 24 小时内到账。</p>
+      <p style="margin-top:6px;color:var(--zw-gold-2)">QQ群：586147774 · 未到账请联系群主</p>
+    </div>
+    <div class="zw-footer__links">
+      <a href="/">积分商城</a>
+      <a href="/#zw-notice">购买说明</a>
+      <a href="/user/personal/purchaseRecord">我的订单</a>
+      <a href="/user/authentication/login">登录</a>
+    </div>
+  </div>
+  <div class="zw-footer__meta">
+    <span>© 2026 术数研习 · SHUSHU STUDIO</span>
+    <span style="margin-left:14px">ABYSSAL ATLAS / V5.0.0</span>
+    #{if $setting.icp}<span style="margin-left:14px">#{$setting.icp}</span>#{/if}
+  </div>
+</footer>
+<script>
+(function () {
+  /* V5 开场：仅首页与商品详情，会话内只播一次 */
+  try {
+    var p = location.pathname;
+    var isHome = p === '/' || p === '/index';
+    var isItem = /^\/item\//.test(p) || /^\/user\/index\/item/.test(p);
+    if ((isHome || isItem) && !sessionStorage.getItem('shushu-faka-v5')) {
+      var c = document.createElement('div');
+      c.className = 'v5-curtain';
+      c.setAttribute('role', 'presentation');
+      c.innerHTML = '<div class="stage"><span class="or"></span><span class="or"></span><span class="or"></span><span class="sweep"></span><span class="oc"><span>术</span></span></div><div class="word">术数研习<small>SHUSHU STUDIO · V5</small></div><div class="skip">点击跳过</div>';
+      document.body.appendChild(c);
+      function close() {
+        if (!c || c.className.indexOf('out') > -1) return;
+        c.className += ' out';
+        try { sessionStorage.setItem('shushu-faka-v5', '1'); } catch (e) {}
+        setTimeout(function () { if (c.parentNode) c.parentNode.removeChild(c); }, 520);
+      }
+      c.addEventListener('click', close);
+      setTimeout(close, 1600);
+    }
+  } catch (e) {}
+
+  var MAP = {
+    'Online Delivery': '人工发放',
+    'Automatic Delivery': '自动发货',
+    'Stock:': '库存：',
+    'Sold:': '已售：',
+    '在线发货': '人工发放',
+    'Sold Out': '售罄',
+    'Recommend': '推荐',
+    'Search products..': '搜索积分商品..'
+  };
+  function fixNode(node) {
+    if (!node) return;
+    if (node.nodeType === 3) {
+      var raw = node.nodeValue;
+      var t = raw.trim();
+      if (!t) return;
+      if (t.indexOf('紫微斗数研习专属积分商城') > -1) { node.nodeValue = raw.replace('紫微斗数研习专属积分商城', '术数研习专属积分商城'); return; }
+      if (t.indexOf('ZIWEI DOUSHU') > -1) { node.nodeValue = raw.replace('ZIWEI DOUSHU', 'SHUSHU STUDIO'); return; }
+      if (t.indexOf('CONCRETE ORBIT / CHINESE Y2K DREAMCORE') > -1) { node.nodeValue = raw.replace('CONCRETE ORBIT / CHINESE Y2K DREAMCORE', 'ABYSSAL ATLAS / V5.0.0'); return; }
+      if (/^\d+积分$/.test(t)) { node.nodeValue = raw.replace(t, t.replace('积分', ' 积分')); return; }
+      if (MAP[t]) { node.nodeValue = raw.replace(t, MAP[t]); return; }
+      if (/^Stock:(\d+)$/.test(t)) { var sn = RegExp.$1; node.nodeValue = raw.replace(t, Number(sn) >= 999999 ? '不限库存' : '库存 ' + sn); return; }
+      if (/^Sold:(\d+)$/.test(t)) { node.nodeValue = raw.replace(t, '已售 ' + RegExp.$1); return; }
+      if (t === '库存：999999' || t === '库存:999999') { node.nodeValue = '不限库存'; return; }
+      if (t === '已售：0' || t === '已售:0') { node.nodeValue = '已售 0'; return; }
+      return;
+    }
+    if (node.nodeType !== 1) return;
+    if (node.classList && /item-title|goods-title|commodity-title/.test(node.className || '')) {
+      var title = node.textContent || '';
+      var tnext = title.replace(/(\d+)\s*(积分)/, '$1 $2');
+      if (tnext !== title) node.textContent = tnext;
+    }
+    if (node.classList && node.classList.contains('price')) {
+      var txt = node.textContent || '';
+      if (/\d/.test(txt)) {
+        var next = txt.replace(/(\d+(?:\.\d+)?)/, function (n) { return Number(n).toFixed(2); });
+        if (next !== txt) node.textContent = next;
+      }
+    }
+    if (node.matches && node.matches('input[placeholder="Search products.."]')) {
+      node.setAttribute('placeholder', '搜索积分商品..');
+    }
+    for (var i = 0; i < node.childNodes.length; i++) fixNode(node.childNodes[i]);
+  }
+  var scheduled = false;
+  function scan() { scheduled = false; fixNode(document.body); }
+  function schedule() { if (scheduled) return; scheduled = true; requestAnimationFrame(scan); }
+  document.addEventListener('DOMContentLoaded', schedule);
+  new MutationObserver(schedule).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+})();
+</script>
+
+#{js(
+[
+"/assets/common/js/_.js",
+"/assets/user/js/_index.js"
+],
+[
+"/assets/common/js/util/dict.js",
+"/assets/common/js/jquery.min.js",
+"/assets/common/js/toastr.min.js",
+"/assets/common/js/component/loading.js",
+"/assets/common/js/util.js",
+"/assets/common/js/layer/layer.js",
+"/assets/common/js/jquery.pjax.min.js",
+"/assets/common/js/jquery.qrcode.min.js",
+"/assets/common/js/format.js",
+"/assets/common/js/message.js",
+"/assets/common/js/component.js",
+"/assets/common/js/layui/layui.js",
+"/assets/common/js/jquery.treegrid.min.js",
+"/assets/common/js/bootstrap/bootstrap.bundle.min.js",
+"/assets/common/js/table/bootstrap-table.min.js",
+"/assets/common/js/table/bootstrap-table-treegrid.min.js",
+"/assets/common/js/component/form.js",
+"/assets/common/js/component/search.js",
+"/assets/common/js/component/xm-select.js",
+"/assets/common/js/component/tree.select.js",
+"/assets/common/js/component/authtree.js",
+"/assets/common/js/component/table.js",
+"/assets/common/js/component/select2.min.js",
+"/assets/common/js/cache.js",
+"/assets/common/js/editor/editor.js",
+"/assets/common/js/editor/code/code.js",
+"/assets/common/js/component/decimal.js",
+"/assets/user/js/trade.js",
+"/assets/user/js/treasure.js"
+])}
+<!--start::HOOK-->
+#{hook(\App\Consts\Hook::USER_GLOBAL_VIEW_BODY)}
+#{hook(\App\Consts\Hook::USER_VIEW_INDEX_BODY)}
+<!--end::HOOK-->
+</body>
+<!--start::HOOK-->
+#{hook(\App\Consts\Hook::USER_GLOBAL_VIEW_FOOTER)}
+#{hook(\App\Consts\Hook::USER_VIEW_INDEX_FOOTER)}
+<!--end::HOOK-->
+</html>

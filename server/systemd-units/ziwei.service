@@ -1,0 +1,17 @@
+[Unit]
+Description=Ziwei Doushu site (Next.js production)
+After=network.target mihomo.service
+Wants=mihomo.service
+
+[Service]
+WorkingDirectory=/opt/ziwei/ziwei-doushu
+Environment=PATH=/opt/node22/bin:/usr/local/bin:/usr/bin:/bin
+Environment=NODE_ENV=production
+Environment=NODE_OPTIONS=--max-old-space-size=640
+ExecStart=/opt/node22/bin/node node_modules/next/dist/bin/next start -H 0.0.0.0 -p 3000
+Restart=always
+RestartSec=5
+MemoryMax=900M
+
+[Install]
+WantedBy=multi-user.target

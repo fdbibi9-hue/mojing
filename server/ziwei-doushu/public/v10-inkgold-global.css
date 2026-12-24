@@ -1,0 +1,359 @@
+/* ═══════════════════════════════════════════════════════════════════
+   V10 · 墨金全局层
+   主页/积分仍是深墨金；其余页面把冷月灰底改为香槟金纸，
+   顶栏与底栏统一为墨金深底 + 金色刻度，让全站先看见墨金。
+   色板仍守 70 / 25 / 5：墨金主色，星雪银/冷月灰/极夜蓝为辅，紫蓝粉点缀。
+   ═══════════════════════════════════════════════════════════════════ */
+
+:root {
+  --m-night: #1A1209;
+  --m-night-rgb: 26, 18, 9;
+  --m-ink: #1A1209;
+  --m-ink-2: rgba(26, 18, 9, .82);
+  --m-ink-3: rgba(26, 18, 9, .60);
+  --m-paper: #EFE3CE;
+  --m-paper-2: #D9C6A4;
+  --bg-page: #D9C6A4;
+  --bg-0: #C9AE7E;
+  --bg-1: #DCCBAE;
+  --bg-2: #EFE3CE;
+  --bg-card: rgba(247, 239, 225, .72);
+  --panel: #EFE3CE;
+  --ac: #6E4E18;
+  --ac-dim: #8A6A2F;
+  --ac-bg: rgba(200, 169, 106, .16);
+  --ac-bdr: rgba(110, 78, 24, .30);
+}
+
+html {
+  background: #D9C6A4 !important;
+}
+
+body {
+  color: var(--m-night) !important;
+  background-color: #D9C6A4 !important;
+  background-image:
+    radial-gradient(1100px 760px at 84% -12%, rgba(255, 247, 229, .72), transparent 62%),
+    radial-gradient(900px 680px at -12% 12%, rgba(200, 169, 106, .34), transparent 68%),
+    radial-gradient(760px 600px at 54% 104%, rgba(151, 125, 191, .12), transparent 72%),
+    linear-gradient(168deg, #EFE3CE 0%, #DCCBAE 38%, #D2BA93 68%, #C9AE7E 100%) !important;
+  background-attachment: scroll !important;
+}
+
+body::before {
+  background-image:
+    linear-gradient(rgba(110, 78, 24, .055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(110, 78, 24, .045) 1px, transparent 1px) !important;
+  background-size: 64px 64px !important;
+  opacity: .62 !important;
+  mask-image: radial-gradient(ellipse at 52% 2%, #000 10%, transparent 88%) !important;
+  -webkit-mask-image: radial-gradient(ellipse at 52% 2%, #000 10%, transparent 88%) !important;
+}
+
+::selection { background: rgba(200, 169, 106, .44) !important; color: #1A1209 !important; }
+:focus-visible { outline-color: #C8A96A !important; }
+
+/* ── 顶栏：墨金深底，金色装订线 ─────────────────────────────── */
+.imp-subnav.liquid-glass,
+.imp-subnav {
+  border-bottom-color: rgba(200, 169, 106, .58) !important;
+  background:
+    linear-gradient(180deg, rgba(32, 22, 10, .97), rgba(20, 13, 6, .96)) !important;
+  box-shadow:
+    0 10px 34px rgba(20, 13, 6, .30),
+    inset 0 1px 0 rgba(228, 196, 127, .12) !important;
+}
+.imp-brand__seal {
+  background: linear-gradient(145deg, #F0D190, #C8A96A 55%, #B08A45) !important;
+  color: #1A1209 !important;
+  border-color: rgba(255, 232, 183, .86) !important;
+  box-shadow:
+    0 0 0 4px rgba(200, 169, 106, .10),
+    inset 0 1px 0 rgba(255, 255, 255, .56) !important;
+}
+.imp-brand__word { color: #F4E8D1 !important; }
+.imp-brand__word small { color: rgba(228, 196, 127, .62) !important; }
+.imp-subnav__label { color: rgba(228, 196, 127, .86) !important; }
+.zsnav-toggle,
+.imp-nav__right > button {
+  border-color: rgba(200, 169, 106, .42) !important;
+  background: rgba(200, 169, 106, .07) !important;
+  color: #F4E8D1 !important;
+}
+.zsnav-toggle:hover,
+.imp-nav__right > button:hover {
+  background: rgba(200, 169, 106, .18) !important;
+  border-color: rgba(228, 196, 127, .70) !important;
+}
+
+/* ── 底栏：墨金深盘 + 金色滑块 ──────────────────────────────── */
+.imp-bottomnav.liquid-glass {
+  border-color: rgba(200, 169, 106, .55) !important;
+  background:
+    linear-gradient(180deg, rgba(34, 23, 10, .97), rgba(18, 12, 5, .97)) !important;
+  box-shadow:
+    0 20px 56px rgba(20, 13, 6, .42),
+    0 1px 0 rgba(228, 196, 127, .16) inset,
+    0 0 42px rgba(200, 169, 106, .10) !important;
+}
+.imp-bottomnav__inner::before { background: rgba(200, 169, 106, .05) !important; }
+.imp-bottomnav__thumb {
+  background:
+    linear-gradient(145deg, #F5DEA8 0%, #E4C47F 34%, #C8A96A 62%, #8A6A2F 100%) !important;
+  border: 1px solid rgba(255, 240, 205, .88) !important;
+  box-shadow:
+    0 10px 24px rgba(20, 13, 6, .34),
+    0 3px 8px rgba(200, 169, 106, .28),
+    inset 0 1px 0 rgba(255, 255, 255, .70) !important;
+}
+.imp-bottomnav .imp-bottomnav__item span { color: rgba(240, 227, 200, .80) !important; }
+.imp-bottomnav .imp-bottomnav__item svg { color: rgba(228, 196, 127, .68) !important; }
+.imp-bottomnav .imp-bottomnav__item.is-active span,
+.imp-bottomnav .imp-bottomnav__item.is-drag-target span { color: #1A1209 !important; }
+.imp-bottomnav .imp-bottomnav__item.is-active svg,
+.imp-bottomnav .imp-bottomnav__item.is-drag-target svg {
+  color: #5C4213 !important;
+  filter: drop-shadow(0 1px 2px rgba(255, 240, 205, .48)) !important;
+}
+.imp-bottomnav .imp-bottomnav__item:not(.is-active):hover,
+.imp-bottomnav .imp-bottomnav__item:not(.is-active):focus-visible {
+  background: rgba(200, 169, 106, .10) !important;
+  color: #F5E7C8 !important;
+}
+
+/* ── 主页右侧：删掉大月盘，改成干净的三盘入口 ───────────────── */
+.moon-orbit--compact {
+  justify-content: space-between !important;
+  align-items: stretch !important;
+  padding: clamp(26px, 3.4vw, 38px) clamp(22px, 2.6vw, 30px) !important;
+  color: #F4E8D1 !important;
+  background:
+    radial-gradient(420px 300px at 86% 0%, rgba(200, 169, 106, .16), transparent 66%),
+    radial-gradient(360px 280px at 8% 100%, rgba(151, 125, 191, .10), transparent 70%),
+    linear-gradient(158deg, #2A1D0D 0%, #190F07 54%, #24180B 100%) !important;
+  border-color: rgba(200, 169, 106, .46) !important;
+  box-shadow:
+    0 32px 82px rgba(20, 13, 6, .40),
+    inset 0 1px 0 rgba(228, 196, 127, .14) !important;
+}
+.moon-orbit--compact::after { display: none !important; }
+.moon-orbit--compact::before { opacity: .24 !important; }
+.moon-orbit__head {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid rgba(200, 169, 106, .24);
+}
+.moon-orbit__eyebrow {
+  color: rgba(228, 196, 127, .64);
+  font-family: var(--font-mono, monospace);
+  font-size: 8px;
+  letter-spacing: .24em;
+  line-height: 1.6;
+}
+.moon-orbit__head b {
+  color: #F5E7C8;
+  font-family: var(--font-serif, serif);
+  font-size: clamp(28px, 3.4vw, 42px);
+  font-weight: 500;
+  letter-spacing: .10em;
+  line-height: 1.12;
+}
+.moon-orbit__head > span:last-child {
+  color: rgba(240, 227, 200, .58);
+  font-size: 10.5px;
+  letter-spacing: .08em;
+}
+.moon-orbit--compact .moon-orbit__links {
+  grid-template-columns: 1fr !important;
+  gap: 9px !important;
+  margin-top: 26px !important;
+}
+.moon-orbit--compact .moon-orbit__link {
+  min-height: 48px;
+  padding: 12px 15px !important;
+  border-radius: 14px !important;
+  border-color: rgba(200, 169, 106, .24) !important;
+  background: rgba(200, 169, 106, .055) !important;
+  color: rgba(244, 232, 209, .86) !important;
+  font-size: 12px !important;
+  letter-spacing: .06em;
+}
+.moon-orbit--compact .moon-orbit__link span { color: #E4C47F !important; }
+.moon-orbit--compact .moon-orbit__link b { color: rgba(228, 196, 127, .62); font-weight: 400; }
+.moon-orbit--compact .moon-orbit__link:hover {
+  background: rgba(200, 169, 106, .15) !important;
+  border-color: rgba(228, 196, 127, .58) !important;
+  color: #FFF7E8 !important;
+}
+
+@media (max-width: 760px) {
+  .moon-orbit--compact { min-height: 0 !important; padding: 24px 20px !important; }
+  .moon-orbit--compact .moon-orbit__head { padding-bottom: 16px; }
+  .moon-orbit--compact .moon-orbit__links { margin-top: 16px !important; }
+  .moon-orbit--compact .moon-orbit__link { min-height: 44px; }
+}
+
+/* ── 全局主按钮：旧蓝绿主按钮统一收成墨金 ───────────────────── */
+.atl-page .atl-btn.atl-btn--jade,
+.atl-page .atl-btn.atl-btn--gold,
+.atl-page .ui-btn.ui-btn--gold,
+.atl-page .ui-btn.ui-btn--jade {
+  background: linear-gradient(135deg, #8A6A2F, #C8A96A 58%, #E4C47F) !important;
+  color: #1A1209 !important;
+  border-color: rgba(228, 196, 127, .82) !important;
+  box-shadow:
+    0 12px 28px rgba(80, 55, 15, .26),
+    inset 0 1px 0 rgba(255, 255, 255, .38) !important;
+}
+.atl-page .atl-btn.atl-btn--jade:hover,
+.atl-page .atl-btn.atl-btn--gold:hover,
+.atl-page .ui-btn.ui-btn--gold:hover,
+.atl-page .ui-btn.ui-btn--jade:hover {
+  background: linear-gradient(135deg, #A17C38, #E4C47F 60%, #F0D190) !important;
+  color: #1A1209 !important;
+  border-color: rgba(255, 232, 183, .90) !important;
+}
+.atl-page .atl-btn.atl-btn--ink,
+.atl-page .ui-btn.ui-btn--ghost {
+  background: rgba(200, 169, 106, .07) !important;
+  border-color: rgba(110, 78, 24, .34) !important;
+  color: #4A3415 !important;
+}
+
+/* ── 页面标题与小标记：冷蓝转暖墨 ───────────────────────────── */
+.atl-page :is(h1, h2, h3) { color: #2A1B0C; }
+.atl-page :is(p, .atl-lede) { color: rgba(42, 27, 12, .80); }
+.atl-kicker,
+.atl-cat-row__no,
+.moon-section__no { color: #6E4E18 !important; }
+.atl-page .atl-kicker {
+  background: linear-gradient(180deg, rgba(247, 239, 225, .90), rgba(220, 203, 174, .74)) !important;
+  border-color: rgba(110, 78, 24, .22) !important;
+}
+
+/* 知识库回退页的底色与顶部分隔线跟随香槟金纸 */
+.knowledge-previous { color: #2A1B0C; }
+.knowledge-previous a { color: #6E4E18; }
+
+/* 浅色卡片上的说明字保持可读，避免全局暖化后发灰 */
+.moon-resource-card,
+.moon-side-card,
+.moon-quick,
+.moon-kline-card,
+.moon-pack { color: #2A1B0C; }
+
+/* 性能档位会把顶栏/底栏改回深蓝；用同等特异度压回墨金。 */
+html:is([data-perf="low"], [data-perf="minimal"], [data-perf="ultralow"]) .imp-subnav.liquid-glass,
+html:is([data-perf="low"], [data-perf="minimal"], [data-perf="ultralow"]) .imp-subnav {
+  background: linear-gradient(180deg, rgba(32, 22, 10, .97), rgba(20, 13, 6, .96)) !important;
+  border-bottom-color: rgba(200, 169, 106, .58) !important;
+}
+html:is([data-perf="low"], [data-perf="minimal"], [data-perf="ultralow"]) .imp-bottomnav.liquid-glass,
+html:is([data-perf="low"], [data-perf="minimal"], [data-perf="ultralow"]) .imp-bottomnav {
+  background: linear-gradient(180deg, rgba(34, 23, 10, .97), rgba(18, 12, 5, .97)) !important;
+  border-color: rgba(200, 169, 106, .55) !important;
+}
+html:is([data-perf="low"], [data-perf="minimal"], [data-perf="ultralow"]) .imp-bottomnav__thumb {
+  background: linear-gradient(145deg, #F5DEA8 0%, #E4C47F 34%, #C8A96A 62%, #8A6A2F 100%) !important;
+  border-color: rgba(255, 240, 205, .88) !important;
+}
+
+/* 变量作用域修正：v8/v6 用属性选择器写过冷灰纸，这里用同等或更高特异度收回。 */
+html,
+html[data-theme="light"],
+html[data-theme="dark"],
+html[data-ui="concrete"],
+html[data-ui="concrete"][data-theme="light"],
+html[data-ui="concrete"][data-theme="dark"] {
+  --m-night: #1A1209;
+  --m-night-rgb: 26, 18, 9;
+  --m-ink: #1A1209;
+  --m-ink-2: rgba(26, 18, 9, .82);
+  --m-ink-3: rgba(26, 18, 9, .60);
+  --m-paper: #EFE3CE;
+  --m-paper-2: #D9C6A4;
+  --bg-page: #D9C6A4;
+  --bg-0: #C9AE7E;
+  --bg-1: #DCCBAE;
+  --bg-2: #EFE3CE;
+  --bg-card: rgba(247, 239, 225, .72);
+  --panel: #EFE3CE;
+  --ac: #6E4E18;
+  --ac-dim: #8A6A2F;
+  --ac-bg: rgba(200, 169, 106, .16);
+  --ac-bdr: rgba(110, 78, 24, .30);
+  background-color: #D9C6A4 !important;
+}
+
+html body,
+html[data-ui="concrete"] body,
+html[data-theme="dark"] body,
+html[data-shell="mobile"] body,
+body {
+  color: var(--m-night) !important;
+  background-color: #D9C6A4 !important;
+  background-image:
+    radial-gradient(1100px 760px at 84% -12%, rgba(255, 247, 229, .72), transparent 62%),
+    radial-gradient(900px 680px at -12% 12%, rgba(200, 169, 106, .34), transparent 68%),
+    radial-gradient(760px 600px at 54% 104%, rgba(151, 125, 191, .12), transparent 72%),
+    linear-gradient(168deg, #EFE3CE 0%, #DCCBAE 38%, #D2BA93 68%, #C9AE7E 100%) !important;
+}
+
+/* 底栏文字：压过 v6 / v8 的属性选择器与 :not() 规则 */
+body:has(.imp-bottomnav) .imp-bottomnav .imp-bottomnav__item span {
+  color: rgba(240, 227, 200, .82) !important;
+}
+body:has(.imp-bottomnav) .imp-bottomnav .imp-bottomnav__item svg {
+  color: rgba(228, 196, 127, .68) !important;
+}
+body:has(.imp-bottomnav) .imp-bottomnav .imp-bottomnav__item.is-active span,
+body:has(.imp-bottomnav) .imp-bottomnav .imp-bottomnav__item.is-drag-target span {
+  color: #1A1209 !important;
+}
+body:has(.imp-bottomnav) .imp-bottomnav .imp-bottomnav__item.is-active svg,
+body:has(.imp-bottomnav) .imp-bottomnav .imp-bottomnav__item.is-drag-target svg {
+  color: #5C4213 !important;
+  filter: none !important;
+}
+
+.moon-orbit--compact .moon-orbit__link { align-items: flex-start !important; }
+.moon-orbit--compact .moon-orbit__no { flex: 0 0 auto; padding-top: 1px; }
+.moon-orbit--compact .moon-orbit__label {
+  display: flex; flex-direction: column; gap: 4px; flex: 1 1 auto;
+  color: rgba(244, 232, 209, .92) !important;
+  font-size: 12.5px; letter-spacing: .06em;
+}
+.moon-orbit--compact .moon-orbit__label small {
+  color: rgba(240, 227, 200, .50);
+  font-size: 9.5px; line-height: 1.55; letter-spacing: .02em;
+}
+.moon-orbit--compact .moon-orbit__link b { padding-top: 2px; }
+
+/* 主页 / 积分 / 模型说明仍是深墨金场，不能被全局香槟纸盖掉。 */
+html:has(.moon-home),
+html:has(.moon-points),
+html:has(.models-page) {
+  background-color: #140D06 !important;
+  background-image:
+    radial-gradient(1100px 760px at 82% -12%, rgba(200, 169, 106, .22), transparent 62%),
+    radial-gradient(860px 700px at -8% 18%, rgba(151, 125, 191, .13), transparent 66%),
+    radial-gradient(780px 620px at 18% 88%, rgba(150, 167, 201, .10), transparent 70%),
+    radial-gradient(700px 520px at 92% 102%, rgba(214, 170, 194, .08), transparent 72%),
+    linear-gradient(168deg, #1A1209 0%, #140D06 42%, #160F07 72%, #1C1409 100%) !important;
+}
+html body:has(.moon-home),
+html body:has(.moon-points),
+html body:has(.models-page) {
+  color: var(--m-silver) !important;
+  background-color: #140D06 !important;
+  background-image:
+    radial-gradient(1100px 760px at 82% -12%, rgba(200, 169, 106, .24), transparent 62%),
+    radial-gradient(860px 700px at -8% 18%, rgba(151, 125, 191, .13), transparent 66%),
+    radial-gradient(780px 620px at 18% 88%, rgba(150, 167, 201, .10), transparent 70%),
+    radial-gradient(700px 520px at 92% 102%, rgba(214, 170, 194, .08), transparent 72%),
+    linear-gradient(168deg, #1A1209 0%, #140D06 42%, #160F07 72%, #1C1409 100%) !important;
+}

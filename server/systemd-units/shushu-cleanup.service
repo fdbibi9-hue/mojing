@@ -1,0 +1,9 @@
+[Unit]
+Description=Clean old Shushu release packages
+After=network.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/shushu-cleanup-old-releases.sh
+Nice=10
+IOSchedulingClass=idle

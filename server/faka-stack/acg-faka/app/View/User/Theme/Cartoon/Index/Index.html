@@ -1,0 +1,83 @@
+#{include file="./Header.html" homePage=1}
+<main class="container py-4 zw-main">
+  <section class="zw-hero" aria-labelledby="zw-hero-title">
+    <div class="zw-hero__content">
+      <div class="zw-hero__eyebrow">ZIWEI DOUSHU · CONCRETE ORBIT 2000</div>
+      <h1 class="zw-hero__title" id="zw-hero-title">以星为盘<br><span>以数为契</span></h1>
+      <p class="zw-hero__lead">紫微斗数研习专属积分。支付宝 / 微信扫码，填写注册邮箱，人工审核后 24 小时内到账。</p>
+      <div class="zw-hero__actions">
+        <a class="shop-btn shop-btn--primary" href="#zw-shop">领取积分星契</a>
+        <span class="zw-hero__hint">12 宫 · 14 主星 · 24H 到账</span>
+      </div>
+      <div class="zw-hero__badges" aria-label="购买说明">
+        <span>QQ群 586147774</span>
+        <span>管理员 QQ 2629932694</span>
+        <span>支付宝 / 微信</span>
+        <span>注册邮箱发放</span>
+      </div>
+    </div>
+
+    <div class="zw-hero__terminal" aria-hidden="true">
+      <div class="zw-terminal__bar"><span></span><span></span><span></span><b>ZIWEI ORBIT / 2000</b></div>
+      <div class="zw-terminal__body">
+        <div><i>●</i> 星网已连接 <span>CN-586147774</span></div>
+        <div><em>12宫</em><span>十二宫 · 十四主星</span></div>
+        <div><em>04:00</em><span>紫微垣 · 北辰</span></div>
+        <div class="zw-terminal__cursor">等待你的星契<span>_</span></div>
+      </div>
+    </div>
+
+    <div class="zw-hero__slab" aria-hidden="true">
+      <b>01</b><span>CONCRETE ORBIT<br>紫微积分星契</span>
+    </div>
+  </section>
+
+  <div class="zw-ticker" aria-hidden="true">
+    <div class="zw-ticker__track">
+      <span><b>紫微斗数</b> · ZIWEI DOUSHU</span><i>✦</i>
+      <span>砼核巨构 · CONCRETE MEGASTRUCTURE</span><i>✦</i>
+      <span>中式千禧年梦核 · CHINESE Y2K DREAMCORE</span><i>✦</i>
+      <span>12 宫 · 14 主星 · 24H 到账</span><i>✦</i>
+      <span>QQ 586147774</span><i>✦</i>
+      <span><b>紫微斗数</b> · ZIWEI DOUSHU</span><i>✦</i>
+      <span>砼核巨构 · CONCRETE MEGASTRUCTURE</span><i>✦</i>
+      <span>中式千禧年梦核 · CHINESE Y2K DREAMCORE</span><i>✦</i>
+      <span>12 宫 · 14 主星 · 24H 到账</span><i>✦</i>
+      <span>QQ 586147774</span><i>✦</i>
+    </div>
+  </div>
+
+  <section class="panel zw-panel zw-notice" id="zw-notice" aria-labelledby="zw-notice-title">
+    <div class="panel-header">
+      <span class="icon"><i class="fa-duotone fa-regular fa-bullhorn"></i></span>
+      <h2 class="panel-title" id="zw-notice-title">星榜告示</h2>
+      <span class="zw-panel__en">NOTICE / 24H</span>
+    </div>
+    <div class="panel-body">
+      #{lang($config.notice)}
+    </div>
+  </section>
+
+  <section class="panel zw-panel zw-shop" id="zw-shop" aria-labelledby="zw-shop-title">
+    <div class="panel-header">
+      <span class="icon"><i class="fa-duotone fa-regular fa-cart-shopping"></i></span>
+      <h2 class="panel-title" id="zw-shop-title">积分星契</h2>
+      <span class="zw-panel__en">ZIWEI POINTS / SELECT</span>
+    </div>
+    <div class="panel-body">
+      <div class="chip-list" role="tablist" aria-label="积分商品分类">
+        #{foreach $category as $cate}
+          <a data-id="#{$cate.id}" class="switch-category chip #{if $cate.id != 'recommend' && $cate.commodity_count == 0}is-disabled #{/if}#{if $cate@first && $categoryId == 0} is-primary #{elseif $cate.id == $categoryId} is-primary #{/if}" href="javascript:void(0);" role="tab" aria-selected="#{if $cate@first && $categoryId == 0}true#{elseif $cate.id == $categoryId}true#{else}false#{/if}">#{if $cate.id != 'recommend'}<span class="chip-icon" style="background: url('#{$cate.icon}') center/cover no-repeat;"></span>#{/if}#{lang($cate.name)}</a>
+        #{/foreach}
+      </div>
+      <div class="row item-list" aria-live="polite">
+        <div class="item-message">#{t("星盘加载中..")}</div>
+      </div>
+      <div style="margin-top:14px;padding:10px 12px;border:1px solid #f0c36d;background:#fff8e6;color:#8a5a00;border-radius:10px;font-size:12.5px;line-height:1.75">
+        <b>售后与联系：</b>管理员 QQ <b>2629932694</b>　QQ群 <b>586147774</b>。安装、账号、积分到账问题可直接联系。
+      </div>
+    </div>
+  </section>
+</main>
+#{ready("/assets/user/controller/index/index.js")}
+#{include file="./Footer.html"}

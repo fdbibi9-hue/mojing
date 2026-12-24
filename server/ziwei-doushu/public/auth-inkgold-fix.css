@@ -1,0 +1,52 @@
+/*!
+ * 墨荆 · 登录 / 账户弹层墨金修正
+ * AuthPanel 使用内联 var(--bg-1)/var(--bg-0)，历史上这些变量在浅色主题下是纸白，
+ * 导致深色页面里弹出白底、浅字不可读。这里在弹层内部重新绑定墨金变量，不影响全站。
+ */
+[role="dialog"][aria-label="账户与积分"] {
+  --bg-0: #24180b;
+  --bg-1: #1b1309;
+  --tx-1: #f5e7c8;
+  --tx-2: #d9ccb2;
+  --tx-3: #a99b85;
+  --border-soft: rgba(200, 169, 106, .20);
+  --border-medium: rgba(200, 169, 106, .34);
+  --ac: #d6b56f;
+  --ac-bdr: rgba(214, 181, 111, .42);
+  --ac-bg: rgba(214, 181, 111, .13);
+  color: #f5e7c8 !important;
+  color-scheme: dark;
+  background:
+    radial-gradient(120% 90% at 8% 0%, rgba(255, 240, 205, .08), transparent 48%),
+    linear-gradient(155deg, #2b1e0e, #140d06 68%, #24180b) !important;
+  border-color: rgba(200, 169, 106, .42) !important;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, .62), inset 0 1px 0 rgba(255, 240, 205, .10) !important;
+}
+
+[role="dialog"][aria-label="账户与积分"] input,
+[role="dialog"][aria-label="账户与积分"] textarea,
+[role="dialog"][aria-label="账户与积分"] select {
+  background: #24180b !important;
+  color: #f5e7c8 !important;
+  border-color: rgba(200, 169, 106, .30) !important;
+  caret-color: #d6b56f;
+}
+
+[role="dialog"][aria-label="账户与积分"] input::placeholder,
+[role="dialog"][aria-label="账户与积分"] textarea::placeholder {
+  color: rgba(233, 221, 199, .38) !important;
+}
+
+[role="dialog"][aria-label="账户与积分"] button {
+  color: inherit;
+}
+
+[role="dialog"][aria-label="账户与积分"] a {
+  color: #d6b56f;
+}
+
+/* 旧 WebView 上弹层内部再压一层纯色底，避免渐变/透明度合成失败露白 */
+html[data-legacy="1"] [role="dialog"][aria-label="账户与积分"] {
+  background: #1b1309 !important;
+  background-image: none !important;
+}
