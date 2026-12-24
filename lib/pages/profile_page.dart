@@ -1729,8 +1729,8 @@ class _AccountSheetState extends State<_AccountSheet> {
                           const SizedBox(width: 6),
                           Text(
                             (widget.state.rewards?.emailVerified ?? false)
-                                ? '邮箱已验证 · AI 解读享折扣'
-                                : '邮箱未验证 · 验证后解读享折扣',
+                                ? '邮箱已验证 · AI 解读享 9 折'
+                                : '邮箱未验证 · 点右侧验证码验证享 9 折',
                             style: TextStyle(
                               fontFamily: MjFont.sans,
                               fontSize: 11,
@@ -1756,22 +1756,32 @@ class _AccountSheetState extends State<_AccountSheet> {
                                       ),
                                     );
                                 if (!mounted) return;
+                                await widget.state.refreshUser();
+                                if (!mounted) return;
                                 if (ok == true) {
-                                  await widget.state.refreshUser();
-                                  if (mounted) {
-                                    setState(() {
-                                      _notice = '邮箱验证成功，AI 解读已享折扣。';
-                                    });
-                                  }
+                                  setState(() {
+                                    _notice = '邮箱验证成功，AI 解读已享 9 折。';
+                                  });
                                 }
                               },
-                              child: Text(
-                                '去验证 →',
-                                style: TextStyle(
-                                  fontFamily: MjFont.sans,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                  color: MjColors.goldBright,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 6,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: MjColors.goldLine.withValues(alpha: 0.18),
+                                  borderRadius: BorderRadius.circular(999),
+                                  border: Border.all(color: MjColors.goldBright, width: 0.8),
+                                ),
+                                child: Text(
+                                  '邮箱验证码验证 →',
+                                  style: TextStyle(
+                                    fontFamily: MjFont.sans,
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: MjColors.goldBright,
+                                  ),
                                 ),
                               ),
                             ),

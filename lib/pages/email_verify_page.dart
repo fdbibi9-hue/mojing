@@ -75,6 +75,12 @@ class _EmailVerifyPageState extends State<EmailVerifyPage> {
     if (s.contains('tooManyRequests') || s.contains('429')) {
       return '发送太频繁了，请稍等一会儿再试';
     }
+    if (s.contains('emailMismatch')) {
+      return '只能验证当前登录账号本人的邮箱';
+    }
+    if (s.contains('emailCodeTooManyAttempts')) {
+      return '验证码错误次数过多，请重新发送验证码';
+    }
     if (s.contains('emailCodeExpired') || s.contains('过期')) {
       return '验证码已过期，请重新发送';
     }
@@ -96,10 +102,15 @@ class _EmailVerifyPageState extends State<EmailVerifyPage> {
     return '操作失败，请稍后重试';
   }
 
+  String _ownEmail(AppState state) {
+    final u = state.user?.email.trim() ?? '';
+    return u.isNotEmpty ? u : _email.text.trim();
+  }
+
   Future<void> _send() async {
     final state = AppScope.read(context);
     final token = state.token;
-    final email = _email.text.trim();
+    final email = _ownEmail(state);
     if (email.isEmpty || !email.contains('@')) {
       setState(() => _error = '请输入有效邮箱');
       return;
@@ -136,7 +147,7 @@ class _EmailVerifyPageState extends State<EmailVerifyPage> {
   Future<void> _confirm() async {
     final state = AppScope.read(context);
     final token = state.token;
-    final email = _email.text.trim();
+    final email = _ownEmail(state);
     final code = _code.text.trim();
     if (token == null || token.isEmpty) {
       setState(() => _error = '登录已失效，请重新登录');
@@ -175,6 +186,10 @@ class _EmailVerifyPageState extends State<EmailVerifyPage> {
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
     final verified = _verified || (state.rewards?.emailVerified ?? false);
+    final ownEmail = _ownEmail(state);
+    if (_email.text.trim() != ownEmail && ownEmail.isNotEmpty) {
+      _email.text = ownEmail;
+    }
 
     return MjPageShell(
       title: '验证邮箱',
@@ -226,10 +241,11 @@ class _EmailVerifyPageState extends State<EmailVerifyPage> {
           const SizedBox(height: MjGrid.s5),
           if (!verified) ...[
             _Field(
-              label: '邮箱',
+              label: '验证邮箱（当前账号本人邮箱）',
               controller: _email,
               hint: 'you@example.com',
               keyboard: TextInputType.emailAddress,
+              readOnly: true,
             ),
             Row(
               children: [
@@ -284,7 +300,7 @@ class _EmailVerifyPageState extends State<EmailVerifyPage> {
             ],
             const SizedBox(height: MjGrid.s3),
             const MjDisclaimer(
-              '验证码会发送到注册邮箱，10 分钟内有效；请勿把验证码告诉他人。',
+              '验证码只会发送到当前账号绑定的邮箱，请查收（含垃圾箱），请勿把验证码告诉他人。验证后享积分 9 折；如有邀请关系，双方邀请奖励也会同时到账。',
             ),
           ],
           if (verified) ...[
@@ -309,12 +325,14 @@ class _Field extends StatelessWidget {
     required this.controller,
     this.hint,
     this.keyboard,
+    this.readOnly = false,
   });
 
   final String label;
   final TextEditingController controller;
   final String? hint;
   final TextInputType? keyboard;
+  final bool readOnly;
 
   @override
   Widget build(BuildContext context) {
@@ -336,6 +354,7 @@ class _Field extends StatelessWidget {
           TextField(
             controller: controller,
             keyboardType: keyboard,
+            readOnly: readOnly,
             style: TextStyle(
               fontFamily: MjFont.sans,
               fontSize: 15,

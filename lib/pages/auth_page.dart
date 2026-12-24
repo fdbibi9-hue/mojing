@@ -15,7 +15,6 @@ import '../state/app_state.dart';
 import '../widgets/page_shell.dart';
 import '../widgets/states.dart';
 import '../widgets/surface.dart';
-import 'email_verify_page.dart';
 
 enum _Mode { login, register, forgot }
 
@@ -33,6 +32,12 @@ class _AuthPageState extends State<AuthPage> {
   final _confirm = TextEditingController();
   final _invite = TextEditingController();
   final _code = TextEditingController();
+  final _captchaAnswer = TextEditingController();
+
+  /// 服务端签发的人机验证（注册专用）
+  String? _captchaToken;
+  String? _captchaQuestion;
+  bool _captchaLoading = false;
 
   bool _busy = false;
   bool _sending = false;
@@ -53,6 +58,7 @@ class _AuthPageState extends State<AuthPage> {
     _confirm.dispose();
     _invite.dispose();
     _code.dispose();
+    _captchaAnswer.dispose();
     super.dispose();
   }
 
@@ -78,27 +84,30 @@ class _AuthPageState extends State<AuthPage> {
     });
   }
 
-  /// 注册发码
-  Future<void> _sendRegisterCode() async {
-    final email = _email.text.trim();
-    if (!_isEmail(email)) {
-      setState(() => _error = '请先填写正确的邮箱地址');
-      return;
-    }
+  /// 拉取/刷新服务端人机验证题目（不发任何邮件）
+  Future<void> _loadCaptcha() async {
+    if (_captchaLoading) return;
     setState(() {
-      _sending = true;
-      _error = null;
-      _info = null;
+      _captchaLoading = true;
+      _captchaAnswer.clear();
     });
     try {
-      final r = await AppScope.read(context).sendRegisterCode(email);
+      final c = await const AuthApi().fetchRegisterCaptcha();
       if (!mounted) return;
-      setState(() => _info = '验证码已发送到 $email，${r.expiresMinutes} 分钟内有效');
-      _startCooldown();
+      setState(() {
+        _captchaToken = c.token;
+        _captchaQuestion = c.question;
+      });
     } catch (e) {
-      if (mounted) setState(() => _error = humanizeAuthError(e));
+      if (mounted) {
+        setState(() {
+          _captchaToken = null;
+          _captchaQuestion = null;
+          _error = humanizeAuthError(e);
+        });
+      }
     } finally {
-      if (mounted) setState(() => _sending = false);
+      if (mounted) setState(() => _captchaLoading = false);
     }
   }
 
@@ -157,8 +166,13 @@ class _AuthPageState extends State<AuthPage> {
         setState(() => _error = '请填写邀请码（必须填写才能注册）');
         return;
       }
-      if (!RegExp(r'^\d{6}$').hasMatch(_code.text.trim())) {
-        setState(() => _error = '请填写 6 位数字邮箱验证码');
+      if (_captchaToken == null || _captchaToken!.isEmpty) {
+        setState(() => _error = '人机验证题目尚未加载成功，请点击「换一题」重试');
+        _loadCaptcha();
+        return;
+      }
+      if (_captchaAnswer.text.trim().isEmpty) {
+        setState(() => _error = '请填写人机验证算式的答案');
         return;
       }
     }
@@ -197,19 +211,28 @@ class _AuthPageState extends State<AuthPage> {
           await state.login(email: email, password: password);
           if (mounted) Navigator.of(context).pop();
         case _Mode.register:
-          await state.register(
-            email: email,
-            password: password,
-            inviteCode: _invite.text.trim(),
-            code: _code.text.trim(),
-          );
+          try {
+            await state.register(
+              email: email,
+              password: password,
+              inviteCode: _invite.text.trim(),
+              captchaToken: _captchaToken!,
+              captchaAnswer: _captchaAnswer.text.trim(),
+            );
+          } catch (e) {
+            // 人机验证一次性核销（无论成败都换一道新题，防止用户拿旧题反复提交）
+            if (mounted) unawaited(_loadCaptcha());
+            rethrow;
+          }
           if (!mounted) return;
-          // 注册成功后引导做邮箱验证（验证后 AI 解读享折扣）；可跳过，不阻断使用。
-          final verified = await Navigator.of(context).push<bool>(
-            MaterialPageRoute(builder: (_) => EmailVerifyPage(email: email)),
+          // 新流程：注册即登录、不发邮箱验证码；引导用户之后去「我的」里验证邮箱享 9 折。
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('注册成功！可在「我的 → 邮箱验证」验证邮箱，享 AI 解读 9 折。'),
+              duration: Duration(seconds: 5),
+            ),
           );
-          if (!mounted) return;
-          Navigator.of(context).pop(verified == true ? 'verified' : null);
+          Navigator.of(context).pop();
         case _Mode.forgot:
           await state.resetPasswordWithCode(
             email: email,
@@ -252,7 +275,7 @@ class _AuthPageState extends State<AuthPage> {
     };
     final subtitle = switch (_mode) {
       _Mode.login => '邮箱 / 用户名 + 密码',
-      _Mode.register => '邮箱验证码 + 邀请码注册',
+      _Mode.register => '邮箱 + 邀请码 + 人机验证',
       _Mode.forgot => _resetSent ? '输入验证码并设置新密码' : '验证码将发送到你的邮箱',
     };
 
@@ -276,7 +299,7 @@ class _AuthPageState extends State<AuthPage> {
             spacing: MjGrid.s2,
             runSpacing: MjGrid.s2,
             children: [
-              for (final t in const ['邮箱验证码', '邀请码注册', '本地排盘', '离线可用'])
+              for (final t in const ['免邮箱码注册', '人机验证', '本地排盘', '离线可用'])
                 Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: MjGrid.s3,
@@ -312,11 +335,16 @@ class _AuthPageState extends State<AuthPage> {
                         right: m == _Mode.login ? MjGrid.s2 : 0,
                       ),
                       child: GestureDetector(
-                        onTap: () => setState(() {
-                          _mode = m;
-                          _error = null;
-                          _info = null;
-                        }),
+                        onTap: () {
+                          setState(() {
+                            _mode = m;
+                            _error = null;
+                            _info = null;
+                          });
+                          if (m == _Mode.register && _captchaToken == null) {
+                            _loadCaptcha();
+                          }
+                        },
                         child: Container(
                           padding: const EdgeInsets.symmetric(vertical: 9),
                           alignment: Alignment.center,
@@ -384,7 +412,7 @@ class _AuthPageState extends State<AuthPage> {
               obscure: true,
             ),
 
-          // ── 注册：密码 / 确认密码 / 邀请码 / 验证码 ───────────
+          // ── 注册：密码 / 确认密码 / 邀请码 / 人机验证 ───────────
           if (_mode == _Mode.register) ...[
             _Field(
               label: '密码',
@@ -404,17 +432,13 @@ class _AuthPageState extends State<AuthPage> {
               hint: '向已注册好友索取，如 ABCD-1234',
             ),
             _Field(
-              label: '验证码',
-              controller: _code,
-              hint: '6 位数字邮箱验证码',
+              label: '人机验证（算式：${_captchaLoading ? '加载中…' : (_captchaQuestion ?? '点右侧换一题')}）',
+              controller: _captchaAnswer,
+              hint: '填算式答案，如 12',
               keyboard: TextInputType.number,
               suffix: _CodeButton(
-                text: _sending
-                    ? '发送中'
-                    : _cooldown > 0
-                        ? '${_cooldown}s 后重发'
-                        : '发送验证码',
-                onTap: (_sending || _cooldown > 0) ? null : _sendRegisterCode,
+                text: _captchaLoading ? '出题中' : '换一题',
+                onTap: _captchaLoading ? null : _loadCaptcha,
               ),
             ),
           ],
@@ -486,7 +510,7 @@ class _AuthPageState extends State<AuthPage> {
           const SizedBox(height: MjGrid.s3),
           MjNotice(
             text: _mode == _Mode.register
-                ? '注册需同时填写「邀请码」和「邮箱验证码」：先点验证码右侧「发送验证码」查收邮箱，再提交注册。'
+                ? '注册只需填写邮箱、密码、邀请码并完成人机验证，不发送邮箱验证码。注册后可在「我的 → 邮箱验证」完成验证，享 AI 解读 9 折。'
                 : '登录一次后会记住账户；断网时已登录状态仍可使用，未登录不能进入。',
             tone: MjNoticeTone.info,
           ),

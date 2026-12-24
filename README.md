@@ -11,25 +11,23 @@
 - 官网 / 下载页：<https://shushu.cyou/download.html>
 - 官方邮箱：support@shushu.cyou
 - 官方 QQ：2629932694　·　QQ 群：586147774
-- 当前版本：`2.2.9`
+- 当前版本：`2.2.10`
 - 更新日志：[`CHANGELOG.md`](CHANGELOG.md)
 
-## 2.2.9 全平台安装包（8 个）
+## 2.2.10 全平台安装包（4 个正式版）
 
-所有安装包同步发布在 GitHub Releases（[`v2.2.9`](https://github.com/fdbibi9-hue/mojing/releases/tag/v2.2.9)）；官网下载页 `https://shushu.cyou/download.html` 提供国内加速下载。
+所有安装包同步发布在 GitHub Releases（[`v2.2.10`](https://github.com/fdbibi9-hue/mojing/releases/tag/v2.2.10)）；官网下载页 `https://shushu.cyou/download.html` 提供国内加速下载。
 
 | 平台 | 适用人群 | 安装包 | 特效 |
 |---|---|---|---|
-| Android 64 位 | 兼容 Android 7.0 及以上，主推 | `mojing-2.2.9-arm64.apk`（约 29.3 MB） | 全特效 |
-| Android 32 位 | 兼容 Android 7.0 及以上，旧机备用 | `mojing-2.2.9-arm32.apk`（约 27.1 MB） | 无特效 |
-| iOS 26+ | 支持 iPhone 15 及以上，主推 | `mojing-2.2.9-ios26-full.ipa`（约 17.7 MB） | 全特效 |
-| iOS 16+ 兼容包 | 推荐 iPhone 11 及以上用户使用 | `mojing-2.2.9-ios16-compat.ipa`（约 17.7 MB） | 无特效 |
-| Windows 10+ | 兼容 Win10 及以上 | `mojing-2.2.9-windows10-noeffect.zip`（约 20.8 MB） | 无特效 |
-| Windows 11+ | 推荐 Win11 用户 | `mojing-2.2.9-windows11-full.zip`（约 20.8 MB） | 全特效 |
-| macOS 26+ | 推荐 macOS 26 用户 | `mojing-2.2.9-macos26-full.zip`（约 30.3 MB） | 全特效 |
-| macOS 16+ | 推荐 macOS 16 用户 | `mojing-2.2.9-macos16-noeffect.zip`（约 30.3 MB） | 无特效 |
+| Android 64 位 | Android 7.0 及以上的 64 位设备（arm64-v8a） | `mojing-2.2.10-arm64.apk`（约 29.3 MB） | 全特效 |
+| iOS 26+ | iOS 26.0 及以上（推荐 iPhone 15 以上机型） | `mojing-2.2.10-ios26-full.ipa`（约 17.7 MB） | 全特效 |
+| Windows 11+ | Windows 11 及以上系统 | `mojing-2.2.10-windows11-full.zip`（约 20.8 MB） | 全特效 |
+| macOS 26+ | macOS 26.0 及以上系统（Apple 芯片 / Intel 通用） | `mojing-2.2.10-macos26-full.zip`（约 30.3 MB） | 全特效 |
 
-> **苹果端（iOS / macOS）安装与签名说明**：苹果端安装包暂未签名 / 暂未测试，可能需要按官网下载页的「安装与签名」步骤自行处理，**可能会有 Bug，遇到问题请反馈**。Android / Windows 正常下载第 1 个即可，无法使用再下载第 2 个；iOS / macOS 同样优先主推包。
+> 自 2.2.10 起，安装包精简为以上 4 个全特效正式版（安卓 64 位、iOS 26、Windows 11、macOS 26）；原安卓 32 位、iOS 16、Windows 10、macOS 16 兼容包不再提供。
+
+> **苹果端（iOS / macOS）安装与签名说明**：苹果端安装包暂未签名 / 暂未测试，可能需要按官网下载页的「安装与签名」步骤自行处理，**可能会有 Bug，遇到问题请反馈**。
 
 > 本仓库是墨荆**唯一的公开仓库**，包含多端 Flutter 客户端完整源码与相应文档（已脱敏），不包含服务端代码、任何 API Key、签名证书或用户数据。联网能力需要自行部署兼容的后端，或通过 `--dart-define=MJ_API=...` 指向你自己的服务。
 
@@ -59,9 +57,9 @@
 - **音乐**：在线搜索、试听、按积分下载
 - **知识库**：古籍原典、紫微十四主星专题、术数资料集、v4.0 数据参考（674,976 张命盘）
 - **双主题**：墨金深色与白色淡灰「水墨」一键切换；两套独立开屏动画随主题切换
-- **画质自适应**：按机型和屏幕自动调节模糊、动画与光效，手动画质优先；部分平台提供无特效精简包
+- **画质自适应**：按机型和屏幕自动调节模糊、动画与光效，手动画质优先
 - **资源热更新**：图片、JSON、文本、样式令牌等静态资源可增量更新（不下发、不执行任何代码）
-- **账户与积分**：邮箱验证码注册 / 登录、每日签到、邀请奖励、积分流水、充值内购
+- **账户与积分**：邮箱 + 邀请码 + 人机验证注册（注册不发邮箱验证码）、邮箱验证码验证（「我的」内完成享积分折扣）、邮箱验证码登录、密码登录、每日签到、邀请奖励、积分流水、充值内购
 - **排盘记录**：删除前弹窗确认，回收站支持恢复与彻底删除
 
 ### 隐私与安全
@@ -142,30 +140,24 @@ flutter test
 ### Android 构建
 
 ```bash
-# 64 位全特效版（主推）
-flutter build apk --release --target-platform android-arm64 --obfuscate --split-debug-info=build/symbols --dart-define=MJ_NO_EFFECTS=false
-
-# 32 位无特效版（兼容旧机）
-flutter build apk --release --target-platform android-arm --obfuscate --split-debug-info=build/symbols --dart-define=MJ_NO_EFFECTS=true
+# 安卓 64 位全特效正式版
+flutter build apk --release --target-platform android-arm64 --obfuscate --split-debug-info=build/symbols --dart-define=MJ_NO_EFFECTS=false --dart-define=MJ_API=https://你的服务域名
 ```
 
 ### iOS / macOS 构建
 
 ```bash
-# iOS（在 macOS 上，需先按 Xcode 要求配置签名）
-flutter build ipa --release --dart-define=MJ_NO_EFFECTS=false   # iOS 26+ 全特效
-flutter build ipa --release --dart-define=MJ_NO_EFFECTS=true    # iOS 16+ 兼容包
+# iOS 26 全特效版（在 macOS 上，需先按 Xcode 要求配置签名）
+flutter build ipa --release --dart-define=MJ_NO_EFFECTS=false
 
-# macOS
-flutter build macos --release --dart-define=MJ_NO_EFFECTS=false # macOS 26+ 全特效
-flutter build macos --release --dart-define=MJ_NO_EFFECTS=true  # macOS 16+ 无特效
+# macOS 26 全特效版
+flutter build macos --release --dart-define=MJ_NO_EFFECTS=false
 ```
 
 ### Windows 构建
 
 ```bash
-flutter build windows --release --dart-define=MJ_NO_EFFECTS=true   # Windows 10+ 无特效
-flutter build windows --release --dart-define=MJ_NO_EFFECTS=false  # Windows 11+ 全特效
+flutter build windows --release --dart-define=MJ_NO_EFFECTS=false  # Windows 11 全特效版
 ```
 
 具体打包与校验脚本见 [`docs/开发与构建.md`](docs/开发与构建.md)。

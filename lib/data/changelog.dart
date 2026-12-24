@@ -19,6 +19,16 @@ class MjChangelogEntry {
 
 const List<MjChangelogEntry> kChangelog = [
   MjChangelogEntry(
+    version: '2.2.10',
+    date: '2026-12-24',
+    title: '注册免邮箱验证码 · 邮箱验证随时办',
+    items: [
+      '注册更简单：只需填写邮箱、密码、邀请码并完成算术人机验证即可注册登录，注册过程不再发送邮箱验证码',
+      '邮箱验证放在「我的」：登录后随时可在「我的」页验证本人邮箱，验证后 AI 解读享 9 折；如有邀请关系，双方邀请奖励同步到账',
+      '安装包版本精简：安卓只保留 64 位版，Windows 只保留 Windows 11 版，iOS 只保留 iOS 26 版，macOS 只保留 macOS 26 版，共 4 个安装包',
+    ],
+  ),
+  MjChangelogEntry(
     version: '2.2.9',
     date: '2026-12-24',
     title: 'AI 解读焕新 · 快速更轻快 · 预估更实在',

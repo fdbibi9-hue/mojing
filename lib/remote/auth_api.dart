@@ -25,8 +25,11 @@ abstract final class AuthPaths {
   /// 邮箱或用户名登录：body 为 `{email}` 或 `{username}`
   static const String login = '/api/auth/v1/auth/email/login';
 
-  /// 注册：body 需 `email / username / password`，邀请码可选
+  /// 注册：body 需 `email / password / inviteCode / captchaToken / captchaAnswer`
   static const String register = '/api/auth/v1/auth/email/register';
+
+  /// 注册人机验证题目（GET，返回 `{token, question, expiresIn}`）
+  static const String captcha = '/api/auth/v1/auth/captcha';
 
   /// 刷新令牌
   static const String refresh = '/api/auth/v1/auth/refresh';
@@ -377,48 +380,49 @@ class AuthApi {
     return _parseAuth(json);
   }
 
-  /// 注册（邀请码与邮箱验证码均为必填）。
+  /// 拉取服务端人机验证算术题（5 分钟有效、一次性）。
+  Future<({String token, String question, int expiresIn})> fetchRegisterCaptcha() async {
+    final json = await MjHttp.instance.getJson(AuthPaths.captcha);
+    final map = json is Map ? Map<String, dynamic>.from(json) : const <String, dynamic>{};
+    final token = (map['token'] ?? '').toString();
+    final question = (map['question'] ?? '').toString();
+    if (token.isEmpty || question.isEmpty) {
+      throw MjApiException(502, AuthPaths.captcha, '人机验证题目返回为空');
+    }
+    return (
+      token: token,
+      question: question,
+      expiresIn: intOf(map['expiresIn']) ?? 300,
+    );
+  }
+
+  /// 注册（邮箱 + 密码 + 邀请码 + 人机验证；注册过程不发送邮箱验证码）。
   ///
-  /// 服务端 DTO：`email / password(>=8) / inviteCode / code(6位邮箱验证码)`；
-  /// `username` 仍按邮箱前缀兜底（服务端可选）。
+  /// `username` 仅在显式指定时提交；省略时由服务端按邮箱前缀自动生成不重复的用户名。
   Future<({String token, MjUser? user, String? refreshToken})> register({
     required String email,
     required String password,
     required String inviteCode,
-    required String code,
+    required String captchaToken,
+    required String captchaAnswer,
     String? nickname,
   }) async {
     final mail = email.trim();
-    final at = mail.indexOf('@');
-    final fallbackName = at > 0 ? mail.substring(0, at) : mail;
+    final body = <String, dynamic>{
+      'email': mail,
+      'password': password,
+      'inviteCode': inviteCode.trim().toUpperCase(),
+      'captchaToken': captchaToken.trim(),
+      'captchaAnswer': captchaAnswer.trim(),
+    };
+    if (nickname != null && nickname.trim().isNotEmpty) {
+      body['username'] = nickname.trim();
+    }
     final json = await MjHttp.instance.postJson(
       AuthPaths.register,
-      body: {
-        'email': mail,
-        'username': (nickname == null || nickname.trim().isEmpty)
-            ? fallbackName
-            : nickname.trim(),
-        'password': password,
-        'inviteCode': inviteCode.trim().toUpperCase(),
-        'code': code.trim(),
-      },
+      body: body,
     );
     return _parseAuth(json);
-  }
-
-  /// 注册前发邮箱验证码。
-  Future<({String message, int expiresMinutes})> sendRegisterCode(
-    String email,
-  ) async {
-    final json = await MjHttp.instance.postJson(
-      AuthPaths.registerCode,
-      body: {'email': email.trim()},
-    );
-    final map = _unwrap(json);
-    return (
-      message: (map['message'] ?? 'verification_code_sent').toString(),
-      expiresMinutes: intOf(map['expiresMinutes']) ?? 15,
-    );
   }
 
   /// 邮箱验证码 + 新密码重置密码。
@@ -654,6 +658,13 @@ String humanizeAuthError(Object e) {
     final all = '${codes.join(' ')} $message $raw';
     String? hit;
     for (final k in const [
+      'captchaRateLimited',
+      'captchaRequired',
+      'captchaExpired',
+      'captchaInvalid',
+      'registerRateLimited',
+      'usernameAlreadyExists',
+      'emailMismatch',
       'emailCodeTooManyAttempts',
       'emailCodeExpired',
       'invalidEmailCode',
@@ -674,6 +685,20 @@ String humanizeAuthError(Object e) {
     if (hit == null && all.contains('code format is invalid')) hit = 'invalidEmailCode';
     if (hit == null && all.contains('inviteCode format is invalid')) hit = 'invalidInviteCode';
     switch (hit) {
+      case 'captchaRateLimited':
+        return '题目刷新太频繁，请稍等几秒再换一题';
+      case 'captchaRequired':
+        return '请先完成人机验证（填写算式答案）';
+      case 'captchaExpired':
+        return '人机验证题目已过期，请点击「换一题」后重新作答';
+      case 'captchaInvalid':
+        return '人机验证答案不正确，请核对算式或点「换一题」';
+      case 'registerRateLimited':
+        return '注册尝试太频繁，请 10 分钟后再试';
+      case 'usernameAlreadyExists':
+        return '该用户名已被占用，请换一个用户名';
+      case 'emailMismatch':
+        return '只能验证当前登录账号本人的邮箱';
       case 'emailCodeTooManyAttempts':
         return '验证码错误次数过多，请重新获取验证码';
       case 'emailCodeExpired':

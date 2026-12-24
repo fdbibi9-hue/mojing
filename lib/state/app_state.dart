@@ -241,14 +241,16 @@ class AppState extends ChangeNotifier {
     required String email,
     required String password,
     required String inviteCode,
-    required String code,
+    required String captchaToken,
+    required String captchaAnswer,
     String? nickname,
   }) async {
     final r = await _auth.register(
       email: email,
       password: password,
       inviteCode: inviteCode,
-      code: code,
+      captchaToken: captchaToken,
+      captchaAnswer: captchaAnswer,
       nickname: nickname,
     );
     _token = r.token;
@@ -259,6 +261,7 @@ class AppState extends ChangeNotifier {
       await _prefs?.setString('mj.refreshToken', r.refreshToken!);
     }
     notifyListeners();
+    unawaited(refreshUser());
     unawaited(syncHistoryFromCloud());
   }
 
@@ -313,11 +316,6 @@ class AppState extends ChangeNotifier {
     required String code,
     required String password,
   }) => _auth.resetPasswordCode(email: email, code: code, password: password);
-
-  /// 注册前发送邮箱验证码
-  Future<({String message, int expiresMinutes})> sendRegisterCode(
-    String email,
-  ) => _auth.sendRegisterCode(email);
 
   /// 刷新账户与积分
   Future<void> refreshUser() async {
