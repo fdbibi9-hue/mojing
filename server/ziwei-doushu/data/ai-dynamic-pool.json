@@ -1,0 +1,34 @@
+{
+  "version": 2,
+  "intervalDays": 10,
+  "perSource": 1,
+  "updatedAt": "2026-12-29T20:11:17.850Z",
+  "nextRefreshAt": "2027-01-08T20:11:17.850Z",
+  "text": {
+    "updatedAt": "2026-12-29T20:11:17.850Z",
+    "nextRefreshAt": "2027-01-08T20:11:17.850Z",
+    "intervalDays": 10,
+    "perSource": 1,
+    "picks": {
+      "cloudflare": [
+        {
+          "id": "@cf/qwen/qwen3.8-27b",
+          "label": "Qwen3.8 27B",
+          "score": 32,
+          "latencyMs": null,
+          "at": "2026-12-29T20:11:17.813Z",
+          "vision": false,
+          "free": true
+        }
+      ]
+    },
+    "failures": []
+  },
+  "vision": {
+    "updatedAt": "2026-12-29T20:11:17.850Z",
+    "nextRefreshAt": "2027-01-08T20:11:17.850Z",
+    "models": [],
+    "count": 0,
+    "note": "动态视觉池已停用；手相/面相固定使用 model-policy.ts VISION_ORDER"
+  }
+}

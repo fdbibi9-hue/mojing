@@ -40,11 +40,20 @@
 - 官网 / 下载页：<https://shushu.cyou/download.html>
 - 官方邮箱：`support@shushu.cyou`
 - 官方 QQ：`2629932694`　·　QQ 群：`586147774`
-- 当前客户端版本：`2.3.0`（versionCode `2000031`）
+- 当前客户端版本：安卓 `2.6.4`（versionCode `2000048`）；iOS 26、Windows 11、macOS 26 目前停留在 `2.3.0`
+- 本仓库客户端源码为安卓 2.6.4 对应源码；更新内容见 [`CHANGELOG.md`](CHANGELOG.md)
 - 运维面板当前版本：`v2.6.4`（`2000064`）
 - 更新日志：[`CHANGELOG.md`](CHANGELOG.md)
 
 ---
+
+## 当前安卓版本 2.6.4
+
+安卓 64 位最新版是 **2.6.4**，可在官网下载页下载：[https://shushu.cyou/download.html](https://shushu.cyou/download.html)（安装包 `mojing-2.6.4-arm64.apk`，25,831,688 字节，约 24.63 MB，SHA-256 `a79a410b88897dae427b399ea3081cb699e7badd2609906056f90b8dfa45e760`）。
+
+价格说明：现在按 **1 元 = 100 积分** 计算。排盘和手机本地解读免费；快速解读 300 积分，完整解读 900 积分（验证邮箱后分别是 270 和 810 积分）。价格以应用内显示为准。
+
+下表是 2.3.0 时期发布在 GitHub Releases 的 4 个安装包，保留作为历史记录。
 
 ## 二、2.3.0 全平台安装包（4 个正式版）
 

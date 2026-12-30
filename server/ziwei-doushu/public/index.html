@@ -1,685 +1,833 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="dark">
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<meta name="theme-color" content="#070504" />
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23070504'/%3E%3Crect x='7' y='7' width='50' height='50' rx='8' fill='none' stroke='%23C8A96A' stroke-width='2'/%3E%3Ctext x='32' y='44' font-size='34' text-anchor='middle' fill='%23E9CD97' font-family='serif'%3E%E5%A2%A8%3C/text%3E%3C/svg%3E" />
-<meta name="description" content="墨荆 v2.3.0：Kimi K3.1 Pro、Qwen 4 Max、MiniMax M4、GLM 5.4 四款新模型上架，默认免费 DeepSeek，新增五大模型群组；安卓 64 位、iOS 26、macOS 26、Windows 11 共 4 个正式安装包。" />
-<meta name="color-scheme" content="dark" />
-<meta name="format-detection" content="telephone=no" />
-<link rel="canonical" href="https://shushu.cyou/" />
-<meta property="og:type" content="website" />
-<meta property="og:site_name" content="墨荆" />
-<meta property="og:title" content="墨荆 · 东方术数" />
-<meta property="og:description" content="把东方术数，收进一方墨卷。Android、iOS、Windows、macOS 全平台客户端下载入口。" />
-<meta property="og:url" content="https://shushu.cyou/" />
-<meta name="twitter:card" content="summary" />
-<title>墨荆 · 东方术数</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>墨荆 · 八字、紫微、星盘与塔罗</title>
+<meta name="description" content="墨荆（Mojing）是一款简单易用的命理软件：输入出生时间，就能看紫微斗数、八字、星盘，还能抽塔罗牌。没有网络也能使用，需要时可以让智能助手帮你解释。">
+<meta name="theme-color" content="#0F0B08">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230F0B08'/%3E%3Crect x='2' y='2' width='60' height='60' rx='14' fill='none' stroke='%23C9A96E' stroke-width='2'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-size='32' fill='%23E5C682' font-family='serif'%3E%E5%A2%A8%3C/text%3E%3C/svg%3E">
+<link rel="canonical" href="https://shushu.cyou/">
+<script>(function(){try{var t=localStorage.getItem('mojing-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
 <style>
-  :root{
-    --ink:#070504;
-    --ink-2:#0B0806;
-    --gold:#C8A96A;
-    --gold-bright:#E9CD97;
-    --gold-pale:#FFF1D6;
-    --text:#EFE4D0;
-    --text-dim:rgba(239,228,208,.62);
-    --serif:"Songti SC","STSong","Noto Serif SC","Source Han Serif SC","SimSun",serif;
-    --sans:-apple-system,BlinkMacSystemFont,"PingFang SC","HarmonyOS Sans SC","Microsoft YaHei",sans-serif;
-  }
-  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
-  html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--ink);color:var(--text);font-family:var(--sans);}
-  body{
-    position:relative;
-    background:
-      radial-gradient(ellipse 86% 62% at 50% 42%, #1A1109 0%, #0E0906 48%, #070504 100%);
-    -webkit-font-smoothing:antialiased;
-    text-rendering:optimizeLegibility;
-  }
-  /* 纸感暗纹：朱丝栏竖线与极淡颗粒 */
-  body::before{
-    content:"";
-    position:fixed;inset:0;z-index:1;pointer-events:none;
-    background:
-      repeating-linear-gradient(90deg, rgba(200,169,106,.035) 0 1px, transparent 1px 25%),
-      radial-gradient(ellipse at 50% 45%, transparent 42%, rgba(0,0,0,.46) 100%);
-    mix-blend-mode:normal;
-  }
-  canvas#stage{position:fixed;inset:0;width:100vw;height:100vh;display:block;z-index:0;}
+:root{
+  --bg-deep:#0A0705;
+  --bg-base:#0F0B08;
+  --bg-card:rgba(24,18,13,0.82);
+  --bg-raised:rgba(32,24,18,0.92);
+  --glass-bg:rgba(24,18,13,0.72);
+  --glass-bg-solid:rgba(20,15,11,0.92);
+  --glass-rim:rgba(246,234,208,0.22);
+  --gold:#C9A96E;
+  --gold-bright:#E5C682;
+  --gold-grad:linear-gradient(135deg,#C9A96E 0%,#E5C682 100%);
+  --text-1:#F6EAD0;
+  --text-2:#CBBBA0;
+  --text-3:#9E8F76;
+  --text-on-gold:#151009;
+  --jade:#7CB698;
+  --amber:#D2A45A;
+  --cinnabar:#C85B4B;
+  --hairline:rgba(201,169,110,0.24);
+  --hairline-strong:rgba(201,169,110,0.44);
+  --shadow:0 16px 40px rgba(0,0,0,0.42);
+  --shadow-soft:0 8px 24px rgba(0,0,0,0.28);
+  --glow-gold:rgba(201,169,110,0.10);
+  --glow-umber:rgba(138,104,56,0.08);
+  --r-outer:24px;
+  --r-inner:16px;
+  --r-pill:999px;
+}
+[data-theme="light"]{
+  --bg-deep:#EBE4D7;
+  --bg-base:#F5F1E8;
+  --bg-card:rgba(251,249,244,0.94);
+  --bg-raised:#FFFEFC;
+  --glass-bg:rgba(251,249,244,0.84);
+  --glass-bg-solid:rgba(251,249,244,0.96);
+  --glass-rim:rgba(255,255,255,0.88);
+  --gold:#8E6A38;
+  --gold-bright:#231C15;
+  --gold-grad:linear-gradient(135deg,#231C15 0%,#3A2E22 100%);
+  --text-1:#1A1510;
+  --text-2:#4F463C;
+  --text-3:#847A6D;
+  --text-on-gold:#FAF7F1;
+  --jade:#3A6B58;
+  --amber:#8E632D;
+  --cinnabar:#A83B2C;
+  --hairline:rgba(156,138,112,0.28);
+  --hairline-strong:rgba(156,138,112,0.52);
+  --shadow:0 14px 36px rgba(42,32,20,0.11);
+  --shadow-soft:0 6px 20px rgba(42,32,20,0.07);
+  --glow-gold:rgba(142,106,56,0.09);
+  --glow-umber:rgba(158,139,112,0.08);
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{
+  font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",system-ui,-apple-system,sans-serif;
+  background:var(--bg-base);
+  color:var(--text-1);
+  line-height:1.65;
+  overflow-x:hidden;
+  min-height:100vh;
+  background-image:
+    radial-gradient(60% 45% at 50% 0%,var(--glow-gold),transparent 70%),
+    radial-gradient(45% 35% at 85% 28%,var(--glow-umber),transparent 70%);
+}
+a{color:inherit;text-decoration:none}
+button{font:inherit;color:inherit;background:none;border:none;cursor:pointer}
+.serif{font-family:"Songti SC","STSong","Noto Serif SC","Source Han Serif SC",Georgia,serif}
 
-  /* ── 顶栏 ── */
-  .top{
-    position:fixed;top:0;left:0;right:0;z-index:6;
-    display:flex;align-items:center;justify-content:space-between;
-    padding:calc(18px + env(safe-area-inset-top)) clamp(18px,4vw,42px) 12px;
-    pointer-events:none;
-  }
-  .brand{
-    display:inline-flex;align-items:center;gap:11px;text-decoration:none;color:inherit;
-    pointer-events:auto;opacity:0;animation:dropIn 1.1s .25s cubic-bezier(.2,.7,.2,1) forwards;
-  }
-  .brand-mark{
-    width:34px;height:34px;border-radius:7px;display:grid;place-items:center;
-    font-family:var(--serif);font-size:18px;line-height:1;color:#F1D9A8;
-    background:linear-gradient(145deg,rgba(200,169,106,.26),rgba(200,169,106,.06));
-    border:1px solid rgba(200,169,106,.58);
-    box-shadow:inset 0 1px 0 rgba(255,241,214,.28),0 6px 20px rgba(0,0,0,.35);
-    text-shadow:0 1px 8px rgba(233,205,151,.45);
-  }
-  .brand-text{display:flex;flex-direction:column;line-height:1.1;}
-  .brand-text b{font-family:var(--serif);font-size:16px;font-weight:600;letter-spacing:.24em;color:#EAD9B8;}
-  .brand-text small{font-size:8px;letter-spacing:.32em;color:rgba(200,169,106,.78);margin-top:3px;}
-  .skip{
-    pointer-events:auto;cursor:pointer;
-    appearance:none;border:1px solid rgba(200,169,106,.28);
-    background:rgba(12,8,5,.38);color:rgba(239,228,208,.68);
-    border-radius:999px;padding:9px 16px;font-family:var(--sans);font-size:12px;letter-spacing:.14em;
-    backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
-    opacity:0;animation:dropIn 1s .9s cubic-bezier(.2,.7,.2,1) forwards;
-    transition:border-color .25s,color .25s,background .25s,opacity .45s;
-  }
-  .skip span{display:inline-block;margin-left:3px;transition:transform .25s;}
-  .skip:hover{border-color:rgba(200,169,106,.58);color:#F1E3C9;background:rgba(24,16,9,.55);}
-  .skip:hover span{transform:translateX(2px);}
-  body.revealed .skip{animation:none;opacity:0 !important;pointer-events:none;transition:opacity .5s;}
-  body.revealed .skip span{transform:none;}
+/* Top Floating Liquid-Glass Nav (inspired by Mojing App v2.6.3 + Apple nav) */
+.nav-wrap{
+  position:sticky;top:0;z-index:50;
+  padding:12px 16px 0;
+  pointer-events:none;
+}
+.nav{
+  pointer-events:auto;
+  max-width:1080px;margin:0 auto;
+  height:56px;padding:0 16px;
+  border-radius:var(--r-pill);
+  background:var(--glass-bg);
+  backdrop-filter:blur(18px) saturate(140%);
+  -webkit-backdrop-filter:blur(18px) saturate(140%);
+  border:1px solid var(--hairline);
+  box-shadow:inset 0 1px 0 var(--glass-rim),var(--shadow-soft);
+  display:flex;align-items:center;gap:12px;
+  transition:background .25s ease,border-color .25s ease,box-shadow .25s ease;
+}
+.nav.scrolled{
+  background:var(--glass-bg-solid);
+  border-color:var(--hairline-strong);
+  box-shadow:inset 0 1px 0 var(--glass-rim),var(--shadow);
+}
+.brand{display:flex;align-items:center;gap:10px;font-weight:600;letter-spacing:.08em}
+.brand-mark{
+  width:32px;height:32px;border-radius:10px;
+  display:grid;place-items:center;
+  background:var(--bg-deep);border:1px solid var(--hairline-strong);
+  color:var(--gold-bright);font-size:16px;font-weight:700;
+}
+[data-theme="light"] .brand-mark{background:#231C15;color:#E5C682;border-color:#231C15}
+.brand-name{font-size:16px}
+.nav-links{display:none;align-items:center;gap:24px;margin-left:20px;font-size:14px;color:var(--text-2)}
+.nav-links a:hover{color:var(--text-1)}
+.spacer{flex:1}
+.nav-actions{display:flex;align-items:center;gap:8px}
 
-  /* ── 主内容：开场结束后逐项显现 ── */
-  .hero{
-    position:fixed;inset:0;z-index:4;
-    display:grid;place-items:center;
-    padding:88px 24px 74px;
-    pointer-events:none;
-  }
-  body.revealed .hero{pointer-events:auto;}
-  .hero-inner{
-    position:relative;width:100%;max-width:780px;text-align:center;
-  }
-  .hero-inner > *{
-    opacity:0;transform:translateY(18px);filter:blur(7px);
-    transition:opacity 1.05s cubic-bezier(.2,.7,.2,1),transform 1.05s cubic-bezier(.2,.7,.2,1),filter 1.05s cubic-bezier(.2,.7,.2,1);
-  }
-  body.revealed .hero-inner > *{opacity:1;transform:translateY(0);filter:blur(0);}
-  body.revealed .eyebrow{transition-delay:.02s;}
-  body.revealed .title-wrap{transition-delay:.10s;}
-  body.revealed .rule{transition-delay:.26s;}
-  body.revealed .tagline{transition-delay:.34s;}
-  body.revealed .desc{transition-delay:.42s;}
-  body.revealed .cta-wrap{transition-delay:.54s;}
+/* Pill Buttons */
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  min-height:44px;padding:0 22px;border-radius:var(--r-pill);
+  font-size:15px;font-weight:600;letter-spacing:.03em;
+  transition:transform .18s ease,opacity .18s ease,border-color .18s ease,background .18s ease;
+  white-space:nowrap;
+}
+.btn:active{transform:scale(0.97)}
+.btn-primary{
+  background:var(--gold-grad);color:var(--text-on-gold);
+  box-shadow:0 8px 24px rgba(201,169,110,0.24),inset 0 1px 0 rgba(255,255,255,0.35);
+}
+[data-theme="light"] .btn-primary{box-shadow:0 8px 24px rgba(35,28,21,0.18)}
+.btn-primary:hover{opacity:.93}
+.btn-glass{
+  background:var(--glass-bg);color:var(--text-1);
+  border:1px solid var(--hairline-strong);
+  box-shadow:inset 0 1px 0 var(--glass-rim);
+}
+.btn-glass:hover{background:var(--bg-raised)}
+.btn-sm{min-height:36px;padding:0 14px;font-size:13px}
+.btn-lg{min-height:52px;padding:0 30px;font-size:16px}
+.theme-btn{
+  min-height:36px;padding:0 12px;border-radius:var(--r-pill);
+  border:1px solid var(--hairline);background:var(--bg-card);
+  color:var(--text-2);font-size:13px;display:inline-flex;align-items:center;gap:5px;
+}
+.theme-btn:hover{border-color:var(--hairline-strong);color:var(--text-1)}
 
-  .eyebrow{
-    margin:0 0 20px;padding-left:.46em;
-    font-size:11.5px;letter-spacing:.46em;color:#C8A96A;text-transform:uppercase;
-    text-shadow:0 2px 14px rgba(0,0,0,.6);
-  }
-  .title{
-    margin:0;padding-left:.16em;
-    font-family:var(--serif);font-weight:600;font-size:clamp(78px,16.5vw,148px);line-height:1;letter-spacing:.16em;
-    color:#E8CC96;
-    background:linear-gradient(180deg,#FFF5DF 0%,#F0D6A2 32%,#D2A865 64%,#987443 100%);
-    -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
-    filter:drop-shadow(0 8px 32px rgba(200,169,106,.26));
-  }
-  /* 标题与朱砂印：印章在大字右肩落款，窄屏隐藏 */
-  .title-wrap{position:relative;display:inline-block;}
-  .seal{
-    position:absolute;right:-54px;top:14%;
-    padding:7px 5px;border-radius:5px;
-    font-family:var(--serif);font-size:13px;line-height:1.18;letter-spacing:.12em;
-    writing-mode:vertical-rl;text-orientation:upright;
-    color:#FBEDE4;
-    background:linear-gradient(145deg,#B8442F 0%,#9A2F20 100%);
-    box-shadow:0 8px 22px rgba(0,0,0,.5),inset 0 0 0 1px rgba(255,228,214,.34);
-    opacity:0;transform:translateY(12px) rotate(4deg) scale(.92);
-    transition:opacity .9s 1.15s ease,transform .9s 1.15s cubic-bezier(.2,.7,.2,1);
-    pointer-events:none;
-  }
-  body.revealed .seal{opacity:.92;transform:translateY(0) rotate(4deg) scale(1);}
-  .rule{
-    display:flex;align-items:center;justify-content:center;gap:14px;
-    max-width:320px;margin:20px auto 20px;
-  }
-  .rule i{display:block;flex:1;height:1px;background:linear-gradient(90deg,transparent,rgba(200,169,106,.62));}
-  .rule i:last-child{transform:scaleX(-1);}
-  .rule span{font-size:9px;line-height:1;color:#D5B77C;text-shadow:0 0 12px rgba(200,169,106,.45);animation:breathe 4.8s ease-in-out 4.4s infinite;}
-  .tagline{
-    margin:0 0 14px;padding-left:.18em;
-    font-family:var(--serif);font-size:clamp(18px,2.7vw,25px);letter-spacing:.18em;color:#ECE0CB;
-    text-shadow:0 2px 22px rgba(0,0,0,.72);
-  }
-  .desc{
-    margin:0 0 16px;font-size:12.5px;letter-spacing:.18em;color:var(--text-dim);
-    text-shadow:0 2px 12px rgba(0,0,0,.65);
-  }
-  .release{
-    display:inline-flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center;
-    margin:0 0 30px;padding:7px 15px;border-radius:999px;
-    border:1px solid rgba(200,169,106,.38);background:rgba(12,8,5,.42);
-    color:rgba(239,228,208,.74);font-size:10.5px;letter-spacing:.12em;line-height:1.5;
-    backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
-    box-shadow:0 8px 26px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,241,214,.08);
-  }
-  .release b{color:#F1D9A8;font-weight:600;letter-spacing:.14em;}
-  .release i{width:5px;height:5px;border-radius:50%;background:#D5B77C;box-shadow:0 0 10px rgba(213,183,124,.8);font-style:normal;flex:none;}
-  body.revealed .release{transition-delay:.48s;}
-  .cta-wrap{margin:0;}
-  .cta{
-    position:relative;display:inline-flex;align-items:center;justify-content:center;gap:13px;
-    min-width:224px;padding:16px 34px;border-radius:999px;
-    text-decoration:none;color:#1B1308;font-size:15px;font-weight:600;letter-spacing:.16em;
-    background:linear-gradient(135deg,#F8E7C0 0%,#E2C186 42%,#C39756 74%,#A97C40 100%);
-    border:1px solid rgba(255,242,214,.78);
-    box-shadow:0 14px 42px rgba(200,169,106,.28),0 4px 14px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.62);
-    overflow:hidden;isolation:isolate;
-    transition:transform .3s cubic-bezier(.2,.7,.2,1),box-shadow .3s,filter .3s;
-  }
-  .cta::before{
-    content:"";position:absolute;top:-20%;left:-70%;width:50%;height:140%;z-index:1;
-    background:linear-gradient(100deg,transparent,rgba(255,255,255,.62),transparent);
-    transform:skewX(-22deg);pointer-events:none;
-    animation:shine 4.2s ease-in-out 5s infinite;
-  }
-  .cta-text,.cta-arrow{position:relative;z-index:2;}
-  .cta-arrow{font-family:var(--sans);font-size:18px;line-height:1;font-weight:400;transition:transform .3s cubic-bezier(.2,.7,.2,1);}
-  .cta:hover{transform:translateY(-2px);filter:brightness(1.055);box-shadow:0 20px 54px rgba(217,184,119,.44),0 6px 18px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.72);}
-  .cta:hover .cta-arrow{transform:translateX(4px);}
-  .cta:active{transform:translateY(0) scale(.985);}
-  .cta:focus-visible,.skip:focus-visible,.brand:focus-visible{outline:2px solid rgba(241,217,168,.85);outline-offset:4px;}
-  .cta-note{margin:14px 0 0;font-size:10.5px;letter-spacing:.16em;color:rgba(239,228,208,.44);}
+/* Container & Rhythm */
+.container{max-width:1080px;margin:0 auto;padding-left:20px;padding-right:20px}
+section{padding:72px 0}
+section.container{padding-left:20px;padding-right:20px}
+.eyebrow{
+  display:inline-flex;align-items:center;gap:8px;
+  padding:6px 14px;border-radius:var(--r-pill);
+  border:1px solid var(--hairline);background:var(--bg-card);
+  color:var(--gold);font-size:12px;font-weight:600;letter-spacing:.12em;
+  margin-bottom:16px;
+}
+.eyebrow-dot{width:6px;height:6px;border-radius:50%;background:var(--jade)}
 
-  /* ── 页脚 ── */
-  .foot{
-    position:fixed;left:0;right:0;bottom:0;z-index:5;
-    display:flex;align-items:center;justify-content:space-between;gap:16px;
-    padding:12px clamp(18px,4vw,42px) calc(16px + env(safe-area-inset-bottom));
-    font-size:10px;letter-spacing:.14em;color:rgba(239,228,208,.38);
-    pointer-events:none;
-    opacity:0;animation:dropIn 1.2s .55s cubic-bezier(.2,.7,.2,1) forwards;
-  }
-  body.revealed .foot{color:rgba(239,228,208,.5);transition:color 1s;}
+/* Hero (Apple-style centered statement + strong CTA + live interactive App preview) */
+.hero{padding:48px 20px 64px;text-align:center}
+.hero h1{
+  font-size:clamp(24px,7.5vw,60px);
+  line-height:1.15;font-weight:700;letter-spacing:.04em;
+  max-width:780px;margin:0 auto 18px;
+}
+.hero h1 .accent{color:var(--gold-bright)}
+.hero-lead{
+  font-size:clamp(16px,2.5vw,19px);
+  color:var(--text-2);max-width:600px;margin:0 auto 28px;
+  line-height:1.75;
+}
+.hero-cta{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:12px;margin-bottom:16px}
+.hero-meta{font-size:13px;color:var(--text-3);display:flex;flex-wrap:wrap;justify-content:center;gap:8px 18px}
+.hero-meta span{display:inline-flex;align-items:center;gap:6px}
 
-  @keyframes dropIn{from{opacity:0;transform:translateY(-8px);}to{opacity:1;transform:translateY(0);}}
-  @keyframes shine{0%,58%{left:-70%;}88%,100%{left:145%;}}
-  @keyframes breathe{0%,100%{opacity:.7;transform:scale(1);}50%{opacity:1;transform:scale(1.18);}}
+/* Interactive Phone Showcase (Real Mojing App UI language) */
+.showcase-wrap{margin:40px auto 0;max-width:920px}
+.showcase-tabs{
+  display:inline-flex;flex-wrap:wrap;justify-content:center;gap:6px;
+  padding:6px;border-radius:var(--r-pill);
+  background:var(--glass-bg);border:1px solid var(--hairline);
+  margin-bottom:24px;
+}
+.showcase-tab{
+  padding:8px 16px;border-radius:var(--r-pill);font-size:13px;font-weight:600;
+  color:var(--text-2);transition:all .2s ease;
+}
+.showcase-tab.active{background:var(--gold-grad);color:var(--text-on-gold)}
+.showcase-stage{
+  display:grid;grid-template-columns:1fr;gap:24px;align-items:center;
+  padding:24px;border-radius:var(--r-outer);
+  background:var(--glass-bg);
+  backdrop-filter:blur(16px) saturate(135%);
+  -webkit-backdrop-filter:blur(16px) saturate(135%);
+  border:1px solid var(--hairline);
+  box-shadow:inset 0 1px 0 var(--glass-rim),var(--shadow);
+  text-align:left;
+}
+.phone-frame{
+  width:100%;max-width:340px;margin:0 auto;
+  border-radius:32px;padding:12px;
+  background:var(--bg-deep);
+  border:1.5px solid var(--hairline-strong);
+  box-shadow:0 24px 54px rgba(0,0,0,0.45);
+}
+.phone-screen{
+  border-radius:22px;padding:14px;
+  background:var(--bg-base);
+  border:1px solid var(--hairline);
+  min-height:360px;display:flex;flex-direction:column;gap:10px;
+}
+.phone-top{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:8px 12px;border-radius:var(--r-pill);
+  background:var(--bg-card);border:1px solid var(--hairline);
+  font-size:12px;font-weight:600;
+}
+.phone-pill{
+  font-size:11px;padding:2px 8px;border-radius:var(--r-pill);
+  border:1px solid var(--hairline);color:var(--jade);
+}
+.mock-card{
+  padding:12px;border-radius:var(--r-inner);
+  background:var(--bg-card);border:1px solid var(--hairline);
+}
+.mock-grid-zw{
+  display:grid;grid-template-columns:repeat(3,1fr);gap:6px;font-size:11px;
+}
+.mock-palace{
+  padding:7px;border-radius:10px;background:var(--bg-raised);
+  border:1px solid var(--hairline);display:flex;flex-direction:column;gap:2px;
+}
+.mock-palace.ming{border-color:var(--gold);background:rgba(201,169,110,0.10)}
+.mock-palace b{font-size:12px;color:var(--gold-bright)}
+.mock-palace span{color:var(--text-3);font-size:10px}
+.mock-bazi{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center}
+.mock-col{padding:8px 4px;border-radius:10px;background:var(--bg-raised);border:1px solid var(--hairline)}
+.mock-col small{display:block;font-size:10px;color:var(--text-3);margin-bottom:2px}
+.mock-col strong{display:block;font-size:16px;color:var(--gold-bright);line-height:1.3}
+.mock-bar{height:6px;border-radius:99px;background:rgba(201,169,110,0.15);overflow:hidden;margin-top:6px}
+.mock-bar i{display:block;height:100%;border-radius:99px;background:var(--gold-grad)}
+.mock-ai-q{
+  padding:8px 12px;border-radius:14px 14px 4px 14px;
+  background:rgba(201,169,110,0.14);border:1px solid var(--hairline);
+  font-size:12px;color:var(--text-1);align-self:flex-end;max-width:88%;
+}
+.mock-ai-a{
+  padding:10px 12px;border-radius:14px 14px 14px 4px;
+  background:var(--bg-raised);border:1px solid var(--hairline);
+  font-size:12px;color:var(--text-2);line-height:1.6;
+}
+.mock-panel{display:none;flex-direction:column;gap:10px;flex:1}
+.mock-panel.active{display:flex}
+.showcase-copy h3{font-size:24px;line-height:1.3;margin-bottom:12px}
+.showcase-copy p{color:var(--text-2);font-size:15px;margin-bottom:18px;line-height:1.75}
+.check-list{list-style:none;display:grid;gap:10px;margin-bottom:22px}
+.check-list li{display:flex;align-items:flex-start;gap:10px;font-size:14px;color:var(--text-2)}
+.check-dot{
+  width:20px;height:20px;border-radius:50%;flex:none;margin-top:2px;
+  display:grid;place-items:center;font-size:11px;font-weight:700;
+  background:rgba(124,182,152,0.16);color:var(--jade);border:1px solid rgba(124,182,152,0.35);
+}
 
-  /* ── 响应式 ── */
-  @media (max-width:520px){
-    .hero{padding:78px 18px 66px;}
-    .eyebrow{font-size:10px;letter-spacing:.34em;margin-bottom:16px;}
-    .rule{margin:16px auto 16px;max-width:250px;}
-    .tagline{font-size:18px;letter-spacing:.14em;margin-bottom:11px;}
-    .desc{font-size:11px;letter-spacing:.13em;margin-bottom:32px;}
-    .cta{min-width:206px;padding:15px 30px;font-size:14px;}
-    .cta-note{font-size:9.5px;letter-spacing:.12em;}
-    .foot{font-size:9px;letter-spacing:.1em;}
-    .brand-mark{width:30px;height:30px;font-size:16px;}
-    .brand-text b{font-size:14px;}
-  }
-  @media (max-width:480px){
-    .seal{display:none;}
-  }
-  @media (max-width:360px){
-    .eyebrow{letter-spacing:.26em;}
-    .title{letter-spacing:.12em;padding-left:.12em;}
-    .tagline{font-size:16px;letter-spacing:.1em;}
-  }
-  @media (max-height:620px){
-    .hero{padding:66px 20px 54px;}
-    .eyebrow{margin-bottom:10px;}
-    .title{font-size:clamp(58px,15vh,98px);}
-    .rule{margin:12px auto;}
-    .tagline{font-size:17px;margin-bottom:8px;}
-    .desc{margin-bottom:12px;}
-    .release{margin-bottom:18px;padding:6px 12px;font-size:9.5px;}
-    .cta{padding:13px 28px;}
-    .cta-note{margin-top:10px;}
-    .foot{padding-bottom:calc(10px + env(safe-area-inset-bottom));}
-  }
+/* Section Headers */
+.sec-head{text-align:center;max-width:680px;margin:0 auto 44px}
+.sec-head h2{font-size:clamp(26px,5vw,40px);line-height:1.22;letter-spacing:.03em;margin-bottom:12px}
+.sec-head p{color:var(--text-2);font-size:15px;line-height:1.75}
 
-  /* ── 极矮视口（横屏手机等）：允许滚动，避免内容被裁切 ── */
-  @media (max-height:460px){
-    html,body{overflow:auto;}
-    .hero{position:relative;inset:auto;min-height:100vh;padding:74px 20px 64px;}
-  }
+/* 4 Core Capability Cards (24px outer / 16px inner) */
+.cards-grid{display:grid;grid-template-columns:1fr;gap:16px}
+.card{
+  padding:24px;border-radius:var(--r-outer);
+  background:var(--bg-card);border:1px solid var(--hairline);
+  box-shadow:inset 0 1px 0 var(--glass-rim),var(--shadow-soft);
+  transition:transform .22s ease,border-color .22s ease;
+}
+.card:hover{transform:translateY(-2px);border-color:var(--hairline-strong)}
+.card-icon{
+  width:44px;height:44px;border-radius:var(--r-inner);
+  display:grid;place-items:center;margin-bottom:16px;
+  background:var(--bg-raised);border:1px solid var(--hairline);
+  color:var(--gold-bright);font-size:20px;font-weight:700;
+}
+.card h3{font-size:19px;margin-bottom:8px;letter-spacing:.02em}
+.card p{font-size:14px;color:var(--text-2);line-height:1.7}
 
-  /* ── 减少动态效果：直接呈现最终画面 ── */
-  @media (prefers-reduced-motion:reduce){
-    .brand,.skip,.foot{animation:none !important;opacity:1;}
-    body.revealed .skip{opacity:0 !important;}
-    .hero-inner > *{transition:none !important;opacity:1 !important;transform:none !important;filter:none !important;}
-    .seal{transition:none !important;opacity:.92 !important;transform:rotate(4deg) !important;}
-    .cta::before,.rule span{animation:none !important;}
-    body.revealed .hero{pointer-events:auto;}
-  }
+/* Segmented Feature Showcase (Apple product-page rhythm) */
+.story-list{display:grid;gap:24px}
+.story{
+  display:grid;grid-template-columns:1fr;gap:20px;align-items:center;
+  padding:28px 24px;border-radius:var(--r-outer);
+  background:var(--bg-card);border:1px solid var(--hairline);
+  box-shadow:inset 0 1px 0 var(--glass-rim),var(--shadow-soft);
+}
+.story-tag{font-size:12px;font-weight:600;color:var(--gold);letter-spacing:.12em;margin-bottom:8px}
+.story h3{font-size:clamp(22px,4vw,30px);line-height:1.25;margin-bottom:12px}
+.story p{color:var(--text-2);font-size:15px;line-height:1.75}
+.pill-group{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.pill{
+  padding:6px 12px;border-radius:var(--r-pill);font-size:12px;
+  background:var(--bg-raised);border:1px solid var(--hairline);color:var(--text-2);
+}
+.pill strong{color:var(--gold-bright);font-weight:600}
+
+/* 3-Step Onboarding Strip */
+.steps{display:grid;grid-template-columns:1fr;gap:16px}
+.step{
+  padding:24px;border-radius:var(--r-outer);
+  background:var(--bg-card);border:1px solid var(--hairline);
+}
+.step-num{
+  display:inline-flex;align-items:center;justify-content:center;
+  width:32px;height:32px;border-radius:50%;
+  background:var(--gold-grad);color:var(--text-on-gold);
+  font-size:14px;font-weight:700;margin-bottom:12px;
+}
+.step h3{font-size:17px;margin-bottom:6px}
+.step p{font-size:14px;color:var(--text-2)}
+
+/* Final CTA Banner */
+.cta-band{
+  padding:48px 24px;border-radius:var(--r-outer);text-align:center;
+  background:
+    radial-gradient(80% 100% at 50% 0%,var(--glow-gold),transparent 70%),
+    var(--bg-card);
+  border:1px solid var(--hairline-strong);
+  box-shadow:inset 0 1px 0 var(--glass-rim),var(--shadow);
+}
+.cta-band h2{font-size:clamp(24px,5vw,36px);margin-bottom:12px}
+.cta-band p{color:var(--text-2);max-width:520px;margin:0 auto 24px;font-size:15px}
+
+/* Footer */
+footer{
+  padding:32px 20px 48px;text-align:center;
+  color:var(--text-3);font-size:13px;
+  border-top:1px solid var(--hairline);margin-top:40px;
+}
+.foot-links{display:flex;flex-wrap:wrap;justify-content:center;gap:18px;margin-bottom:12px}
+.foot-links a:hover{color:var(--text-1)}
+
+/* Gentle Reveal */
+.reveal{opacity:0;transform:translateY(16px);transition:opacity .55s ease,transform .55s ease}
+.reveal.in{opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){
+  .reveal{opacity:1;transform:none;transition:none}
+  html{scroll-behavior:auto}
+}
+
+@media (min-width:768px){
+  .nav-links{display:flex}
+  .showcase-stage{grid-template-columns:340px 1fr;padding:32px 36px;gap:36px}
+  .cards-grid{grid-template-columns:repeat(2,1fr);gap:20px}
+  .story{grid-template-columns:1.1fr 0.9fr;padding:36px}
+  .steps{grid-template-columns:repeat(3,1fr)}
+}
+@media (min-width:1024px){
+  .cards-grid{grid-template-columns:repeat(4,1fr)}
+}
+/* 手机与电脑自适应：保留两侧留白，长文字自动换行 */
+body{overflow-wrap:break-word}
+html{scroll-padding-bottom:16px}
+img,svg,video,canvas{max-width:100%}
+
+.hero.container{padding-left:20px;padding-right:20px;padding-left:max(20px,env(safe-area-inset-left));padding-right:max(20px,env(safe-area-inset-right))}
+.container{padding-left:max(20px,env(safe-area-inset-left));padding-right:max(20px,env(safe-area-inset-right))}
+.showcase-stage,.showcase-stage>*,.cards-grid>*,.story>*,.steps>*,.check-list>*,.phone-screen>*{min-width:0}
+.showcase-tabs{max-width:100%}
+.eyebrow{max-width:100%;text-align:center}
+.hero-meta span{max-width:100%}
+.btn{max-width:100%}
+@media (max-width:767px){
+ .showcase-stage{padding:16px}
+ .phone-frame{padding:8px}
+ .phone-screen{padding:10px}
+ .story,.step,.card{padding-left:20px;padding-right:20px}
+}
+@media (max-width:380px){
+ .nav-wrap{padding-left:12px;padding-right:12px}
+ .nav{padding:0 10px;gap:6px}
+ .brand{gap:6px}
+ .nav-actions{gap:4px}
+ .container,.hero.container{padding-left:16px;padding-right:16px}
+ .eyebrow{padding:6px 10px;letter-spacing:.06em}
+ .showcase-stage{padding:10px}
+ .phone-frame{padding:5px}
+ .phone-screen{padding:7px}
+ .phone-top{padding:8px;gap:4px;white-space:nowrap;font-size:11px}
+ .mock-palace{padding:5px 3px}
+ .mock-bazi{gap:4px}
+ .mock-col{padding:6px 2px}
+ .showcase-tabs{padding:4px;gap:2px}
+ .showcase-tab{padding:8px 9px;font-size:12px}
+ .story,.step,.card{padding-left:16px;padding-right:16px}
+ .hero-cta .btn{width:100%;white-space:normal;padding-left:14px;padding-right:14px}
+}
 </style>
 </head>
 <body>
-<canvas id="stage" aria-hidden="true"></canvas>
 
-<header class="top">
-  <a class="brand" href="/" aria-label="墨荆首页">
-    <span class="brand-mark">墨</span>
-    <span class="brand-text"><b>墨荆</b><small>MOJING</small></span>
-  </a>
-  <button class="skip" id="skip" type="button">跳过开场 <span>›</span></button>
-</header>
+<div class="nav-wrap">
+  <header class="nav" id="topNav">
+    <a class="brand" href="/">
+      <span class="brand-mark serif">墨</span>
+      <span class="brand-name serif">墨荆</span>
+    </a>
+    <nav class="nav-links" aria-label="主导航">
+      <a href="#features">主要功能</a>
+      <a href="#systems">中国与西方玩法</a>
+      <a href="#start">使用方法</a><a href="#pricing">价格说明</a>
+      <a href="/lite">在线体验</a>
+    </nav>
+    <span class="spacer"></span>
+    <div class="nav-actions">
+      <button class="theme-btn" id="themeToggle" type="button" aria-label="切换主题">☀ 浅色</button>
+      <a class="btn btn-primary btn-sm" href="/download.html">立即下载</a>
+    </div>
+  </header>
+</div>
 
-<main class="hero" id="hero">
-  <div class="hero-inner">
-    <p class="eyebrow">EASTERN ARTS · 东方术数</p>
-    <div class="title-wrap">
-      <h1 class="title">墨荆</h1>
-      <span class="seal" aria-hidden="true">术数</span>
+<main>
+  <!-- 首屏：一句话价值主张 + 强行动按钮 + 真实 App 交互预览 -->
+  <section class="hero container">
+    <div class="eyebrow"><span class="eyebrow-dot"></span>手机和电脑都能用的命理软件</div>
+    <h1 class="serif">八字紫微，<span class="accent">星盘塔罗</span></h1>
+    <p class="hero-lead">输入出生时间，查看紫微斗数、八字和星盘，还可以抽塔罗牌。新手也能轻松上手。</p>
+    <div class="hero-cta">
+      <a class="btn btn-primary btn-lg" href="/download.html">立即下载墨荆 →</a>
+      <a class="btn btn-glass btn-lg" href="/lite">先在网上试一试</a>
     </div>
-    <div class="rule" aria-hidden="true"><i></i><span>◆</span><i></i></div>
-    <p class="tagline">把东方术数，收进一方墨卷</p>
-    <p class="desc">全平台客户端 · 本地排盘 · AI 解读</p>
-    <p class="release" aria-label="v2.3.0 新模型上架 · 默认免费 DeepSeek"><i aria-hidden="true"></i><b>v2.3.0 新模型上架 · 默认免费 DeepSeek</b><span>四款新模型 · 默认 DeepSeek · 全平台 4 包</span></p>
-    <div class="cta-wrap">
-      <a class="cta" id="cta" href="/download.html">
-        <span class="cta-text">进入下载页</span>
-        <span class="cta-arrow" aria-hidden="true">→</span>
-      </a>
-      <p class="cta-note">最新 v2.3.0 · 新模型上架与默认 DeepSeek · 手机与电脑共 4 个正式包</p>
+    <div class="hero-meta">
+      <span>✓ 安卓版持续更新 · 免费排盘</span>
+      <span>✓ 出生信息只保存在你的设备上</span>
+      <span>✓ 使用智能解读前，先告诉你要多少积分</span>
     </div>
-  </div>
+
+    <!-- 交互式真实 App 画面预览 -->
+    <div class="showcase-wrap">
+      <div class="showcase-tabs" role="tablist" aria-label="墨荆软件界面预览">
+        <button class="showcase-tab active" type="button" role="tab" aria-selected="true" data-mock="ziwei">紫微十二宫</button>
+        <button class="showcase-tab" type="button" role="tab" aria-selected="false" data-mock="bazi">八字分析</button>
+        <button class="showcase-tab" type="button" role="tab" aria-selected="false" data-mock="ai">智能解读</button>
+      </div>
+
+      <div class="showcase-stage">
+        <div class="phone-frame" aria-hidden="true">
+          <div class="phone-screen">
+            <div class="phone-top">
+              <span class="serif" id="mockScreenTitle">紫微斗数 · 性格与运势</span>
+              <span class="phone-pill">无需联网</span>
+            </div>
+
+            <!-- Panel 1: 紫微 -->
+            <div class="mock-panel active" data-panel="ziwei">
+              <div class="mock-grid-zw">
+                <div class="mock-palace"><span>巳 · 官禄</span><b>天机</b><span>化禄 · 庙</span></div>
+                <div class="mock-palace"><span>午 · 交友</span><b>太阳</b><span>旺 · 文昌</span></div>
+                <div class="mock-palace"><span>未 · 迁移</span><b>武曲</b><span>天府 · 庙</span></div>
+                <div class="mock-palace ming"><span>辰 · 命宫 ★</span><b>紫微</b><span>天相 · 化科</span></div>
+                <div class="mock-palace" style="justify-content:center;text-align:center"><b>木三局</b><span>阳男 · 乙亥</span><span>命主廉贞</span></div>
+                <div class="mock-palace"><span>申 · 疾厄</span><b>天同</b><span>太阴 · 旺</span></div>
+                <div class="mock-palace"><span>卯 · 财帛</span><b>廉贞</b><span>化权 · 平</span></div>
+                <div class="mock-palace"><span>寅 · 夫妻</span><b>贪狼</b><span>旺 · 禄存</span></div>
+                <div class="mock-palace"><span>酉 · 财帛</span><b>破军</b><span>庙 · 左辅</span></div>
+              </div>
+              <div class="mock-card" style="display:flex;justify-content:space-between;align-items:center;font-size:12px">
+                <span style="color:var(--text-2)">点击不同区域，查看性格、事业和感情</span>
+                <span style="color:var(--gold-bright);font-weight:600">点宫即看 →</span>
+              </div>
+            </div>
+
+            <!-- Panel 2: 八字 -->
+            <div class="mock-panel" data-panel="bazi">
+              <div class="mock-bazi">
+                <div class="mock-col"><small>年柱</small><strong>乙亥</strong><small>正官</small></div>
+                <div class="mock-col"><small>月柱</small><strong>戊寅</strong><small>正财</small></div>
+                <div class="mock-col" style="border-color:var(--gold)"><small>日主</small><strong>甲子</strong><small>元男</small></div>
+                <div class="mock-col"><small>时柱</small><strong>丙寅</strong><small>食神</small></div>
+              </div>
+              <div class="mock-card" style="font-size:12px">
+                <div style="display:flex;justify-content:space-between;margin-bottom:4px">
+                  <span>五行分布 · 示例</span><span style="color:var(--jade)">示例数据</span>
+                </div>
+                <div style="display:grid;gap:6px;margin-top:8px">
+                  <div><div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-3)"><span>木 42%</span><span>火 20% · 土 16% · 水 14% · 金 8%</span></div><div class="mock-bar"><i style="width:42%"></i></div></div>
+                </div>
+              </div>
+              <div class="mock-card" style="font-size:12px;color:var(--text-2)">
+                这十年的运势：<b style="color:var(--gold-bright)">辛巳（28–37 岁）</b> · 与紫微命盘一起看
+              </div>
+            </div>
+
+            <!-- Panel 3: AI -->
+            <div class="mock-panel" data-panel="ai">
+              <div class="mock-ai-q">近两年换工作还是深耕本行更稳妥？</div>
+              <div class="mock-ai-a">
+                <b style="color:var(--gold-bright)">综合建议：</b><br>
+                你的两种命盘都表明，最近适合发挥自己已有的专业能力。建议先在熟悉的行业里争取更好的机会，不要急着换到完全陌生的领域。
+              </div>
+              <div class="mock-card" style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--text-3)">
+                <span>点击后才解读 · 提前告知所需积分</span>
+                <span style="color:var(--jade)">支持继续追问</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="showcase-copy" id="mockCopy">
+          <h3 class="serif" id="mockHeading">命盘清楚好懂，新手也不迷路</h3>
+          <p id="mockDesc">专门按手机屏幕设计，内容分区清楚。点一下想看的部分，就能看到简单的解释。</p>
+          <ul class="check-list" id="mockBullets">
+            <li><span class="check-dot">✓</span><span>输入一次出生时间，就能查看多种命盘</span></li>
+            <li><span class="check-dot">✓</span><span>可以切换深色或浅色背景</span></li>
+            <li><span class="check-dot">✓</span><span>自动调整画面效果，让手机运行更流畅</span></li>
+          </ul>
+          <div style="display:flex;flex-wrap:wrap;gap:10px">
+            <a class="btn btn-primary btn-sm" href="/download.html">去下载墨荆</a>
+            <a class="btn btn-glass btn-sm" href="/lite">在网上试一试</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4 个核心能力卡片 -->
+  <section id="features" class="container reveal">
+    <div class="sec-head">
+      <div class="eyebrow">主要功能</div>
+      <h2 class="serif">看懂命盘，成为一件简单的事</h2>
+      <p>不用查日历，也不用翻书。查看命盘、比较结果、阅读解释，在墨荆一个软件里就能完成。</p>
+    </div>
+    <div class="cards-grid">
+      <article class="card">
+        <div class="card-icon serif">盤</div>
+        <h3>没有网络也能用</h3>
+        <p>下载墨荆后，没有网络也能快速查看命盘。公历、农历、闰月会自动换算，还会根据出生地调整时间。</p>
+      </article>
+      <article class="card">
+        <div class="card-icon serif">合</div>
+        <h3>多种结果一起看</h3>
+        <p>紫微斗数、八字、星盘和塔罗牌可以放在一起比较，帮你从不同角度了解自己。</p>
+      </article>
+      <article class="card">
+        <div class="card-icon serif">解</div>
+        <h3>智能解读</h3>
+        <p>只有你点击后才会开始解读，不会自动扣积分。按钮上会提前写明需要多少积分，看完还可以继续提问。</p>
+      </article>
+      <article class="card">
+        <div class="card-icon serif">藏</div>
+        <h3>不懂的名词随时查</h3>
+        <p>看到不认识的词，点一下就能查看简单的解释。</p>
+      </article>
+    </div>
+  </section>
+
+  <!-- 分段卖点呈现 -->
+  <section id="systems" class="container reveal">
+    <div class="sec-head">
+      <div class="eyebrow">丰富内容</div>
+      <h2 class="serif">想看的命理和占卜，这里都有</h2>
+      <p>无论你喜欢八字、紫微斗数还是星盘，填写一次出生信息就可以切换查看。</p>
+    </div>
+    <div class="story-list">
+      <div class="story">
+        <div>
+          <div class="story-tag">中国传统命理</div>
+          <h3 class="serif">紫微、八字、六爻、梅花、奇门</h3>
+          <p>可以根据出生时间查看性格和运势，也可以随时占卜，为某件事寻找参考。每天还能查看黄历上适合和不适合做的事。</p>
+          <div class="pill-group">
+            <span class="pill"><strong>紫微斗数</strong> 看人生各方面</span>
+            <span class="pill"><strong>八字</strong> 看性格与运势</span>
+            <span class="pill"><strong>六爻 / 梅花</strong> 随时问一件事</span>
+            <span class="pill"><strong>奇门遁甲</strong> 参考做事的时机</span>
+          </div>
+        </div>
+        <div class="card" style="background:var(--bg-raised)">
+          <div style="font-size:12px;color:var(--gold);margin-bottom:8px;font-weight:600">为什么推荐下载墨荆？</div>
+          <p style="font-size:14px;color:var(--text-2);line-height:1.8">
+            不用下载，在网页上就能看紫微斗数和八字。下载墨荆后，可以使用全部功能、保存多个人的信息，还能让智能助手做更详细的解释。
+          </p>
+        </div>
+      </div>
+
+      <div class="story">
+        <div>
+          <div class="story-tag">西方占卜</div>
+          <h3 class="serif">星盘、塔罗牌和更多玩法</h3>
+          <p>可以根据出生时间看星盘，也可以抽塔罗牌问问题，还能查看印度占星。新的学习资料会自动添加，不用重新安装。</p>
+          <div class="pill-group">
+            <span class="pill"><strong>西方占星</strong> 看个人星盘</span>
+            <span class="pill"><strong>塔罗牌</strong> 每天抽一张</span>
+            <span class="pill"><strong>印度占星</strong> 另一种星盘</span>
+            <span class="pill"><strong>学习资料</strong> 不断更新</span>
+          </div>
+        </div>
+        <div class="card" style="background:var(--bg-raised)">
+          <div style="font-size:12px;color:var(--jade);margin-bottom:8px;font-weight:600">隐私与流畅体验</div>
+          <p style="font-size:14px;color:var(--text-2);line-height:1.8">
+            你填写的出生信息保存在自己的设备上。软件会自动调整画面效果，旧手机也能流畅使用，还可以切换深色和浅色背景。
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3 步快速上手 -->
+  <section id="start" class="container reveal">
+    <div class="sec-head">
+      <div class="eyebrow">使用方法</div>
+      <h2 class="serif">三分钟，排出你的第一张命盘</h2>
+      <p>按照下面三步，就能开始。</p>
+    </div>
+    <div class="steps">
+      <div class="step">
+        <div class="step-num">1</div>
+        <h3>先试一试，或直接下载</h3>
+        <p>想马上体验，点「在线体验」，不用下载就能用。想使用全部功能，可以到下载页安装安卓版。</p>
+      </div>
+      <div class="step">
+        <div class="step-num">2</div>
+        <h3>填写出生信息</h3>
+        <p>选择公历或农历，填写出生日期和时间。只需填写一次，各种命盘都能使用。</p>
+      </div>
+      <div class="step">
+        <div class="step-num">3</div>
+        <h3>查看结果，需要时再提问</h3>
+        <p>可以免费查看命盘和说明。如果想了解得更详细，可以点击「快速解读」或「完整解读」。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 价格说明：由服务器读取最新价格 -->
+  <section id="pricing" class="container">
+    <style>
+      #pricing .price-rules,#pricing .price-packs{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:24px}
+      #pricing .price-item{border:1px solid var(--hairline);background:var(--bg-card);border-radius:16px;padding:20px;color:var(--text-1)}
+      #pricing .price-item h3{font-size:17px;margin:0 0 10px}
+      #pricing .price-main{font-size:28px;font-weight:700;color:var(--gold-bright);margin:0 0 8px}
+      #pricing .price-item p,#pricing .price-note{font-size:14px;line-height:1.8;color:var(--text-2);margin:0}
+      #pricing .price-title{font-size:21px;margin:36px 0 0}
+      #pricing .price-note{margin-top:18px}
+      #pricing details{margin-top:28px;color:var(--text-1)}
+      #pricing summary{cursor:pointer;font-size:17px;padding:12px 0}
+      #pricing .price-model{display:flex;justify-content:space-between;gap:16px;padding:12px 0;border-bottom:1px solid var(--hairline);font-size:14px}
+      #pricing .price-retry{margin-top:12px}#pricing .price-retry[hidden]{display:none}#pricing .price-item p.price-main{font-size:28px;line-height:1.3;font-weight:700;color:var(--gold-bright);margin:0 0 8px}#pricing{scroll-margin-top:90px}@media(max-width:600px){#pricing .price-item p.price-main{font-size:23px}}
+      @media(max-width:600px){#pricing .price-rules,#pricing .price-packs{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}#pricing .price-item{padding:14px}#pricing .price-main{font-size:23px}}
+    </style>
+    <div class="sec-head">
+      <div class="eyebrow">价格说明</div>
+      <h2 class="serif">每次用多少积分，提前说清楚</h2>
+      <p>1 元 = 100 积分。排盘免费。需要智能解读时，再按次使用积分。</p>
+    </div>
+    <div class="price-rules" id="priceRules"></div>
+    <p class="price-note" id="priceStatus" role="status">正在读取价格…</p>
+    <button class="btn btn-glass price-retry" id="priceRetry" type="button" hidden>重新读取</button>
+    <div id="priceDetails" hidden>
+      <p class="price-note" id="priceRewards"></p>
+      <h3 class="price-title serif">购买积分</h3>
+      <div class="price-packs" id="pricePacks"></div>
+      <details>
+        <summary>查看开通更多解读模型的价格</summary>
+        <div id="priceModels"></div>
+      </details>
+      <p class="price-note">下载墨荆并登录后，可以在软件内购买积分。所显示的价格就是实际付款金额。</p>
+    </div>
+  </section>
+  <script>
+  (function(){
+    var el=function(id){return document.getElementById(id);};
+    function clear(node){while(node.firstChild)node.removeChild(node.firstChild);}
+    function add(parent,tag,cls,text){var n=document.createElement(tag);if(cls)n.className=cls;n.textContent=String(text);parent.appendChild(n);return n;}
+    function money(v){return Number(v)+' 元';}
+    function cost(v){return Number(v)===0?'免费':Number(v)+' 积分';}
+    function card(parent,title,main,desc){var c=add(parent,'article','price-item','');add(c,'h3','',title);add(c,'p','price-main',main);if(desc)add(c,'p','',desc);}
+    function active(p){return p && p.enabled!==false;}
+    var busy=false;
+    function load(){
+      if(busy)return;busy=true;
+      el('priceRetry').hidden=true;
+      var base=(location.hostname==='shushu.cyou'||location.hostname==='www.shushu.cyou')?'':'https://shushu.cyou';
+      fetch(base+'/api/app/remote-config',{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('read');return r.json();}).then(function(d){
+        if(!d.pricing||!d.pricing.pointRules||!Array.isArray(d.purchasePackages))throw new Error('missing');
+        var p=d.pricing.pointRules, rules=el('priceRules'), packs=el('pricePacks'), models=el('priceModels');
+        clear(rules);clear(packs);clear(models);
+        card(rules,'排盘',cost(p.chart),'');
+        card(rules,'不联网解读',cost(p.local),'');
+        card(rules,'快速解读',cost(p.quick),'验证邮箱后 '+p.verifiedQuick+' 积分');
+        card(rules,'完整解读',cost(p.full),'验证邮箱后 '+p.verifiedFull+' 积分');
+        var note='新注册送 '+p.defaultPoints+' 积分，每天签到送 '+p.checkin+' 积分，邀请好友成功后双方各得 '+p.referralBonus+' 积分。音乐搜索每次 '+p.musicSearchCost+' 积分。';
+        if(Number(p.ziweiSurcharge)===1&&Number(p.hemingSurcharge)===1)note+='紫微斗数和两人合盘不加价。';
+        el('priceRewards').textContent=note;
+        d.purchasePackages.filter(active).forEach(function(x){card(packs,x.title,money(x.price),x.desc||'');});
+        (d.modelGroupPackages||[]).filter(active).forEach(function(x){var row=add(models,'div','price-model','');add(row,'span','',x.title.replace('模型群组','模型').replace('国模四组','国产模型四组'));add(row,'strong','',money(x.price));});
+        el('priceStatus').textContent='';
+        el('priceDetails').hidden=false;
+      }).catch(function(){
+        el('priceStatus').textContent='暂时没有读到价格，请检查网络后重试。';
+        el('priceDetails').hidden=true;
+        clear(el('priceRules'));
+        el('priceRetry').hidden=false;
+      }).then(function(){busy=false;});
+    }
+    el('priceRetry').addEventListener('click',load);
+    load();
+  })();
+  </script>
+
+  <!-- 底部收口 CTA -->
+  <section class="container reveal" style="padding-top:24px">
+    <div class="cta-band">
+      <h2 class="serif">准备好体验墨荆了吗？</h2>
+      <p>到下载页获取最新版本，按照说明就能安装。你也可以先在网页上免费试一试。</p>
+      <div class="hero-cta" style="margin-bottom:0">
+        <a class="btn btn-primary btn-lg" href="/download.html">前往下载页 →</a>
+        <a class="btn btn-glass btn-lg" href="/lite">在网上体验</a>
+      </div>
+    </div>
+  </section>
 </main>
 
-<footer class="foot">
-  <span>© 2026 MOJING STUDIO</span>
-  <span>页面 2026.12.24.2 · INK · GOLD</span>
+<footer>
+  <div class="foot-links">
+    <a href="/">官网首页</a>
+    <a href="/download.html">下载墨荆</a>
+    <a href="/lite">网上免费体验</a>
+    <a href="mailto:support@shushu.cyou">联系我们</a>
+  </div>
+  <p>墨荆（Mojing） · 这里的内容仅供娱乐和了解传统文化，不能代替医生、律师或理财方面的专业建议。</p>
 </footer>
-
-<noscript>
-  <style>
-    .brand,.foot{opacity:1 !important;animation:none !important;}
-    .skip{display:none;}
-    .hero{pointer-events:auto;}
-    .hero-inner > *{opacity:1 !important;transform:none !important;filter:none !important;}
-    .seal{opacity:.92 !important;transform:rotate(4deg) !important;}
-  </style>
-</noscript>
 
 <script>
 (function(){
   'use strict';
-  var canvas=document.getElementById('stage');
-  var ctx=canvas.getContext('2d');
-  var skipBtn=document.getElementById('skip');
-  var reduce=window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // Top nav solidify on scroll
+  var nav = document.getElementById('topNav');
+  function onScroll(){ if(nav) nav.classList.toggle('scrolled', window.scrollY > 18); }
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
 
-  var D_REVEAL=3.15;   // 文字与按钮开始显现
-  var D_END=4.35;      // 开场动画结束，停在最终画面
-  var W=0,H=0,DPR=1,CX=0,CY=0,UNIT=0,R=0;
-  var startTime=null, revealed=false, finished=false, raf=0;
-
-  /* 固定种子，保证每次开场星屑与墨韵位置稳定 */
-  function seeded(seed){
-    var a=seed>>>0;
-    return function(){
-      a+=0x6D2B79F5;
-      var t=a;
-      t=Math.imul(t^t>>>15,t|1);
-      t^=t+Math.imul(t^t>>>7,t|61);
-      return ((t^t>>>14)>>>0)/4294967296;
-    };
+  // Theme toggle
+  var tBtn = document.getElementById('themeToggle');
+  function syncTheme(){
+    var isLight = document.documentElement.getAttribute('data-theme') === 'light';
+    if(tBtn){
+      tBtn.textContent = isLight ? '☾ 深色' : '☀ 浅色';
+      tBtn.setAttribute('aria-label', isLight ? '切换为墨韵深色主题' : '切换为宣纸浅色主题');
+    }
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if(meta) meta.setAttribute('content', isLight ? '#F5F1E8' : '#0F0B08');
   }
-  var rnd=seeded(20261219);
-  var stars=[];
-  for(var i=0;i<118;i++){
-    stars.push({
-      x:rnd(), y:rnd(),
-      r:0.45+rnd()*1.35,
-      a:0.18+rnd()*0.58,
-      v:0.006+rnd()*0.018,
-      sway:4+rnd()*18,
-      ph:rnd()*Math.PI*2,
-      tw:0.5+rnd()*1.4,
-      delay:rnd()*1.5
+  syncTheme();
+  if(tBtn) tBtn.addEventListener('click', function(){
+    var next = document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', next);
+    try{ localStorage.setItem('mojing-theme', next); }catch(e){}
+    syncTheme();
+  });
+
+  // Interactive Phone Showcase Tabs
+  var copyMap = {
+    ziwei: {
+      screen: '紫微斗数 · 性格与运势',
+      h: '命盘清楚好懂，新手也不迷路',
+      p: '专门按手机屏幕设计，内容分区清楚。点一下想看的部分，就能看到简单的解释。',
+      bullets: [
+        '输入一次出生时间，就能查看多种命盘',
+        '可以切换深色或浅色背景',
+        '自动调整画面效果，让手机运行更流畅'
+      ]
+    },
+    bazi: {
+      screen: '八字分析',
+      h: '八字分析结果，一眼看懂',
+      p: '根据你的出生年月日时自动计算，展示金、木、水、火、土的分布，以及近几年的运势，还可以和紫微命盘一起比较。',
+      bullets: [
+        '支持公历、农历和闰月，自动按出生地调整时间',
+        '用图显示五行各占多少，一目了然',
+        '出生信息只保存在你的设备上，可随时查看亲友的命盘'
+      ]
+    },
+    ai: {
+      screen: '智能解读 · 综合分析',
+      h: '听得懂的白话解读，还能继续追问',
+      p: '根据你的命盘来解释，不会自动扣除积分。看完后，还可以继续询问工作、感情和近期运势。',
+      bullets: [
+        '点击按钮才开始解读，消耗积分提前写清楚',
+        '可以选择简短解读或详细解读',
+        '每日签到可领积分，网页版也能免费体验 1 次'
+      ]
+    }
+  };
+  var tabs = document.querySelectorAll('.showcase-tab');
+  tabs.forEach(function(tab){
+    tab.addEventListener('click', function(){
+      var key = tab.getAttribute('data-mock');
+      tabs.forEach(function(b){
+        var on = b === tab;
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
+      document.querySelectorAll('.mock-panel').forEach(function(p){
+        p.classList.toggle('active', p.getAttribute('data-panel') === key);
+      });
+      var d = copyMap[key];
+      if(d){
+        document.getElementById('mockScreenTitle').textContent = d.screen;
+        document.getElementById('mockHeading').textContent = d.h;
+        document.getElementById('mockDesc').textContent = d.p;
+        document.getElementById('mockBullets').innerHTML = d.bullets.map(function(txt){
+          return '<li><span class="check-dot">✓</span><span>' + txt + '</span></li>';
+        }).join('');
+      }
     });
-  }
-  var blobs=[
-    {col:'217,184,119', ang:0.35, dist:0.20, r:0.58, a:0.15, dir:1,  sy:0.15},
-    {col:'168,98,67',   ang:2.45, dist:0.23, r:0.50, a:0.12, dir:-1, sy:0.19},
-    {col:'62,114,95',   ang:4.30, dist:0.24, r:0.52, a:0.11, dir:1,  sy:0.16},
-    {col:'178,118,110', ang:5.75, dist:0.17, r:0.42, a:0.08, dir:-1, sy:0.13}
-  ];
+  });
 
-  function clamp01(v){ return v<0?0:(v>1?1:v); }
-  function smooth(a,b,v){ var x=clamp01((v-a)/(b-a)); return x*x*(3-2*x); }
-  function easeOutCubic(x){ x=clamp01(x); return 1-Math.pow(1-x,3); }
-  function easeInOutCubic(x){ x=clamp01(x); return x<0.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2; }
-
-  function resize(){
-    DPR=Math.min(window.devicePixelRatio||1,2);
-    W=window.innerWidth; H=window.innerHeight;
-    canvas.width=Math.round(W*DPR); canvas.height=Math.round(H*DPR);
-    canvas.style.width=W+'px'; canvas.style.height=H+'px';
-    ctx.setTransform(DPR,0,0,DPR,0,0);
-    CX=W/2; CY=H/2;
-    UNIT=Math.min(W,H);
-    R=Math.min(UNIT*0.36,310);
-    if(finished){ drawFrame(D_END,true); }
-  }
-
-  function reveal(){
-    if(revealed) return;
-    revealed=true;
-    document.body.classList.add('revealed');
-  }
-
-  function drawBackground(){
-    var g=ctx.createRadialGradient(CX,CY*0.95,0,CX,CY,Math.max(W,H)*0.78);
-    g.addColorStop(0,'#1B1209');
-    g.addColorStop(0.42,'#100A07');
-    g.addColorStop(1,'#060403');
-    ctx.fillStyle=g;
-    ctx.fillRect(0,0,W,H);
-  }
-
-  function drawInkClouds(t){
-    var grow=smooth(0.05,2.35,t);
-    var fadeIn=smooth(0,0.75,t);
-    ctx.save();
-    ctx.globalCompositeOperation='lighter';
-    for(var i=0;i<blobs.length;i++){
-      var b=blobs[i];
-      var ang=b.ang + t*0.16*b.dir;
-      var x=CX+Math.cos(ang)*UNIT*b.dist*(0.35+0.65*grow);
-      var y=CY+Math.sin(ang*1.12)*UNIT*b.sy*(0.4+0.6*grow);
-      var rad=UNIT*b.r*(0.42+0.58*grow);
-      if(rad<2) continue;
-      var g=ctx.createRadialGradient(x,y,0,x,y,rad);
-      var al=b.a*fadeIn*(0.72+0.28*Math.sin(t*0.55+i*1.7));
-      g.addColorStop(0,'rgba('+b.col+','+al.toFixed(4)+')');
-      g.addColorStop(0.48,'rgba('+b.col+','+(al*0.42).toFixed(4)+')');
-      g.addColorStop(1,'rgba('+b.col+',0)');
-      ctx.fillStyle=g;
-      ctx.beginPath(); ctx.arc(x,y,rad,0,Math.PI*2); ctx.fill();
-    }
-    /* 中心暖光 */
-    var centerGlow=smooth(0.2,2.6,t)*(0.7+0.3*Math.sin(t*0.8));
-    var cg=ctx.createRadialGradient(CX,CY,0,CX,CY,R*1.7);
-    cg.addColorStop(0,'rgba(224,188,123,'+(0.10*centerGlow).toFixed(4)+')');
-    cg.addColorStop(0.55,'rgba(180,126,72,'+(0.045*centerGlow).toFixed(4)+')');
-    cg.addColorStop(1,'rgba(120,80,40,0)');
-    ctx.fillStyle=cg;
-    ctx.beginPath(); ctx.arc(CX,CY,R*1.7,0,Math.PI*2); ctx.fill();
-    ctx.restore();
-  }
-
-  function drawOrbits(t){
-    var appear=smooth(0.45,2.4,t);
-    if(appear<=0) return;
-    ctx.save();
-    ctx.translate(CX,CY);
-    ctx.globalCompositeOperation='lighter';
-    var rings=[
-      {rx:R*1.46,ry:R*0.60,rot:0.42+t*0.035,a:0.13},
-      {rx:R*1.30,ry:R*0.48,rot:-0.55-t*0.028,a:0.10},
-      {rx:R*1.10,ry:R*0.86,rot:1.05+t*0.022,a:0.075}
-    ];
-    for(var i=0;i<rings.length;i++){
-      var o=rings[i];
-      ctx.save();
-      ctx.rotate(o.rot);
-      ctx.beginPath();
-      ctx.ellipse(0,0,o.rx,o.ry,0,0,Math.PI*2);
-      ctx.strokeStyle='rgba(221,190,128,'+(o.a*appear).toFixed(4)+')';
-      ctx.lineWidth=0.85;
-      ctx.stroke();
-      /* 沿轨道的一颗小光点 */
-      var da=t*0.5*(i%2?-1:1)+i*2.1;
-      var px=Math.cos(da)*o.rx, py=Math.sin(da)*o.ry;
-      var dotR=i===0?2.1:1.5;
-      ctx.beginPath(); ctx.arc(px,py,dotR*3.4,0,Math.PI*2);
-      ctx.fillStyle='rgba(233,205,151,'+(0.10*appear).toFixed(4)+')';
-      ctx.fill();
-      ctx.beginPath(); ctx.arc(px,py,dotR,0,Math.PI*2);
-      ctx.fillStyle='rgba(255,236,196,'+(0.62*appear).toFixed(4)+')';
-      ctx.fill();
-      ctx.restore();
-    }
-    ctx.restore();
-  }
-
-  function drawRibbons(t){
-    var appear=smooth(0.35,2.2,t);
-    if(appear<=0) return;
-    ctx.save();
-    ctx.translate(CX,CY);
-    ctx.globalCompositeOperation='lighter';
-    for(var i=0;i<3;i++){
-      var rot=t*0.06*(i%2?-1:1)+i*0.9;
-      ctx.save();
-      ctx.rotate(rot);
-      ctx.beginPath();
-      var rr=R*(1.0+i*0.19);
-      ctx.moveTo(-rr*1.25, R*0.18*Math.sin(t*0.5+i));
-      ctx.bezierCurveTo(-rr*0.4, -rr*0.55, rr*0.35, rr*0.60, rr*1.22, -R*0.10*Math.cos(t*0.42+i));
-      var grad=ctx.createLinearGradient(-rr*1.2,0,rr*1.2,0);
-      grad.addColorStop(0,'rgba(200,169,106,0)');
-      grad.addColorStop(0.28,'rgba(231,201,144,'+(0.16*appear).toFixed(4)+')');
-      grad.addColorStop(0.68,'rgba(210,170,105,'+(0.23*appear).toFixed(4)+')');
-      grad.addColorStop(1,'rgba(200,169,106,0)');
-      ctx.strokeStyle=grad;
-      ctx.lineWidth=(0.9+i*0.25)*3.2;
-      ctx.globalAlpha=0.22;
-      ctx.stroke();
-      ctx.globalAlpha=1;
-      ctx.lineWidth=0.9+i*0.25;
-      ctx.stroke();
-      ctx.restore();
-    }
-    ctx.restore();
-  }
-
-  function drawRing(t){
-    var ringIn=smooth(0.28,1.0,t);
-    if(ringIn<=0) return;
-    var drawP=easeOutCubic(clamp01((t-0.45)/1.95));
-
-    ctx.save();
-    ctx.translate(CX,CY);
-    ctx.globalCompositeOperation='lighter';
-
-    /* 极淡的外围细圆：指引整体轮廓 */
-    ctx.beginPath(); ctx.arc(0,0,R,0,Math.PI*2);
-    ctx.strokeStyle='rgba(200,169,106,'+(0.16*ringIn).toFixed(4)+')';
-    ctx.lineWidth=0.8;
-    ctx.stroke();
-
-    /* 内圈同心细线（逐层出现） */
-    var circles=[0.86,0.70];
-    for(var c=0;c<circles.length;c++){
-      var cp=easeOutCubic(clamp01((t-0.65-c*0.22)/1.7));
-      if(cp<=0) continue;
-      ctx.beginPath();
-      ctx.arc(0,0,R*circles[c], -Math.PI/2, -Math.PI/2+Math.PI*2*cp);
-      ctx.strokeStyle='rgba(200,169,106,'+((0.20-c*0.04)*ringIn).toFixed(4)+')';
-      ctx.lineWidth=0.75;
-      ctx.stroke();
-    }
-
-    /* 罗盘刻度：72 格，主刻度每 6 格加长；随开场缓慢转动 */
-    var tickRot=-Math.PI/2 + t*0.055;
-    var ticks=72;
-    for(var k=0;k<ticks;k++){
-      var seq=k/ticks;
-      if(seq>drawP*1.08) continue;
-      var major=(k%6===0);
-      var mid=(k%3===0);
-      var ang=tickRot+k/ticks*Math.PI*2;
-      var r1=R*(major?0.895:0.925);
-      var r2=R*(major?0.955:0.948);
-      ctx.beginPath();
-      ctx.moveTo(Math.cos(ang)*r1,Math.sin(ang)*r1);
-      ctx.lineTo(Math.cos(ang)*r2,Math.sin(ang)*r2);
-      ctx.strokeStyle='rgba(224,194,134,'+((major?0.54:mid?0.34:0.22)*ringIn).toFixed(4)+')';
-      ctx.lineWidth=major?1.2:0.7;
-      ctx.stroke();
-    }
-
-    /* 旋转虚线弧：三层弧段 */
-    var dashRot=t*0.11;
-    ctx.save();
-    ctx.rotate(dashRot);
-    ctx.setLineDash([2.2, 11]);
-    ctx.lineWidth=1.1;
-    ctx.strokeStyle='rgba(216,183,120,'+(0.34*ringIn).toFixed(4)+')';
-    for(var s=0;s<3;s++){
-      ctx.beginPath();
-      ctx.arc(0,0,R*0.78, s*Math.PI*2/3, s*Math.PI*2/3+Math.PI*0.46);
-      ctx.stroke();
-    }
-    ctx.restore();
-    ctx.setLineDash([]);
-
-    /* 四个方位菱形标记，慢速反向旋转 */
-    var diaRot=-t*0.045;
-    for(var d=0;d<4;d++){
-      var da=diaRot+d*Math.PI/2;
-      var dx=Math.cos(da)*R*0.92, dy=Math.sin(da)*R*0.92;
-      ctx.save();
-      ctx.translate(dx,dy); ctx.rotate(da+Math.PI/4);
-      var sz=(d%2===0?3.6:2.7)*(R/260*0.35+0.65);
-      ctx.fillStyle='rgba(244,220,171,'+((d%2===0?0.10:0.07)*ringIn).toFixed(4)+')';
-      ctx.fillRect(-sz*1.2,-sz*1.2,sz*2.4,sz*2.4);
-      ctx.fillStyle='rgba(244,220,171,'+((d%2===0?0.72:0.48)*ringIn).toFixed(4)+')';
-      ctx.fillRect(-sz/2,-sz/2,sz,sz);
-      ctx.restore();
-    }
-
-    /* 主笔：一笔金环（宽度与透明度随进度变化，收笔留白） */
-    if(drawP>0){
-      var total=Math.PI*2*0.90;
-      var segs=120;
-      var startA=-Math.PI/2-0.18;
-      var glowEnd=startA+total*drawP;
-      /* 柔和外晕：两笔宽弧代替逐段阴影，移动端也保持顺滑 */
-      ctx.beginPath(); ctx.arc(0,0,R*0.955,startA,glowEnd);
-      ctx.strokeStyle='rgba(217,184,119,'+(0.055*ringIn).toFixed(4)+')';
-      ctx.lineWidth=22*(R/280*0.42+0.58);
-      ctx.stroke();
-      ctx.beginPath(); ctx.arc(0,0,R*0.955,startA,glowEnd);
-      ctx.strokeStyle='rgba(226,194,134,'+(0.12*ringIn).toFixed(4)+')';
-      ctx.lineWidth=11*(R/280*0.42+0.58);
-      ctx.stroke();
-      for(var j=0;j<segs;j++){
-        var p0=j/segs, p1=(j+1)/segs;
-        if(p1>drawP) break;
-        var a0=startA+total*p0, a1=startA+total*p1+0.005;
-        var taper=Math.pow(Math.sin(Math.PI*clamp01(p0*0.94+0.03)),0.55);
-        var w=(1.1+4.6*taper)*(R/280*0.42+0.58);
-        var pa=easeInOutCubic(p0);
-        var alpha=taper*(0.35+0.58*pa)*ringIn;
-        ctx.beginPath();
-        ctx.arc(0,0,R*0.955,a0,a1);
-        ctx.strokeStyle='rgba('+(236+pa*14|0)+','+(203+pa*16|0)+',146,'+alpha.toFixed(4)+')';
-        ctx.lineWidth=w;
-        ctx.lineCap='round';
-        ctx.stroke();
-      }
-    }
-
-    /* 起笔金墨滴落与扩散涟漪 */
-    var dropP=clamp01((t-0.15)/1.55);
-    if(dropP>0 && dropP<1){
-      var pulse=easeOutCubic(dropP);
-      var pr=R*(0.12+0.98*pulse);
-      ctx.beginPath();
-      ctx.arc(0,0,pr,0,Math.PI*2);
-      ctx.strokeStyle='rgba(241,217,168,'+((1-dropP)*0.09).toFixed(4)+')';
-      ctx.lineWidth=9;
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(0,0,pr,0,Math.PI*2);
-      ctx.strokeStyle='rgba(241,217,168,'+((1-dropP)*0.30).toFixed(4)+')';
-      ctx.lineWidth=1.1;
-      ctx.stroke();
-    }
-    ctx.restore();
-  }
-
-  function drawStars(t){
-    ctx.save();
-    ctx.globalCompositeOperation='lighter';
-    for(var i=0;i<stars.length;i++){
-      var s=stars[i];
-      var ap=smooth(s.delay, s.delay+1.15, t);
-      if(ap<=0) continue;
-      var yy=(s.y - t*s.v*0.55)%1; if(yy<0) yy+=1;
-      var x=s.x*W + Math.sin(t*0.42+s.ph)*s.sway*(0.4+0.6*ap);
-      var y=yy*H + Math.cos(t*0.33+s.ph)*4;
-      var tw=0.55+0.45*Math.sin(t*s.tw*1.65+s.ph);
-      var al=s.a*ap*tw;
-      if(s.r>1.25){
-        ctx.beginPath();
-        ctx.arc(x,y,s.r*3.0,0,Math.PI*2);
-        ctx.fillStyle='rgba(241,217,168,'+(al*0.16).toFixed(4)+')';
-        ctx.fill();
-      }
-      ctx.beginPath();
-      ctx.arc(x,y,s.r*(0.65+0.35*ap),0,Math.PI*2);
-      ctx.fillStyle='rgba(241,217,168,'+al.toFixed(4)+')';
-      ctx.fill();
-    }
-    ctx.restore();
-  }
-
-  function drawVignette(t){
-    var a=smooth(0,1.2,t)*0.26;
-    var g=ctx.createRadialGradient(CX,CY,Math.min(W,H)*0.16,CX,CY,Math.max(W,H)*0.72);
-    g.addColorStop(0,'rgba(0,0,0,0)');
-    g.addColorStop(1,'rgba(0,0,0,'+a.toFixed(4)+')');
-    ctx.fillStyle=g;
-    ctx.fillRect(0,0,W,H);
-  }
-
-  function drawFrame(t, final){
-    if(!W||!H) return;
-    ctx.setTransform(DPR,0,0,DPR,0,0);
-    ctx.clearRect(0,0,W,H);
-    drawBackground();
-    var tt=final?D_END:t;
-    drawInkClouds(tt);
-    drawOrbits(tt);
-    drawRibbons(tt);
-    drawStars(tt);
-    drawRing(tt);
-    drawVignette(tt);
-    if(final || t>=D_REVEAL) reveal();
-  }
-
-  function finish(){
-    if(finished) return;
-    finished=true;
-    cancelAnimationFrame(raf);
-    if(!W||!H) resize();
-    drawFrame(D_END,true);
-    reveal();
-  }
-
-  function tick(now){
-    if(finished) return;
-    if(startTime===null) startTime=now;
-    var t=(now-startTime)/1000;
-    if(t>=D_REVEAL) reveal();
-    if(t>=D_END){ finish(); return; }
-    drawFrame(t,false);
-    raf=requestAnimationFrame(tick);
-  }
-
-  skipBtn.addEventListener('click',finish);
-  window.addEventListener('resize',resize,{passive:true});
-  window.addEventListener('orientationchange',function(){ setTimeout(resize,120); },{passive:true});
-
-  resize();
-  if(reduce){
-    finish();
-  }else{
-    raf=requestAnimationFrame(tick);
+  // Gentle scroll reveal
+  var reveals = document.querySelectorAll('.reveal');
+  if('IntersectionObserver' in window){
+    var io = new IntersectionObserver(function(entries){
+      entries.forEach(function(e){
+        if(e.isIntersecting){ e.target.classList.add('in'); io.unobserve(e.target); }
+      });
+    }, { threshold: 0.08 });
+    reveals.forEach(function(el){ io.observe(el); });
+  } else {
+    reveals.forEach(function(el){ el.classList.add('in'); });
   }
 })();
 </script>

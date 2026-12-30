@@ -7,6 +7,10 @@ library;
 import 'package:flutter/material.dart';
 
 import '../data/model_tiers.dart';
+import '../state/remote_config.dart';
+import '../state/ux_copy.dart';
+import '../widgets/onboarding_tip.dart';
+import '../widgets/remote_announcements.dart';
 import '../design/tokens.dart';
 import '../remote/ai_api.dart';
 import '../state/app_state.dart';
@@ -14,6 +18,7 @@ import '../widgets/model_picker.dart';
 import '../widgets/page_shell.dart';
 import '../widgets/states.dart';
 import '../widgets/surface.dart';
+import 'model_group_purchase_page.dart';
 
 class ModelIntroPage extends StatefulWidget {
   const ModelIntroPage({super.key});
@@ -36,7 +41,9 @@ class _ModelIntroPageState extends State<ModelIntroPage> {
     return MjPageShell(
       title: '模型介绍',
       subtitle: '七档分组 · 各有所长',
-      child: FutureBuilder<List<AiModel>>(
+      child: ListenableBuilder(
+        listenable: RemoteConfigService.instance,
+        builder: (context, _) => FutureBuilder<List<AiModel>>(
         future: _future ?? const AiApi().models(),
         builder: (context, snap) {
           final online = snap.data ?? const <AiModel>[];
@@ -47,6 +54,11 @@ class _ModelIntroPageState extends State<ModelIntroPage> {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              MjOnboardingTip(
+                hintKey: 'model_intro_first',
+                title: '新手选模型小建议',
+                body: MjUxCopy.modelIntroTip,
+              ),
               // 卷首
               MjPaperCard(
                 padding: const EdgeInsets.all(MjGrid.s5),
@@ -64,7 +76,7 @@ class _ModelIntroPageState extends State<ModelIntroPage> {
                     ),
                     const SizedBox(height: MjGrid.s2),
                     Text(
-                      '一炉七档，各司其长',
+                      RemoteConfigService.instance.config.introTitle,
                       style: TextStyle(
                         fontFamily: MjFont.serif,
                         fontSize: 24,
@@ -75,9 +87,7 @@ class _ModelIntroPageState extends State<ModelIntroPage> {
                     ),
                     const SizedBox(height: MjGrid.s3),
                     Text(
-                      '墨荆的解读由多家大模型共同支撑。默认「✦ 智能」会在后台自动换源、'
-                      '优先调度最稳的一条线；你也可以按需点名某个模型，换一种笔法看同一张盘。'
-                      '档位只说明它适合什么，不改模型的思考强度，也不影响积分价格。',
+                      RemoteConfigService.instance.config.introBody,
                       style: TextStyle(
                         fontFamily: MjFont.sans,
                         fontSize: 12.5,
@@ -89,12 +99,12 @@ class _ModelIntroPageState extends State<ModelIntroPage> {
                     Row(
                       children: [
                         _Stat(
-                          value: '${kModelTiers.length}',
+                          value: '${RemoteConfigService.instance.config.modelTiers.length}',
                           label: '档位',
                         ),
                         _Stat(
                           value: online.isEmpty
-                              ? '${kModelTiers.fold<int>(0, (n, t) => n + t.labels.length)}'
+                              ? '${RemoteConfigService.instance.config.modelTiers.fold<int>(0, (n, t) => n + t.labels.length)}'
                               : '${onlineLabels.length}',
                           label: '可选模型',
                         ),
@@ -109,32 +119,15 @@ class _ModelIntroPageState extends State<ModelIntroPage> {
               // 怎么选
               const MjSectionTitle(index: '选', title: '怎么选'),
               const SizedBox(height: MjGrid.s3),
-              const _HowTo(
-                seal: '快',
-                title: '只想快速听个大概',
-                body: '选「轻羽」或直接用「智能」——短问短答，几秒出字，不拖泥带水。',
-              ),
-              const _HowTo(
-                seal: '常',
-                title: '日常排盘解读',
-                body: '「衡山」是日常主力：结构稳、术语准，看盘要点一次说清。',
-              ),
-              const _HowTo(
-                seal: '深',
-                title: '想把一张盘读透',
-                body: '「长河」写长文最见条理，「重岳」擅长复杂格局与多盘合参。',
-              ),
-              const _HowTo(
-                seal: '稳',
-                title: '高峰期限流 / 想要备用线',
-                body: '「磐石」是稳定替代通道；「汉风」的中文语感与古籍典故最贴切。',
-              ),
+              const MjRemoteAnnouncements(placement: 'modelIntro'),
+              for (final tip in RemoteConfigService.instance.config.howTo)
+                _HowTo(seal: tip.seal, title: tip.title, body: tip.body),
               const SizedBox(height: MjGrid.s5),
 
               // 七档
               const MjSectionTitle(index: '档', title: '七档速览'),
               const SizedBox(height: MjGrid.s3),
-              for (final tier in kModelTiers.where((t) =>
+              for (final tier in RemoteConfigService.instance.config.modelTiers.where((t) =>
                   onlineLabels.isEmpty ||
                   t.labels.any((l) => onlineLabels.contains(l.toLowerCase())))) ...[
                 _TierCard(tier: tier, onlineLabels: onlineLabels),
@@ -143,15 +136,26 @@ class _ModelIntroPageState extends State<ModelIntroPage> {
 
               const SizedBox(height: MjGrid.s2),
               const Center(child: ModelPickerButton()),
-              const SizedBox(height: MjGrid.s4),
-              const MjDisclaimer(
-                '模型清单由服务器统一下发与调度；单模型可能因上游限流临时不可用，'
-                '此时系统会自动切到稳定通道重试，不额外扣积分。',
+              const SizedBox(height: MjGrid.s3),
+              Center(
+                child: MjPillButton(
+                  label: '解锁更多模型群组',
+                  icon: Icons.workspace_premium_rounded,
+                  filled: false,
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const ModelGroupPurchasePage(),
+                    ),
+                  ),
+                ),
               ),
+              const SizedBox(height: MjGrid.s4),
+              MjDisclaimer(RemoteConfigService.instance.config.introDisclaimer),
               const SizedBox(height: MjGrid.s8),
             ],
           );
         },
+      ),
       ),
     );
   }

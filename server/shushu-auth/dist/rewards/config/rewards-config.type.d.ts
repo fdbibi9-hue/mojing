@@ -4,8 +4,6 @@ export type RewardsConfig = {
     referralBonus: number;
     quickInterpretCost: number;
     fullInterpretCost: number;
-    musicDownloadCost: number;
-    musicDownloadDailyLimit: number;
     bootstrapInviteCode?: string;
     timeZone: string;
 };

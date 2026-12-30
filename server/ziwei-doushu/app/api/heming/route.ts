@@ -1,10 +1,11 @@
+import { fullInterpretBlockedResponse } from '@/lib/ai/full-interpret-gate';
 /**
  * POST /api/heming — 两人合盘 AI 分析（薄控制器，分层架构 L4）
  */
 import { chartToPromptText } from '@/lib/ai/chart-brief';
 import { buildLocalReferences } from '@/lib/ai/refs';
 import { detectPatterns } from '@/lib/ziwei/patterns';
-import { guardAiPoints } from '@/lib/api/points-guard';
+import { withDeferredAiPoints } from '@/lib/api/points-settle';
 import { forbiddenModelResponse, isModelAllowedForGroups, resolveModelAccess } from '@/lib/ai/model-access';
 import { isTextModelAllowed } from '@/lib/ai/model-policy';
 import { sanitizeMessages } from '@/lib/ai/upstream';
@@ -161,9 +162,13 @@ export async function POST(req: Request): Promise<Response> {
   const rateBlock = aiRateGuardResponse();
   if (rateBlock) return rateBlock;
 
-  const fast = body.mode === 'fast';
-  const pointsBlocked = await guardAiPoints(req, fast ? 'quick' : 'full', 'heming');
-  if (pointsBlocked) return pointsBlocked;
+  const followUp = (body as { followUp?: boolean }).followUp === true || body.mode === 'followup';
+  const fast = !followUp && body.mode === 'fast';
+  if (!fast && !followUp) {
+    const blocked = await fullInterpretBlockedResponse('heming');
+    if (blocked) return blocked;
+  }
+  return withDeferredAiPoints(req, (fast || followUp) ? 'quick' : 'full', 'heming', async () => {
 
   const access = await resolveModelAccess(req);
   const groups = access.groups;
@@ -187,13 +192,14 @@ export async function POST(req: Request): Promise<Response> {
 
   return runTextInterpretation({
     mode: fast ? 'fast' : 'full',
+    followUp,
+    preferred: followUp ? (isTextModelAllowed(preferred) ? preferred : '') : preferred,
     groups,
-    preferred,
     systemPrompt: HEMING_SYSTEM_PROMPT,
     factsBlocks: [briefA, briefB],
-    question,
+    question: followUp ? '' : question,
     history,
-    defaultFastQuestion: '请只根据双方基础命盘信息做快速合盘要点：1 句关系核心基调 + 3 条短要点（相处优势/磨合点/经营建议），350～480 字内，不引用古籍。',
+    defaultFastQuestion: '请只根据双方基础命盘信息做快速合盘解读：不少于 1000 字（建议 1150～1350 字），1 段核心关系基调 + 5～6 个小节（性格需求差异、相处优势、磨合点、沟通与矛盾化解、长期经营建议），不引用未提供的古籍原句。',
     defaultFullQuestion: question || (history.length > 0 ? '请结合以上对话继续分析。' : '请对这两张命盘做一次完整的合盘分析：总体缘分定调、双方性格与需求、感情匹配度与互补、潜在矛盾点、相处与经营建议。按小节结构化输出，先结论后依据，并结合所给资料佐证。'),
     datasetLoadingMessage: '正在加载双方数据参考与本地资料…',
     metaExtra: { refs: emptyStats, v4: { injectedA: false, injectedB: false, loading: false } },
@@ -215,5 +221,6 @@ export async function POST(req: Request): Promise<Response> {
         meta: { refs: mergeStats(rA.stats, rB.stats), v4: { injectedA: !!v4A, injectedB: !!v4B, loading: false, prepMs: Date.now() - t0 } },
       };
     },
+  });
   });
 }

@@ -21,7 +21,8 @@ const MODEL_GROUP_DEFS = [
   { id: 'kimi', name: 'Kimi' },
   { id: 'mimo', name: 'Mimo' },
   { id: 'minimax', name: 'MiniMax' },
-  { id: 'other_cn', name: '其他国模' },
+  { id: 'stepfun', name: '阶跃星辰' },
+  { id: 'other_cn', name: '其他模型' },
 ];
 const MODEL_GROUP_IDS = MODEL_GROUP_DEFS.map((g) => g.id);
 const MODEL_CODE_GROUPS = {
@@ -30,6 +31,7 @@ const MODEL_CODE_GROUPS = {
   MODEL_KIMI: ['kimi'],
   MODEL_MIMO: ['mimo'],
   MODEL_MINIMAX: ['minimax'],
+  MODEL_STEPFUN: ['stepfun'],
   MODEL_GLM: ['glm'],
   MODEL_CHATGPT: ['chatgpt'],
   MODEL_GEMINI: ['gemini'],
@@ -39,7 +41,7 @@ const MODEL_CODE_GROUPS = {
   MODEL_GEMINI_CHATGPT: ['gemini', 'chatgpt'],
   MODEL_CN_FOUR: ['qwen', 'kimi', 'minimax', 'glm'],
   MODEL_FAMILY_FIVE: ['chatgpt', 'gemini', 'claude', 'kimi', 'qwen'],
-  MODEL_ALL_ACCESS: ['deepseek', 'glm', 'qwen', 'kimi', 'minimax', 'hunyuan', 'mimo', 'chatgpt', 'gemini', 'claude'],
+  MODEL_ALL_ACCESS: ['deepseek', 'glm', 'qwen', 'kimi', 'minimax', 'hunyuan', 'mimo', 'chatgpt', 'gemini', 'claude', 'stepfun'],
 };
 
 module.exports = function createFakaPoints({ run, proxyAdmin }) {
@@ -228,8 +230,8 @@ module.exports = function createFakaPoints({ run, proxyAdmin }) {
   async function getUserGroups(userId) {
     const uid = Number(userId);
     if (!Number.isInteger(uid) || uid <= 0) throw new Error('用户 ID 不合法');
-    const r = await run('sudo', ['-u', 'postgres', 'psql', '-d', 'shushu_auth', '-v', 'ON_ERROR_STOP=1', '-tAc',
-      `SELECT COALESCE(array_to_json("modelGroups"),'[]'::json) FROM public."user" WHERE id = ${uid} AND "deletedAt" IS NULL`], { timeout: 15000 });
+    const r = await run('psql', ['-h', process.env.AUTH_DB_HOST || '127.0.0.1', '-p', String(process.env.AUTH_DB_PORT || '15432'), '-U', process.env.AUTH_DB_USERNAME || 'shushu_auth', '-d', process.env.AUTH_DB_NAME || 'shushu_auth', '-v', 'ON_ERROR_STOP=1', '-tAc',
+      `SELECT COALESCE(array_to_json("modelGroups"),'[]'::json) FROM public."user" WHERE id = ${uid} AND "deletedAt" IS NULL`], { timeout: 15000, env: { ...process.env, PGPASSWORD: process.env.AUTH_DB_PASSWORD || '' } });
     if (r.err) throw new Error('读取用户模型群组失败：' + String(r.errOut || r.err.message || '').slice(0, 160));
     const text = String(r.out || '').trim();
     if (!text) return [];
@@ -247,8 +249,8 @@ module.exports = function createFakaPoints({ run, proxyAdmin }) {
     const uniq = [...new Set((groups || []).filter((g) => MODEL_GROUP_IDS.includes(g)))];
     const finalGroups = uniq.length ? uniq : ['deepseek'];
     const arrLit = 'ARRAY[' + finalGroups.map((g) => `'${g}'`).join(',') + ']::text[]';
-    const r = await run('sudo', ['-u', 'postgres', 'psql', '-d', 'shushu_auth', '-v', 'ON_ERROR_STOP=1', '-tAc',
-      `UPDATE public."user" SET "modelGroups" = ${arrLit} WHERE id = ${uid} AND "deletedAt" IS NULL RETURNING id`], { timeout: 15000 });
+    const r = await run('psql', ['-h', process.env.AUTH_DB_HOST || '127.0.0.1', '-p', String(process.env.AUTH_DB_PORT || '15432'), '-U', process.env.AUTH_DB_USERNAME || 'shushu_auth', '-d', process.env.AUTH_DB_NAME || 'shushu_auth', '-v', 'ON_ERROR_STOP=1', '-tAc',
+      `UPDATE public."user" SET "modelGroups" = ${arrLit} WHERE id = ${uid} AND "deletedAt" IS NULL RETURNING id`], { timeout: 15000, env: { ...process.env, PGPASSWORD: process.env.AUTH_DB_PASSWORD || '' } });
     if (r.err) throw new Error('保存用户模型群组失败：' + String(r.errOut || r.err.message || '').slice(0, 160));
     if (!String(r.out || '').trim()) throw new Error('用户不存在或已删除');
     return finalGroups;

@@ -1,8 +1,7 @@
-/// 术数专题资料 —— 对齐网页端 `/knowledge-datasets`。
+/// 典籍资料库 —— 完整收录 14 套结构化典籍（西玄 6 套 + 东玄 8 套）。
 ///
-/// 五套资料（八字 / 梅花 / 皇极 / 塔罗 / 面相手相）都由服务器提供，
-/// 客户端只调 `/api/knowledge/dataset?name=<id>`，落盘缓存 24 小时。
-/// 页面只做检索与原文展示，不在这里排盘、也不做命理推断。
+/// 通过 `/api/knowledge/dataset?list=1` 与 `?name=<id>&q=<关键词>` 读取与检索，
+/// 24 小时本机缓存兜底；页面只做阅读与检索，不在这里排盘或自动触发解读。
 library;
 
 import 'package:flutter/material.dart';
@@ -10,10 +9,8 @@ import 'package:flutter/material.dart';
 import '../design/tokens.dart';
 import '../remote/knowledge_api.dart';
 import '../widgets/page_shell.dart';
-import '../widgets/states.dart';
 import '../widgets/surface.dart';
 
-/// 归一化后的一条资料。
 class _Item {
   const _Item({
     required this.key,
@@ -42,10 +39,18 @@ String? _pageLabel(dynamic start, dynamic end) {
 
 List<_Item> _normalize(Map<String, dynamic> raw) {
   final out = <_Item>[];
-  final source = (raw['source'] ?? '资料库').toString();
+  final source = (raw['source'] ?? '典籍资料库').toString();
 
   final core = raw['core'];
-  if (core is List) {
+  if (core is String && core.trim().isNotEmpty) {
+    out.add(_Item(
+      key: 'core-str',
+      title: '本门总纲',
+      source: source,
+      text: core.trim(),
+      tag: '总纲',
+    ));
+  } else if (core is List) {
     for (var i = 0; i < core.length; i++) {
       final e = core[i];
       if (e is! Map) continue;
@@ -87,30 +92,26 @@ List<_Item> _normalize(Map<String, dynamic> raw) {
       if (text.isEmpty) continue;
       out.add(_Item(
         key: 'chunk-${c['id'] ?? i}',
-        title: (c['title'] ?? '原文').toString(),
+        title: (c['title'] ?? '典籍条文').toString(),
         source: (c['source'] ?? source).toString(),
         text: text,
-        tag: '原文',
+        tag: '条文',
         page: _pageLabel(c['page_start'], c['page_end']),
       ));
     }
   }
+
   return out;
 }
-
-String _shortSource(String source, [int max = 52]) =>
-    source.length <= max ? source : '${source.substring(0, max)}…';
 
 class DatasetPage extends StatefulWidget {
   const DatasetPage({
     super.key,
-    this.initialId = 'bazi',
+    this.initialId = 'tarot',
     this.onOpenRoute,
   });
 
   final String initialId;
-
-  /// 资料卡上的「去排盘」回调（route 形如 /bazi）。
   final void Function(String route)? onOpenRoute;
 
   @override
@@ -120,12 +121,14 @@ class DatasetPage extends StatefulWidget {
 class _DatasetPageState extends State<DatasetPage> {
   static const KnowledgeApi _api = KnowledgeApi();
 
+  List<DatasetMeta> _sets = kDatasetSets;
+  String _category = '全部';
   late String _setId = widget.initialId;
   final TextEditingController _query = TextEditingController();
 
-  Map<String, dynamic>? _raw;
   List<_Item> _items = const [];
   bool _loading = true;
+  bool _searching = false;
   String? _error;
   int _limit = 30;
   final Set<String> _open = {};
@@ -133,7 +136,12 @@ class _DatasetPageState extends State<DatasetPage> {
   @override
   void initState() {
     super.initState();
-    _load();
+    final initialMeta = kDatasetSets.firstWhere(
+      (e) => e.id == widget.initialId,
+      orElse: () => kDatasetSets.first,
+    );
+    _setId = initialMeta.id;
+    _loadCatalogAndDataset();
   }
 
   @override
@@ -142,40 +150,74 @@ class _DatasetPageState extends State<DatasetPage> {
     super.dispose();
   }
 
-  DatasetMeta get _meta =>
-      kDatasetSets.firstWhere((e) => e.id == _setId, orElse: () => kDatasetSets.first);
+  Future<void> _loadCatalogAndDataset() async {
+    _api.listDatasets().then((list) {
+      if (!mounted) return;
+      if (list.isNotEmpty) setState(() => _sets = list);
+    });
+    await _load();
+  }
 
-  Future<void> _load() async {
+  DatasetMeta get _meta =>
+      _sets.firstWhere((e) => e.id == _setId, orElse: () => _sets.first);
+
+  List<DatasetMeta> get _visibleSets {
+    if (_category == '全部') return _sets;
+    return _sets.where((e) => e.category == _category).toList();
+  }
+
+  Future<void> _load({bool forceRefresh = false, String? remoteQuery}) async {
     setState(() {
-      _loading = true;
+      if (remoteQuery != null) {
+        _searching = true;
+      } else {
+        _loading = true;
+        _items = const [];
+        _limit = 30;
+        _open.clear();
+      }
       _error = null;
-      _raw = null;
-      _items = const [];
-      _limit = 30;
-      _open.clear();
-      _query.clear();
     });
     try {
-      final payload = await _api.dataset(_setId);
+      final payload = await _api.dataset(
+        _setId,
+        forceRefresh: forceRefresh,
+        query: remoteQuery,
+      );
       if (!mounted) return;
       setState(() {
-        _raw = payload.raw;
         _items = _normalize(payload.raw);
         _loading = false;
+        _searching = false;
       });
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = '资料还没有连接上。请检查网络后重试。\n$e';
+        _error = '资料暂未连接成功，请检查网络后重试。\n$e';
         _loading = false;
+        _searching = false;
       });
     }
   }
 
   void _choose(String id) {
     if (id == _setId) return;
+    _query.clear();
     setState(() => _setId = id);
     _load();
+  }
+
+  void _switchCategory(String cat) {
+    if (cat == _category) return;
+    setState(() {
+      _category = cat;
+      final vis = _visibleSets;
+      if (vis.isNotEmpty && !vis.any((e) => e.id == _setId)) {
+        _setId = vis.first.id;
+        _query.clear();
+        _load();
+      }
+    });
   }
 
   List<_Item> get _filtered {
@@ -190,426 +232,419 @@ class _DatasetPageState extends State<DatasetPage> {
   @override
   Widget build(BuildContext context) {
     final meta = _meta;
+    final visibleSets = _visibleSets;
     final filtered = _filtered;
     final shown = filtered.take(_limit).toList();
-    final longText = TextStyle(
-      fontFamily: MjFont.sans,
-      fontSize: 12.5,
-      height: 1.95,
-      color: MjColors.textSecondary,
-    );
+    final westCount = _sets.where((e) => e.category == '西玄').length;
+    final eastCount = _sets.where((e) => e.category == '东玄').length;
 
     return MjPageShell(
-      title: '术数专题资料',
-      subtitle: 'KNOWLEDGE · ${meta.en}',
+      title: '典籍资料库',
+      subtitle: '${meta.category}典籍 · 知识库',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          GestureDetector(
-            onTap: () => Navigator.of(context).maybePop(),
-            child: Text(
-              '← 返回知识库',
-              style: TextStyle(
-                fontFamily: MjFont.sans,
-                fontSize: 11.5,
-                letterSpacing: 0.6,
-                color: MjColors.goldLine,
-              ),
-            ),
-          ),
-          const SizedBox(height: MjGrid.s3),
-
-          // 资料集封面
+          // ── 分类胶囊分段（全部 / 西玄 / 东玄） ──
           Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(MjGrid.s5),
+            padding: const EdgeInsets.all(4),
             decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [
-                  MjColors.goldLine.withValues(alpha: 0.14),
-                  MjColors.inkCard.withValues(alpha: 0.72),
-                ],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              borderRadius: BorderRadius.circular(MjRadius.inner),
+              color: MjColors.inkRaised,
+              borderRadius: BorderRadius.circular(MjRadius.pill),
               border: Border.all(
-                color: MjColors.goldLine.withValues(alpha: 0.28),
+                color: MjColors.goldLine.withValues(alpha: 0.22),
               ),
             ),
-            child: Stack(
+            child: Row(
               children: [
-                Positioned(
-                  right: -18,
-                  top: -30,
-                  child: Text(
-                    meta.icon ?? '书',
-                    style: TextStyle(
-                      fontFamily: MjFont.serif,
-                      fontSize: 112,
-                      height: 1,
-                      color: MjColors.goldLine.withValues(alpha: 0.08),
-                    ),
-                  ),
+                _CatPill(
+                  label: '全部 (${_sets.length})',
+                  active: _category == '全部',
+                  onTap: () => _switchCategory('全部'),
                 ),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'KNOWLEDGE · ${meta.en}',
-                      style: TextStyle(
-                        fontFamily: MjFont.mono,
-                        fontSize: 9,
-                        letterSpacing: 2.6,
-                        color: MjColors.goldLine,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      meta.name,
-                      style: TextStyle(
-                        fontFamily: MjFont.serif,
-                        fontSize: 24,
-                        height: 1.3,
-                        letterSpacing: 1.2,
-                        color: MjColors.textPrimary,
-                      ),
-                    ),
-                    if (meta.desc != null) ...[
-                      const SizedBox(height: MjGrid.s2),
-                      Text(
-                        meta.desc!,
-                        style: TextStyle(
-                          fontFamily: MjFont.sans,
-                          fontSize: 12,
-                          height: 1.85,
-                          color: MjColors.textSecondary,
-                        ),
-                      ),
-                    ],
-                    if (meta.tags.isNotEmpty) ...[
-                      const SizedBox(height: MjGrid.s3),
-                      Wrap(
-                        spacing: 5,
-                        runSpacing: 5,
-                        children: [
-                          for (final tag in meta.tags)
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 3,
-                              ),
-                              decoration: BoxDecoration(
-                                color: MjColors.goldLine.withValues(alpha: 0.08),
-                                borderRadius: BorderRadius.circular(MjRadius.pill),
-                                border: Border.all(
-                                  color: MjColors.goldLine.withValues(alpha: 0.3),
-                                ),
-                              ),
-                              child: Text(
-                                tag,
-                                style: TextStyle(
-                                  fontFamily: MjFont.sans,
-                                  fontSize: 9.5,
-                                  color: MjColors.goldLine,
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ],
-                    const SizedBox(height: MjGrid.s3),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            '来源：${_shortSource(meta.source ?? '资料库')}',
-                            style: TextStyle(
-                              fontFamily: MjFont.sans,
-                              fontSize: 10.5,
-                              height: 1.5,
-                              color: MjColors.textMuted,
-                            ),
-                          ),
-                        ),
-                        if (meta.route != null && widget.onOpenRoute != null)
-                          GestureDetector(
-                            onTap: () => widget.onOpenRoute!(meta.route!),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 5,
-                              ),
-                              decoration: BoxDecoration(
-                                color: MjColors.inkCard,
-                                borderRadius: BorderRadius.circular(MjRadius.pill),
-                                border: Border.all(
-                                  color: MjColors.goldLine.withValues(alpha: 0.3),
-                                ),
-                              ),
-                              child: Text(
-                                '${meta.routeLabel ?? '去使用'} →',
-                                style: TextStyle(
-                                  fontFamily: MjFont.sans,
-                                  fontSize: 11,
-                                  color: MjColors.goldLine,
-                                ),
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ],
+                _CatPill(
+                  label: '西玄 ($westCount)',
+                  active: _category == '西玄',
+                  onTap: () => _switchCategory('西玄'),
+                ),
+                _CatPill(
+                  label: '东玄 ($eastCount)',
+                  active: _category == '东玄',
+                  onTap: () => _switchCategory('东玄'),
                 ),
               ],
             ),
           ),
           const SizedBox(height: MjGrid.s3),
 
-          // 资料集切换
+          // ── 资料集选择器 ──
           Wrap(
-            spacing: 6,
-            runSpacing: 6,
+            spacing: MjGrid.s2,
+            runSpacing: MjGrid.s2,
             children: [
-              for (final set in kDatasetSets)
+              for (final s in visibleSets)
                 GestureDetector(
-                  onTap: () => _choose(set.id),
-                  child: Container(
+                  onTap: () => _choose(s.id),
+                  child: AnimatedContainer(
+                    duration: MjMotion.micro,
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 11,
-                      vertical: 7,
+                      horizontal: 12,
+                      vertical: 8,
                     ),
                     decoration: BoxDecoration(
-                      color: set.id == _setId
-                          ? MjColors.goldLine.withValues(alpha: 0.12)
-                          : MjColors.inkCard,
                       borderRadius: BorderRadius.circular(MjRadius.pill),
+                      color: s.id == _setId
+                          ? MjColors.goldBright
+                          : MjColors.inkCard,
                       border: Border.all(
-                        color: set.id == _setId
-                            ? MjColors.goldLine.withValues(alpha: 0.5)
-                            : MjColors.goldLine.withValues(alpha: 0.16),
+                        color: s.id == _setId
+                            ? MjColors.goldBright
+                            : MjColors.goldLine.withValues(alpha: 0.24),
                       ),
                     ),
-                    child: Text(
-                      '${set.icon ?? '书'} · '
-                      '${set.name.replaceAll('资料', '').replaceAll('古籍', '')}',
-                      style: TextStyle(
-                        fontFamily: MjFont.sans,
-                        fontSize: 11.5,
-                        color: set.id == _setId
-                            ? MjColors.goldBright
-                            : MjColors.textMuted,
-                      ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (s.icon != null) ...[
+                          Text(
+                            s.icon!,
+                            style: TextStyle(
+                              fontFamily: MjFont.serif,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: s.id == _setId
+                                  ? MjColors.textOnGold
+                                  : MjColors.goldBright,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                        ],
+                        Text(
+                          s.name,
+                          style: TextStyle(
+                            fontFamily: MjFont.sans,
+                            fontSize: 12,
+                            fontWeight: s.id == _setId
+                                ? FontWeight.w600
+                                : FontWeight.w400,
+                            color: s.id == _setId
+                                ? MjColors.textOnGold
+                                : MjColors.textPrimary,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
             ],
           ),
-          const SizedBox(height: MjGrid.s3),
+          const SizedBox(height: MjGrid.s4),
 
-          // 搜索
-          TextField(
-            controller: _query,
-            onChanged: (_) => setState(() => _limit = 30),
-            style: TextStyle(
-              fontFamily: MjFont.sans,
-              fontSize: 13,
-              color: MjColors.textPrimary,
-            ),
-            decoration: InputDecoration(
-              hintText: '搜篇名、宫位、牌名或原文关键词…',
-              hintStyle: TextStyle(
-                fontFamily: MjFont.sans,
-                fontSize: 12,
-                color: MjColors.textMuted,
-              ),
-              filled: true,
-              fillColor: MjColors.inkCard,
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: MjGrid.s3,
-                vertical: MjGrid.s3,
-              ),
-              suffixIcon: _query.text.isEmpty
-                  ? null
-                  : GestureDetector(
-                      onTap: () => setState(() {
-                        _query.clear();
-                        _limit = 30;
-                      }),
-                      child: Icon(
-                        Icons.close,
-                        size: 16,
-                        color: MjColors.textMuted,
+          // ── 当前资料集封面卡片 ──
+          MjPaperCard(
+            padding: const EdgeInsets.all(MjGrid.s5),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(MjRadius.pill),
+                        color: MjColors.goldLine.withValues(alpha: 0.14),
+                      ),
+                      child: Text(
+                        '${meta.category} · ${meta.en}',
+                        style: TextStyle(
+                          fontFamily: MjFont.mono,
+                          fontSize: 10,
+                          letterSpacing: 1.0,
+                          color: MjColors.goldBright,
+                        ),
                       ),
                     ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(MjRadius.inner),
-                borderSide: BorderSide(
-                  color: MjColors.goldLine.withValues(alpha: 0.2),
+                    const Spacer(),
+                    if (meta.route != null && widget.onOpenRoute != null)
+                      GestureDetector(
+                        onTap: () => widget.onOpenRoute!(meta.route!),
+                        child: Text(
+                          '${meta.routeLabel ?? '去排盘'} →',
+                          style: TextStyle(
+                            fontFamily: MjFont.sans,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                            color: MjColors.goldBright,
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(MjRadius.inner),
-                borderSide: BorderSide(color: MjColors.goldLine),
-              ),
+                const SizedBox(height: MjGrid.s2),
+                Text(
+                  meta.name,
+                  style: TextStyle(
+                    fontFamily: MjFont.serif,
+                    fontSize: 22,
+                    height: 1.25,
+                    color: MjColors.textPrimary,
+                  ),
+                ),
+                if (meta.source != null) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    '来源：${meta.source}',
+                    style: TextStyle(
+                      fontFamily: MjFont.sans,
+                      fontSize: 12,
+                      color: MjColors.goldLine,
+                    ),
+                  ),
+                ],
+                if (meta.desc != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    meta.desc!,
+                    style: TextStyle(
+                      fontFamily: MjFont.sans,
+                      fontSize: 13,
+                      height: 1.7,
+                      color: MjColors.textSecondary,
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: MjGrid.s4),
+
+          // ── 关键词搜索条（支持服务端检索） ──
           Row(
             children: [
-              Text(
-                _raw != null
-                    ? '共 ${_items.length} 条 · 当前 ${filtered.length} 条'
-                    : _loading
-                        ? '正在读取资料…'
-                        : '—',
-                style: TextStyle(
-                  fontFamily: MjFont.sans,
-                  fontSize: 10.5,
-                  color: MjColors.textMuted,
+              Expanded(
+                child: TextField(
+                  controller: _query,
+                  onChanged: (_) => setState(() {}),
+                  onSubmitted: (v) => _load(remoteQuery: v.trim().isEmpty ? null : v.trim()),
+                  style: TextStyle(
+                    fontFamily: MjFont.sans,
+                    fontSize: 13.5,
+                    color: MjColors.textPrimary,
+                  ),
+                  decoration: InputDecoration(
+                    hintText: '检索本套典籍关键词（回车直查完整库）',
+                    hintStyle: TextStyle(
+                      fontFamily: MjFont.sans,
+                      fontSize: 13,
+                      color: MjColors.textMuted,
+                    ),
+                    prefixIcon: Icon(
+                      Icons.search_rounded,
+                      size: 18,
+                      color: MjColors.textMuted,
+                    ),
+                    suffixIcon: _query.text.isEmpty
+                        ? null
+                        : IconButton(
+                            icon: Icon(
+                              Icons.close_rounded,
+                              size: 16,
+                              color: MjColors.textMuted,
+                            ),
+                            onPressed: () {
+                              _query.clear();
+                              _load();
+                            },
+                          ),
+                    filled: true,
+                    fillColor: MjColors.inkRaised,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(MjRadius.inner),
+                      borderSide: BorderSide(
+                        color: MjColors.goldLine.withValues(alpha: 0.22),
+                      ),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(MjRadius.inner),
+                      borderSide: BorderSide(
+                        color: MjColors.goldLine.withValues(alpha: 0.22),
+                      ),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(MjRadius.inner),
+                      borderSide: BorderSide(color: MjColors.goldBright),
+                    ),
+                  ),
                 ),
               ),
-              const Spacer(),
-              Text(
-                _query.text.trim().isEmpty ? '按原文顺序' : '按关键词筛选',
-                style: TextStyle(
-                  fontFamily: MjFont.sans,
-                  fontSize: 10.5,
-                  color: MjColors.textMuted,
-                ),
+              const SizedBox(width: MjGrid.s2),
+              MjPillButton(
+                label: _searching ? '检索中' : '搜索',
+                onPressed: _searching
+                    ? null
+                    : () => _load(
+                          remoteQuery: _query.text.trim().isEmpty
+                              ? null
+                              : _query.text.trim(),
+                        ),
               ),
             ],
           ),
-          const SizedBox(height: MjGrid.s3),
+          const SizedBox(height: MjGrid.s4),
 
           if (_loading)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: MjGrid.s10),
-              child: MjLoading(message: '正在连接资料库'),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: MjGrid.s6),
+              child: Center(
+                child: SizedBox(
+                  width: 24,
+                  height: 24,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: MjColors.goldBright,
+                  ),
+                ),
+              ),
             )
           else if (_error != null)
             MjPaperCard(
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     _error!,
-                    textAlign: TextAlign.center,
                     style: TextStyle(
                       fontFamily: MjFont.sans,
-                      fontSize: 12.5,
-                      height: 1.9,
-                      color: MjColors.textSecondary,
+                      fontSize: 13,
+                      height: 1.65,
+                      color: MjColors.error,
                     ),
                   ),
                   const SizedBox(height: MjGrid.s3),
-                  MjPillButton(label: '重试', onPressed: _load),
+                  MjPillButton(
+                    label: '重新加载',
+                        onPressed: () => _load(forceRefresh: true),
+                  ),
                 ],
               ),
             )
-          else
+          else if (shown.isEmpty)
             MjPaperCard(
-              padding: EdgeInsets.zero,
-              child: Column(
-                children: [
-                  if (shown.isEmpty)
-                    Padding(
-                      padding: EdgeInsets.symmetric(vertical: MjGrid.s8),
-                      child: Text(
-                        '没有匹配条目，换个关键词试试。',
-                        style: TextStyle(
-                          fontFamily: MjFont.sans,
-                          fontSize: 12,
-                          color: MjColors.textMuted,
-                        ),
-                      ),
-                    ),
-                  for (var i = 0; i < shown.length; i++) ...[
-                    _ItemTile(
-                      item: shown[i],
-                      open: _open.contains(shown[i].key),
-                      onToggle: () => setState(() {
-                        final key = shown[i].key;
-                        if (!_open.remove(key)) _open.add(key);
-                      }),
-                      textStyle: longText,
-                    ),
-                    if (i != shown.length - 1)
-                      const Padding(
-                        padding: EdgeInsets.symmetric(horizontal: MjGrid.s3),
-                        child: MjHairLine(opacity: 0.1),
-                      ),
-                  ],
-                  if (filtered.length > shown.length)
-                    GestureDetector(
-                      onTap: () => setState(() => _limit += 30),
-                      child: Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        decoration: BoxDecoration(
-                          border: Border(
-                            top: BorderSide(
-                              color: MjColors.goldLine.withValues(alpha: 0.14),
-                            ),
-                          ),
-                        ),
-                        child: Text(
-                          '继续加载 · 还有 ${filtered.length - shown.length} 条 ↓',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontFamily: MjFont.sans,
-                            fontSize: 12,
-                            letterSpacing: 0.8,
-                            color: MjColors.goldLine,
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
+              child: Text(
+                '当前筛选下没有匹配的条文，可以换一个关键词或清空搜索。',
+                style: TextStyle(
+                  fontFamily: MjFont.sans,
+                  fontSize: 13,
+                  color: MjColors.textMuted,
+                ),
+              ),
+            )
+          else ...[
+            Text(
+              '共 ${filtered.length} 条典籍内容',
+              style: TextStyle(
+                fontFamily: MjFont.mono,
+                fontSize: 11,
+                color: MjColors.textMuted,
               ),
             ),
-
-          const SizedBox(height: MjGrid.s4),
-          Text(
-            '资料由主服务器受控只读接口提供，原始文件与日志在数据节点；客户端不直接暴露数据节点。',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontFamily: MjFont.sans,
-              fontSize: 10.5,
-              height: 1.85,
-              color: MjColors.textMuted,
-            ),
-          ),
-          const SizedBox(height: MjGrid.s8),
+            const SizedBox(height: MjGrid.s3),
+            for (final item in shown) ...[
+              _ArticleCard(
+                item: item,
+                expanded: _open.contains(item.key) || item.text.length <= 220,
+                onToggle: () => setState(() {
+                  if (_open.contains(item.key)) {
+                    _open.remove(item.key);
+                  } else {
+                    _open.add(item.key);
+                  }
+                }),
+              ),
+              const SizedBox(height: MjGrid.s3),
+            ],
+            if (filtered.length > shown.length)
+              Center(
+                child: Padding(
+                  padding: const EdgeInsets.only(top: MjGrid.s2),
+                  child: MjPillButton(
+                    label: '加载更多（剩余 ${filtered.length - shown.length} 条）',
+                    onPressed: () => setState(() => _limit += 30),
+                  ),
+                ),
+              ),
+          ],
         ],
       ),
     );
   }
 }
 
-class _ItemTile extends StatelessWidget {
-  const _ItemTile({
-    required this.item,
-    required this.open,
-    required this.onToggle,
-    required this.textStyle,
+class _CatPill extends StatelessWidget {
+  const _CatPill({
+    required this.label,
+    required this.active,
+    required this.onTap,
   });
 
-  final _Item item;
-  final bool open;
-  final VoidCallback onToggle;
-  final TextStyle textStyle;
+  final String label;
+  final bool active;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final long = item.text.length > 260;
-    final body = open || !long ? item.text : '${item.text.substring(0, 260)}…';
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        MjGrid.s3,
-        MjGrid.s3,
-        MjGrid.s3,
-        MjGrid.s3,
+    return Expanded(
+      child: GestureDetector(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: MjMotion.micro,
+          padding: const EdgeInsets.symmetric(vertical: 9),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(MjRadius.pill),
+            color: active ? MjColors.goldBright : Colors.transparent,
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontFamily: MjFont.sans,
+              fontSize: 12.5,
+              fontWeight: active ? FontWeight.w600 : FontWeight.w400,
+              color: active ? MjColors.textOnGold : MjColors.textSecondary,
+            ),
+          ),
+        ),
       ),
+    );
+  }
+}
+
+class _ArticleCard extends StatelessWidget {
+  const _ArticleCard({
+    required this.item,
+    required this.expanded,
+    required this.onToggle,
+  });
+
+  final _Item item;
+  final bool expanded;
+  final VoidCallback onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final canFold = item.text.length > 220;
+    final body = (!canFold || expanded)
+        ? item.text
+        : '${item.text.substring(0, 220)}…';
+
+    return MjPaperCard(
+      padding: const EdgeInsets.all(MjGrid.s4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -618,65 +653,64 @@ class _ItemTile extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                 decoration: BoxDecoration(
-                  color: MjColors.goldLine.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(MjRadius.pill),
-                  border: Border.all(
-                    color: MjColors.goldLine.withValues(alpha: 0.3),
-                  ),
+                  borderRadius: BorderRadius.circular(6),
+                  color: MjColors.goldLine.withValues(alpha: 0.14),
                 ),
                 child: Text(
                   item.tag,
                   style: TextStyle(
                     fontFamily: MjFont.sans,
-                    fontSize: 9.5,
-                    color: MjColors.goldLine,
+                    fontSize: 10.5,
+                    color: MjColors.goldBright,
                   ),
                 ),
               ),
-              const SizedBox(width: MjGrid.s2),
+              const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  '${item.source}${item.page != null ? ' · ${item.page}' : ''}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.right,
+                  item.title,
                   style: TextStyle(
-                    fontFamily: MjFont.sans,
-                    fontSize: 9.5,
+                    fontFamily: MjFont.serif,
+                    fontSize: 16,
+                    color: MjColors.textPrimary,
+                  ),
+                ),
+              ),
+              if (item.page != null)
+                Text(
+                  item.page!,
+                  style: TextStyle(
+                    fontFamily: MjFont.mono,
+                    fontSize: 10.5,
                     color: MjColors.textMuted,
                   ),
                 ),
-              ),
             ],
           ),
-          const SizedBox(height: 6),
-          Text(
-            item.title,
+          const SizedBox(height: MjGrid.s2),
+          SelectableText(
+            body,
             style: TextStyle(
               fontFamily: MjFont.sans,
-              fontSize: 14.5,
-              height: 1.5,
-              fontWeight: FontWeight.w600,
-              color: MjColors.textPrimary,
+              fontSize: 13.5,
+              height: 1.85,
+              color: MjColors.textSecondary,
             ),
           ),
-          const SizedBox(height: 4),
-          Text(body, style: textStyle),
-          if (long)
+          if (canFold) ...[
+            const SizedBox(height: MjGrid.s2),
             GestureDetector(
               onTap: onToggle,
-              child: Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text(
-                  open ? '收起原文 ↑' : '展开原文 ↓',
-                  style: TextStyle(
-                    fontFamily: MjFont.sans,
-                    fontSize: 11,
-                    color: MjColors.goldLine,
-                  ),
+              child: Text(
+                expanded ? '收起全文' : '展开全文',
+                style: TextStyle(
+                  fontFamily: MjFont.sans,
+                  fontSize: 12,
+                  color: MjColors.goldBright,
                 ),
               ),
             ),
+          ],
         ],
       ),
     );

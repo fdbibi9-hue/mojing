@@ -10,12 +10,16 @@ library;
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../design/tokens.dart';
+import '../engine/iztro/constants.dart' show kEarthlyBranches, kHeavenlyStems;
 import '../engine/lifekline.dart';
+import '../engine/types.dart';
+import '../state/app_state.dart';
 
-const Color _up = Color(0xFF2E9E6B); // rgb(46,158,107)
-const Color _down = Color(0xFFC1483B); // rgb(193,72,59)
+Color get _up => MjColors.chartUp;
+Color get _down => MjColors.chartDown;
 
 /// 各术数口径不同，页面顶部固定提示。
 const String kLifeKLineNotice =
@@ -34,25 +38,473 @@ const Map<KLineSystem, String> _systemLabel = {
   KLineSystem.vedic: '吠陀占星',
 };
 
+/// 公元年 → 干支（以公元 4 年为甲子，与引擎口径一致）。
+String lifeKLineGanzhi(int year) {
+  final i = ((year - 4) % 60 + 60) % 60;
+  return '${kHeavenlyStems[i % 10]}${kEarthlyBranches[i % 12]}';
+}
+
+String lifeKLineFmt(double v) =>
+    v == v.roundToDouble() ? v.toInt().toString() : v.toStringAsFixed(1);
+
+/// 按收盘分排出高峰 / 蓄势年份。同分时取更早的年份，结果稳定可复现。
+List<KLinePoint> rankLifeKLineYears(
+  LifeKLineData data, {
+  required bool peaks,
+  int take = 3,
+}) {
+  final ranked = [...data.points]..sort((a, b) {
+      final byScore = peaks ? b.close.compareTo(a.close) : a.close.compareTo(b.close);
+      if (byScore != 0) return byScore;
+      return a.year.compareTo(b.year);
+    });
+  final out = <KLinePoint>[];
+  for (final p in ranked) {
+    if (out.any((e) => e.year == p.year)) continue;
+    out.add(p);
+    if (out.length >= take) break;
+  }
+  return out;
+}
+
+KLinePoint? lifeKLinePointOfYear(LifeKLineData data, int year) {
+  for (final p in data.points) {
+    if (p.year == year) return p;
+  }
+  return null;
+}
+
+/// 实岁：按公历生日是否已过计算；资料不全时退回虚岁减一。
+int lifeKLineShiSui(BirthInfo? birth, KLinePoint point, [DateTime? now]) {
+  final t = now ?? DateTime.now();
+  if (birth == null) return math.max(0, point.age - 1);
+  var age = t.year - birth.year;
+  if (t.month < birth.month ||
+      (t.month == birth.month && t.day < birth.day)) {
+    age -= 1;
+  }
+  return math.max(0, age);
+}
+
+/// 该年所处阶段的本地解读提示（算法演示口径，不是预言）。
+String lifeKLineStageHint(KLinePoint p, LifeKLineData data) {
+  final vsAvg = p.close - data.avg;
+  final trend = p.close >= p.open ? '年内收涨' : '年内收跌';
+  final band = p.close >= 70
+      ? '处在人生高峰带，宜把积累兑现成可见成果'
+      : p.close >= 55
+          ? '处在上行带，适合稳步推进计划'
+          : p.close >= 45
+              ? '处在平稳带，宜守成并补齐短板'
+              : '处在蓄势带，宜稳守节奏、少做冒进决定';
+  final rel = vsAvg >= 4
+      ? '明显高于百年均分'
+      : vsAvg <= -4
+          ? '低于百年均分'
+          : '接近百年均分';
+  return '${p.year} 年 · 虚岁 ${p.age} · ${lifeKLineGanzhi(p.year)} · ${p.tag}。'
+      '运势收盘 ${lifeKLineFmt(p.close)}（开 ${lifeKLineFmt(p.open)} / '
+      '高 ${lifeKLineFmt(p.high)} / 低 ${lifeKLineFmt(p.low)}），$trend，$rel。'
+      '$band。${p.note}';
+}
+
+/// 纯文本摘要：峰值年、低谷年与当前阶段，供一键复制。
+String composeLifeKLineSummary(
+  LifeKLineData data, {
+  BirthInfo? birth,
+  int? currentYear,
+}) {
+  final nowYear = currentYear ?? DateTime.now().year;
+  final peaks = rankLifeKLineYears(data, peaks: true);
+  final troughs = rankLifeKLineYears(data, peaks: false);
+  final current = lifeKLinePointOfYear(data, nowYear);
+  final buf = StringBuffer()
+    ..writeln('【人生 K 线摘要 · ${data.title}】')
+    ..writeln(data.subtitle)
+    ..writeln()
+    ..writeln('人生高峰 TOP3：');
+  for (var i = 0; i < peaks.length; i++) {
+    final p = peaks[i];
+    buf.writeln(
+      '${i + 1}. ${p.year} 年 · 虚岁 ${p.age} · ${lifeKLineGanzhi(p.year)} · '
+      '收盘 ${lifeKLineFmt(p.close)} · ${p.tag}',
+    );
+  }
+  buf
+    ..writeln()
+    ..writeln('需稳守 / 蓄势 TOP3：');
+  for (var i = 0; i < troughs.length; i++) {
+    final p = troughs[i];
+    buf.writeln(
+      '${i + 1}. ${p.year} 年 · 虚岁 ${p.age} · ${lifeKLineGanzhi(p.year)} · '
+      '收盘 ${lifeKLineFmt(p.close)} · ${p.tag}',
+    );
+  }
+  buf.writeln();
+  if (current != null) {
+    final shi = lifeKLineShiSui(birth, current);
+    buf
+      ..writeln(
+        '当前阶段：${current.year} 年 · 虚岁 ${current.age} · 实岁 $shi · '
+        '${lifeKLineGanzhi(current.year)} · ${current.tag}',
+      )
+      ..writeln(lifeKLineStageHint(current, data));
+  } else {
+    buf.writeln('当前年份不在这张百年 K 线范围内。');
+  }
+  buf
+    ..writeln()
+    ..writeln(data.summary)
+    ..writeln('仅为算法演示与文化研究，不构成任何预测。');
+  return buf.toString().trim();
+}
+
+void _klineHaptic(BuildContext context) {
+  final state = AppScope.maybeRead(context);
+  if (state != null) {
+    state.triggerHaptic();
+  } else {
+    HapticFeedback.lightImpact();
+  }
+}
+
+/// 关键年份速览：高峰 TOP3、蓄势 TOP3、当前岁数定位与摘要复制。
+class LifeKLineHighlightsCard extends StatelessWidget {
+  const LifeKLineHighlightsCard({
+    super.key,
+    required this.data,
+    required this.selectedYear,
+    required this.onSelectYear,
+    this.birth,
+  });
+
+  final LifeKLineData data;
+  final int? selectedYear;
+  final ValueChanged<int> onSelectYear;
+  final BirthInfo? birth;
+
+  Future<void> _copy(BuildContext context) async {
+    _klineHaptic(context);
+    await Clipboard.setData(
+      ClipboardData(text: composeLifeKLineSummary(data, birth: birth)),
+    );
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text(
+            '已复制人生 K 线摘要',
+            style: TextStyle(fontFamily: MjFont.sans, fontSize: 12.5),
+          ),
+          duration: Duration(milliseconds: 1400),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final peaks = rankLifeKLineYears(data, peaks: true);
+    final troughs = rankLifeKLineYears(data, peaks: false);
+    final nowYear = DateTime.now().year;
+    final current = lifeKLinePointOfYear(data, nowYear);
+    final selected = selectedYear == null
+        ? current
+        : lifeKLinePointOfYear(data, selectedYear!);
+
+    return RepaintBoundary(
+      child: Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(top: MjGrid.s3),
+      padding: const EdgeInsets.all(MjGrid.s4),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: MjColors.goldLine.withValues(alpha: 0.28)),
+        color: MjColors.goldBright.withValues(alpha: 0.04),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '关键年份速览',
+                  style: TextStyle(
+                    fontFamily: MjFont.serif,
+                    fontSize: 16,
+                    color: MjColors.textPrimary,
+                  ),
+                ),
+              ),
+              TextButton.icon(
+                key: const ValueKey('kline-copy-summary'),
+                onPressed: () => _copy(context),
+                icon: const Icon(Icons.copy_all_rounded, size: 15),
+                label: const Text('复制人生 K 线摘要'),
+                style: TextButton.styleFrom(
+                  foregroundColor: MjColors.goldBright,
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  minimumSize: const Size(0, 32),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  visualDensity: VisualDensity.compact,
+                  textStyle: const TextStyle(
+                    fontFamily: MjFont.sans,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '从已生成的百年走势里抽出高峰与蓄势年。点任意年份，同步选中 K 线对应年度。',
+            style: TextStyle(
+              fontFamily: MjFont.sans,
+              fontSize: 11.5,
+              height: 1.6,
+              color: MjColors.textMuted,
+            ),
+          ),
+          const SizedBox(height: MjGrid.s3),
+          _yearGroup(
+            context,
+            title: '人生高峰 TOP3',
+            points: peaks,
+            accent: _up,
+          ),
+          const SizedBox(height: MjGrid.s3),
+          _yearGroup(
+            context,
+            title: '需稳守 / 蓄势 TOP3',
+            points: troughs,
+            accent: _down,
+          ),
+          const SizedBox(height: MjGrid.s3),
+          if (current != null)
+            _currentBanner(context, current)
+          else
+            Text(
+              '当前年份不在这张百年 K 线范围内。',
+              style: TextStyle(
+                fontFamily: MjFont.sans,
+                fontSize: 12,
+                color: MjColors.textMuted,
+              ),
+            ),
+          if (selected != null) ...[
+            const SizedBox(height: MjGrid.s3),
+            Container(
+              key: const ValueKey('kline-selected-year'),
+              width: double.infinity,
+              padding: const EdgeInsets.all(MjGrid.s3),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: MjColors.goldBright.withValues(alpha: 0.45),
+                ),
+                color: MjColors.goldBright.withValues(alpha: 0.08),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '已选 ${selected.year} 年 · 运势 ${lifeKLineFmt(selected.close)} · '
+                    '${lifeKLineGanzhi(selected.year)} · ${selected.tag}',
+                    style: TextStyle(
+                      fontFamily: MjFont.sans,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: MjColors.goldBright,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    lifeKLineStageHint(selected, data),
+                    style: TextStyle(
+                      fontFamily: MjFont.sans,
+                      fontSize: 12,
+                      height: 1.7,
+                      color: MjColors.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+      ),
+    );
+  }
+
+  Widget _yearGroup(
+    BuildContext context, {
+    required String title,
+    required List<KLinePoint> points,
+    required Color accent,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: TextStyle(
+            fontFamily: MjFont.sans,
+            fontSize: 12,
+            color: MjColors.textMuted,
+          ),
+        ),
+        const SizedBox(height: MjGrid.s2),
+        Wrap(
+          spacing: MjGrid.s2,
+          runSpacing: MjGrid.s2,
+          children: [
+            for (final p in points)
+              GestureDetector(
+                onTap: () {
+                  _klineHaptic(context);
+                  onSelectYear(p.year);
+                },
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(
+                      color: selectedYear == p.year
+                          ? accent.withValues(alpha: 0.8)
+                          : MjColors.goldLine.withValues(alpha: 0.22),
+                    ),
+                    color: selectedYear == p.year
+                        ? accent.withValues(alpha: 0.16)
+                        : null,
+                  ),
+                  child: Text(
+                    '${p.year} · ${lifeKLineFmt(p.close)}',
+                    style: TextStyle(
+                      fontFamily: MjFont.sans,
+                      fontSize: 12,
+                      fontWeight: selectedYear == p.year
+                          ? FontWeight.w600
+                          : FontWeight.w400,
+                      color: selectedYear == p.year
+                          ? MjColors.textPrimary
+                          : MjColors.textSecondary,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _currentBanner(BuildContext context, KLinePoint current) {
+    final shi = lifeKLineShiSui(birth, current);
+    final active = selectedYear == current.year;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(MjGrid.s3),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: active
+              ? MjColors.goldBright.withValues(alpha: 0.5)
+              : MjColors.goldLine.withValues(alpha: 0.22),
+        ),
+        color: MjColors.goldBright.withValues(alpha: active ? 0.1 : 0.03),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              '当前 ${current.year} 年 · 虚岁 ${current.age} · 实岁 $shi · '
+              '${lifeKLineGanzhi(current.year)}',
+              style: TextStyle(
+                fontFamily: MjFont.sans,
+                fontSize: 12.5,
+                height: 1.5,
+                color: MjColors.textPrimary,
+              ),
+            ),
+          ),
+          TextButton(
+            key: const ValueKey('kline-locate-current'),
+            onPressed: () {
+              _klineHaptic(context);
+              onSelectYear(current.year);
+            },
+            style: TextButton.styleFrom(
+              foregroundColor: MjColors.goldBright,
+              minimumSize: const Size(0, 32),
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            child: const Text('一键定位'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// 入场卡（点击进全屏）。
-class LifeKLineEntry extends StatelessWidget {
+class LifeKLineEntry extends StatefulWidget {
   const LifeKLineEntry({
     super.key,
     required this.system,
     required this.data,
     this.compact = false,
+    this.selectedYear,
+    this.onYearSelected,
   });
 
   final KLineSystem system;
   final LifeKLineData data;
   final bool compact;
+  final int? selectedYear;
+  final ValueChanged<int>? onYearSelected;
 
-  void _open(BuildContext context) {
-    Navigator.of(context).push(
-      PageRouteBuilder<void>(
+  @override
+  State<LifeKLineEntry> createState() => _LifeKLineEntryState();
+}
+
+class _LifeKLineEntryState extends State<LifeKLineEntry> {
+  late int _pickedYear;
+
+  @override
+  void initState() {
+    super.initState();
+    _pickedYear = widget.selectedYear ?? DateTime.now().year;
+  }
+
+  @override
+  void didUpdateWidget(covariant LifeKLineEntry oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.selectedYear != null &&
+        widget.selectedYear != oldWidget.selectedYear) {
+      _pickedYear = widget.selectedYear!;
+    }
+    if (oldWidget.data != widget.data) {
+      _pickedYear = widget.selectedYear ?? DateTime.now().year;
+    }
+  }
+
+  Future<void> _open(BuildContext context) async {
+    _klineHaptic(context);
+    final year = await Navigator.of(context).push<int>(
+      PageRouteBuilder<int>(
         opaque: true,
         transitionDuration: const Duration(milliseconds: 220),
-        pageBuilder: (_, __, ___) => _FullKLinePage(system: system, data: data),
+        pageBuilder: (_, __, ___) => _FullKLinePage(
+          system: widget.system,
+          data: widget.data,
+          initialYear: widget.selectedYear ?? _pickedYear,
+        ),
         transitionsBuilder: (_, a, __, child) => FadeTransition(
           opacity: a,
           child: SlideTransition(
@@ -65,12 +517,22 @@ class LifeKLineEntry extends StatelessWidget {
         ),
       ),
     );
+    if (!mounted || year == null) return;
+    setState(() => _pickedYear = year);
+    widget.onYearSelected?.call(year);
   }
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.only(top: compact ? 0 : MjGrid.s4),
+    final data = widget.data;
+    final system = widget.system;
+    final selected = lifeKLinePointOfYear(
+      data,
+      widget.selectedYear ?? _pickedYear,
+    );
+    return RepaintBoundary(
+      child: Padding(
+      padding: EdgeInsets.only(top: widget.compact ? 0 : MjGrid.s4),
       child: GestureDetector(
         onTap: () => _open(context),
         child: Container(
@@ -112,7 +574,9 @@ class LifeKLineEntry extends StatelessWidget {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          '${_systemLabel[system]} · 100 年流年 · 峰值 ${data.peak?.year ?? '—'}',
+                          selected == null
+                              ? '${_systemLabel[system]} · 100 年流年 · 峰值 ${data.peak?.year ?? '—'}'
+                              : '${_systemLabel[system]} · 已选 ${selected.year} 年 · 收盘 ${lifeKLineFmt(selected.close)} · ${lifeKLineGanzhi(selected.year)}',
                           style: TextStyle(
                             fontFamily: MjFont.sans,
                             fontSize: 11,
@@ -150,6 +614,7 @@ class LifeKLineEntry extends StatelessWidget {
           ),
         ),
       ),
+      ),
     );
   }
 }
@@ -157,10 +622,15 @@ class LifeKLineEntry extends StatelessWidget {
 // ── 全屏页 ──────────────────────────────────────────────────
 
 class _FullKLinePage extends StatefulWidget {
-  const _FullKLinePage({required this.system, required this.data});
+  const _FullKLinePage({
+    required this.system,
+    required this.data,
+    this.initialYear,
+  });
 
   final KLineSystem system;
   final LifeKLineData data;
+  final int? initialYear;
 
   @override
   State<_FullKLinePage> createState() => _FullKLinePageState();
@@ -172,10 +642,10 @@ class _FullKLinePageState extends State<_FullKLinePage> {
   @override
   void initState() {
     super.initState();
-    final now = DateTime.now().year;
+    final target = widget.initialYear ?? DateTime.now().year;
     var idx = 0;
     for (var i = 0; i < widget.data.points.length; i++) {
-      if (widget.data.points[i].year == now) {
+      if (widget.data.points[i].year == target) {
         idx = i;
         break;
       }
@@ -183,10 +653,23 @@ class _FullKLinePageState extends State<_FullKLinePage> {
     _picked = idx;
   }
 
+  void _close() {
+    final points = widget.data.points;
+    final year = points.isEmpty
+        ? null
+        : points[_picked.clamp(0, points.length - 1)].year;
+    Navigator.of(context).pop(year);
+  }
+
   @override
   Widget build(BuildContext context) {
     final data = widget.data;
-    return Scaffold(
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _close();
+      },
+      child: Scaffold(
       backgroundColor: MjColors.inkDeepest,
       body: SafeArea(
         child: Center(
@@ -243,7 +726,7 @@ class _FullKLinePageState extends State<_FullKLinePage> {
                         ),
                       ),
                       GestureDetector(
-                        onTap: () => Navigator.of(context).pop(),
+                        onTap: _close,
                         child: Container(
                           width: 30,
                           height: 30,
@@ -375,6 +858,7 @@ class _FullKLinePageState extends State<_FullKLinePage> {
           ),
         ),
       ),
+    ),
     );
   }
 
@@ -384,7 +868,10 @@ class _FullKLinePageState extends State<_FullKLinePage> {
     final i = (((dx - _KLinePainter.mLeft) / step).floor())
         .clamp(0, widget.data.points.length - 1)
         .toInt();
-    if (i != _picked) setState(() => _picked = i);
+    if (i != _picked) {
+      _klineHaptic(context);
+      setState(() => _picked = i);
+    }
   }
 
   Widget _legend(Color c, String label) => Row(
@@ -408,7 +895,7 @@ class _FullKLinePageState extends State<_FullKLinePage> {
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         Text(
-          '${p.year} 年 · ${p.age} 岁 · ${p.tag}',
+          '${p.year} 年 · ${p.age} 岁 · ${lifeKLineGanzhi(p.year)} · ${p.tag}',
           style: TextStyle(
             fontFamily: MjFont.sans,
             fontSize: 12.5,
@@ -426,6 +913,15 @@ class _FullKLinePageState extends State<_FullKLinePage> {
             fontFamily: MjFont.sans,
             fontSize: 12.5,
             color: MjColors.textMuted,
+          ),
+        ),
+        Text(
+          lifeKLineStageHint(p, widget.data),
+          style: TextStyle(
+            fontFamily: MjFont.sans,
+            fontSize: 11.5,
+            height: 1.55,
+            color: MjColors.textSecondary,
           ),
         ),
       ],

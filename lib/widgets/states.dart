@@ -298,6 +298,61 @@ class _Row extends StatelessWidget {
   }
 }
 
+/// 信息键值对行：左标签、右内容。
+class MjKvRow extends StatelessWidget {
+  const MjKvRow({
+    super.key,
+    required this.label,
+    required this.value,
+    this.labelWidth = 64,
+    this.labelSize = 12,
+    this.valueSize = 13,
+    this.valueColor,
+    this.bottom = 6,
+  });
+
+  final String label;
+  final String value;
+  final double labelWidth;
+  final double labelSize;
+  final double valueSize;
+  final Color? valueColor;
+  final double bottom;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.only(bottom: bottom),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: labelWidth,
+            child: Text(
+              label,
+              style: TextStyle(
+                fontFamily: MjFont.sans,
+                fontSize: labelSize,
+                color: MjColors.textMuted,
+              ),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              value,
+              style: TextStyle(
+                fontFamily: MjFont.sans,
+                fontSize: valueSize,
+                color: valueColor ?? MjColors.textPrimary,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// 口径声明块。**必须显示**，不能折叠进二级页。
 class MjDisclaimer extends StatelessWidget {
   const MjDisclaimer(this.text, {super.key});
@@ -311,7 +366,7 @@ class MjDisclaimer extends StatelessWidget {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(MjRadius.inner),
         color: MjColors.inkCard,
-        border: Border.all(color: const Color(0x26C8A96A), width: 1),
+        border: Border.all(color: MjColors.hairline, width: 1),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,

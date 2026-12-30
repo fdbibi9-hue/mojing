@@ -55,14 +55,6 @@ export async function GET(req: Request): Promise<Response> {
     if (!out.has('content-type')) out.set('content-type', play.type === 'flac' ? 'audio/flac' : 'audio/mpeg');
     if (!out.has('accept-ranges')) out.set('accept-ranges', 'bytes');
     out.set('Cache-Control', 'private, max-age=600');
-    if (sp.get('download') === '1') {
-      const filename = (sp.get('name') || 'shushu-music.mp3')
-        .replace(/[\\/:*?"<>|\r\n]/g, ' ')
-        .replace(/\s+/g, ' ')
-        .trim()
-        .slice(0, 120) || 'shushu-music.mp3';
-      out.set('Content-Disposition', `attachment; filename="shushu-music.mp3"; filename*=UTF-8''${encodeURIComponent(filename)}`);
-    }
     out.set('Access-Control-Allow-Origin', '*');
 
     return new Response(upstream.body, { status: upstream.status, headers: out });

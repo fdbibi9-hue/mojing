@@ -1,7 +1,7 @@
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-import { authUser, getOrder, mpayQuery, settleOrder } from '@/lib/purchase/mpay';
+import { authUser, getModelGroups, getOrder, mpayQuery, orderModelGroups, settleOrder } from '@/lib/purchase/mpay';
 
 /** App 轮询订单状态；若本地仍是 pending 会向 MPAY 主动查单，已付立即入账。 */
 export async function GET(req: Request): Promise<Response> {
@@ -20,12 +20,18 @@ export async function GET(req: Request): Promise<Response> {
   if (status !== 'paid') {
     const q = await mpayQuery(outTradeNo);
     if (q.ok && q.status === 1 && Number(q.money) + 1e-9 >= Number(order.money)) {
-      const r = await settleOrder(outTradeNo, q.tradeNo);
-      if (r.credited || r.alreadyPaid) {
+      const r = await settleOrder(outTradeNo, q.tradeNo).catch(() => null);
+      if (r && (r.credited || r.alreadyPaid)) {
         status = 'paid';
         balance = r.balance;
       }
     }
+  }
+  let modelGroups: string[] | null = null;
+  if (status === 'paid' && orderModelGroups(order)) {
+    try {
+      modelGroups = await getModelGroups(Number(order.user_id));
+    } catch { /* 忽略查询异常 */ }
   }
 
   return Response.json(
@@ -37,6 +43,7 @@ export async function GET(req: Request): Promise<Response> {
       packageId: order.package_id,
       title: order.package_title,
       balance,
+      modelGroups,
       paidAt: order.paid_at,
     },
     { headers: { 'Cache-Control': 'no-store' } },

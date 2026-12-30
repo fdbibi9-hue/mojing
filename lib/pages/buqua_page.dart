@@ -5,6 +5,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../design/tokens.dart';
 import '../engine/iztro/chart_builder.dart';
@@ -14,14 +15,18 @@ import '../engine/types.dart';
 import '../remote/ai_api.dart';
 import '../data/local_templates.dart';
 import '../state/app_state.dart';
+import '../state/remote_config.dart';
 import '../state/stores.dart';
 import '../widgets/birth_form.dart' show showMjPlacePicker;
+import 'chart_cross_nav.dart';
 import '../widgets/method_intro.dart';
 import '../widgets/interpret_mode_bar.dart';
 import '../widgets/interpret_result.dart';
+import '../engine/local_conclusion.dart';
+import '../widgets/local_conclusion_card.dart';
+import '../widgets/followup_panel.dart';
 import '../widgets/page_shell.dart';
 import '../widgets/surface.dart';
-import '../widgets/states.dart';
 
 /// 问事类别 → 用神宫（与网页 lib/ziwei/horary.ts 的 HORARY_CATEGORIES 同表）。
 const List<({String id, String label, String palace, String hint})>
@@ -38,15 +43,29 @@ const List<({String id, String label, String palace, String hint})>
   (id: 'other', label: '其他', palace: '命宫', hint: '未归类的问题，以命宫为用神'),
 ];
 
+/// 常见问事快捷场景：点一下匹配用神宫，并填入可改的示例问句。
+const List<({String label, String category, String sample})> kHoraryScenes = [
+  (label: '求职跳槽', category: 'career', sample: '近期跳槽是否顺利，新岗位是否适合我？'),
+  (label: '感情复合', category: 'love', sample: '与对方复合的可能性如何，我该如何推进？'),
+  (label: '投资合作', category: 'wealth', sample: '这笔投资或合作现在推进是否稳妥？'),
+  (label: '考试考证', category: 'study', sample: '这次考试或考证能否顺利通过？'),
+  (label: '合作签约', category: 'people', sample: '这次合作签约是否合适，有哪些条款要盯紧？'),
+  (label: '出行搬迁', category: 'travel', sample: '近期出行或搬迁是否顺利，时机是否合适？'),
+  (label: '寻物决策', category: 'lost', sample: '遗失的物品还有找回的线索吗，该从何处着手？'),
+];
+
 class BuquaPage extends StatefulWidget {
-  const BuquaPage({super.key});
+  const BuquaPage({super.key, this.initialQuestion});
+
+  final String? initialQuestion;
 
   @override
   State<BuquaPage> createState() => _BuquaPageState();
 }
 
 class _BuquaPageState extends State<BuquaPage> {
-  final TextEditingController _question = TextEditingController();
+  late final TextEditingController _question =
+      TextEditingController(text: widget.initialQuestion ?? '');
   String _category = 'career';
   String _gender = 'male';
   String _province = '';
@@ -62,12 +81,10 @@ class _BuquaPageState extends State<BuquaPage> {
 
   /// 解读档位（本地 / 快速 / 完整）
   InterpretMode _mode = InterpretMode.quick;
-  final TextEditingController _followUp = TextEditingController();
 
   @override
   void dispose() {
     _question.dispose();
-    _followUp.dispose();
     super.dispose();
   }
 
@@ -133,7 +150,7 @@ class _BuquaPageState extends State<BuquaPage> {
     }
   }
 
-  Future<void> _ask({String? question}) async {
+  Future<void> _ask() async {
     final state = AppScope.read(context);
     final chart = _chart;
     final meta = _castMeta;
@@ -152,7 +169,6 @@ class _BuquaPageState extends State<BuquaPage> {
       );
       return;
     }
-    final prev = _interp.textFor(m) ?? '';
     setState(() {
       _interp.setBusy(m, true);
       _interp.setError(m, null);
@@ -169,18 +185,12 @@ class _BuquaPageState extends State<BuquaPage> {
         city: _city.isEmpty ? null : _city,
         longitude: meta.longitude,
         gender: _gender,
-        question: question ??
-            _question.text
+        question: _question.text
                 .trim()
                 .substring(0, _question.text.trim().length.clamp(0, 240)),
         category: category.id,
         mode: m,
         requestId: reqId,
-        history: question != null && prev.isNotEmpty
-            ? [
-                {'role': 'assistant', 'content': prev},
-              ]
-            : null,
         onProgress: (p) {
           if (mounted && _interp.isBusy(m)) {
             setState(() => _interp.setProgress(m, p));
@@ -193,12 +203,7 @@ class _BuquaPageState extends State<BuquaPage> {
         if (res.error != null) {
           _interp.setError(m, res.error);
         } else {
-          _interp.setSuccess(
-            m,
-            question != null && prev.isNotEmpty
-                ? '$prev\n\n—— 追问 ——\n${res.text}'
-                : res.text,
-          );
+          _interp.setSuccess(m, res.text);
         }
       });
       if (res.error == null) {
@@ -234,15 +239,94 @@ class _BuquaPageState extends State<BuquaPage> {
     );
   }
 
-  /// 切换解读档位：已解读过的档位直接显示缓存，不重复请求/扣费。
+  void _haptic() => AppScope.read(context).triggerHaptic();
+
+  void _applyScene(({String label, String category, String sample}) scene) {
+    setState(() {
+      _category = scene.category;
+      _question.text = scene.sample;
+      _error = null;
+    });
+  }
+
+  Future<void> _copyBuquaSummary() async {
+    final chart = _chart;
+    final meta = _castMeta;
+    if (chart == null || meta == null) return;
+    _haptic();
+    final cat = kHoraryCategories.firstWhere((c) => c.id == _category);
+    Palace? focus;
+    for (final p in chart.palaces) {
+      if (p.name == cat.palace) {
+        focus = p;
+        break;
+      }
+    }
+    Palace? byBranch(int b) {
+      final key = ((b % 12) + 12) % 12;
+      for (final p in chart.palaces) {
+        if (p.branch == key) return p;
+      }
+      return null;
+    }
+
+    String starsOf(Palace? p) {
+      if (p == null) return '—';
+      final main = p.stars.where((s) => s.type == 'major').map((s) => s.name);
+      return main.isEmpty ? '空宫（借对宫）' : main.join(' · ');
+    }
+
+    Palace? laiYin;
+    for (final p in chart.palaces) {
+      if (p.stem == chart.lunarInfo.yearStem) {
+        laiYin = p;
+        break;
+      }
+    }
+    final at = meta.at;
+    String pad(int v) => v.toString().padLeft(2, '0');
+    final buf = StringBuffer()
+      ..writeln('【紫微卜卦 · 盘面与用神摘要】')
+      ..writeln('所问：${_question.text.trim().isEmpty ? '未填写具体问题' : _question.text.trim()}')
+      ..writeln('类别：${cat.label} · 用神宫：${cat.palace}宫')
+      ..writeln(
+        '起卦：${at.year}-${pad(at.month)}-${pad(at.day)} ${pad(at.hour)}:${pad(at.minute)}',
+      )
+      ..writeln('五行局：${chart.wuxingJuName}')
+      ..writeln();
+    if (focus != null) {
+      buf
+        ..writeln('用神宫 · ${focus.name}（${kHeavenlyStems[focus.stem]}）：${starsOf(focus)}')
+        ..writeln('对宫 · ${byBranch(focus.branch + 6)?.name ?? '—'}：${starsOf(byBranch(focus.branch + 6))}')
+        ..writeln('官禄位 · ${byBranch(focus.branch + 4)?.name ?? '—'}：${starsOf(byBranch(focus.branch + 4))}')
+        ..writeln('财帛位 · ${byBranch(focus.branch + 8)?.name ?? '—'}：${starsOf(byBranch(focus.branch + 8))}');
+    }
+    buf
+      ..writeln(
+        '来因宫：${laiYin == null ? '未取到' : '${laiYin.name}（${kHeavenlyStems[laiYin.stem]}）'}',
+      )
+      ..writeln()
+      ..writeln('本摘要为本地盘面整理，仅供传统文化研究与娱乐参考。');
+    await Clipboard.setData(ClipboardData(text: buf.toString().trim()));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text(
+            '已复制卜卦盘面与用神摘要',
+            style: TextStyle(fontFamily: MjFont.sans, fontSize: 12.5),
+          ),
+          duration: Duration(milliseconds: 1400),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+  }
+
+  /// 切换解读档位：只切换展示，已有结果直接显示；绝不自动发起解读。
   void _switchMode(InterpretMode m) {
     if (_mode == m) return;
     setState(() => _mode = m);
-    if (_interp.textFor(m) == null &&
-        _interp.errorFor(m) == null &&
-        !_interp.isBusy(m)) {
-      _ask();
-    }
   }
 
   @override
@@ -277,6 +361,26 @@ class _BuquaPageState extends State<BuquaPage> {
                   fontSize: 13,
                   color: MjColors.textSecondary)),
           const SizedBox(height: MjGrid.s2),
+          Text('常见问事快捷场景',
+              style: TextStyle(
+                  fontFamily: MjFont.sans,
+                  fontSize: 12,
+                  color: MjColors.textMuted)),
+          const SizedBox(height: MjGrid.s2),
+          Wrap(
+            spacing: MjGrid.s2,
+            runSpacing: MjGrid.s2,
+            children: [
+              for (final scene in kHoraryScenes)
+                _chip(
+                  scene.label,
+                  _category == scene.category &&
+                      _question.text.trim() == scene.sample,
+                  () => _applyScene(scene),
+                ),
+            ],
+          ),
+          const SizedBox(height: MjGrid.s3),
           TextField(
             controller: _question,
             maxLength: 240,
@@ -403,7 +507,54 @@ class _BuquaPageState extends State<BuquaPage> {
           // ── 结果 ──
           if (_chart != null && _castMeta != null) ...[
             const SizedBox(height: MjGrid.s5),
+            LocalConclusionCard(
+              conclusion: concludeBuqua(
+                question: _question.text,
+                focusPalaceName: category.palace,
+                focusStars: () {
+                  for (final p in _chart!.palaces) {
+                    if (p.name == category.palace) {
+                      final mains = p.stars
+                          .where((st) => st.type == 'major')
+                          .map((st) => st.name)
+                          .toList();
+                      return mains.isEmpty ? '' : mains.join(' · ');
+                    }
+                  }
+                  return '';
+                }(),
+              ),
+            ),
+            const SizedBox(height: MjGrid.s3),
             _focusSection(category),
+            const SizedBox(height: MjGrid.s3),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                key: const ValueKey('buqua-copy-summary'),
+                onPressed: _copyBuquaSummary,
+                icon: const Icon(Icons.copy_all_rounded, size: 15),
+                label: const Text('复制卜卦盘面与用神摘要'),
+                style: TextButton.styleFrom(
+                  foregroundColor: MjColors.goldBright,
+                ),
+              ),
+            ),
+            const SizedBox(height: MjGrid.s4),
+            ChartCrossNavBar(
+              switchContext: ChartSwitchContext(
+                currentMethodId: 'buqua',
+                moment: _castMeta?.at,
+                hourBranch: _castMeta == null
+                    ? null
+                    : ChartSwitchContext.hourBranchFromClockHour(
+                        _castMeta!.at.hour,
+                      ),
+                question: _question.text.trim().isEmpty
+                    ? null
+                    : _question.text.trim(),
+              ),
+            ),
             const SizedBox(height: MjGrid.s4),
             InterpretModeBar(
               mode: _mode,
@@ -411,18 +562,28 @@ class _BuquaPageState extends State<BuquaPage> {
               system: 'standard',
               rewards: AppScope.read(context).rewards,
               fullEnabled: false,
+              methodId: 'buqua',
               fullHint: '紫微卜卦暂未收录完整口径资料',
             ),
             const SizedBox(height: MjGrid.s3),
             MjPillButton(
               label: analyzing
                   ? '解卦中…'
-                  : (analysisError != null
-                      ? '重试解卦 · 不扣积分'
-                      : _mode == InterpretMode.local
-                          ? '查看本地模板 · 免费'
-                          : 'AI 解卦 · ${interpretCostLabel('standard', _mode, AppScope.read(context).rewards)}'),
-              onPressed: analyzing
+                  : (_mode == InterpretMode.full &&
+                          !RemoteConfigService.instance.config.fullInterpret.isAvailable('buqua'))
+                      ? RemoteConfigService.instance.config.fullInterpret.disabledLabel
+                      : interpretStartButtonLabel(
+                          _mode,
+                          retry: analysisError != null,
+                          costLabel: interpretCostLabel(
+                            'standard',
+                            _mode,
+                            AppScope.read(context).rewards,
+                          ),
+                        ),
+              onPressed: analyzing ||
+                      (_mode == InterpretMode.full &&
+                          !RemoteConfigService.instance.config.fullInterpret.isAvailable('buqua'))
                   ? null
                   : () => _ask(),
               expand: true,
@@ -446,65 +607,56 @@ class _BuquaPageState extends State<BuquaPage> {
                 title: '紫微卜卦 · ${_mode.label}',
                 text: analysis,
               ),
-              const SizedBox(height: MjGrid.s3),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _followUp,
-                      style: TextStyle(
-                          fontFamily: MjFont.sans,
-                          fontSize: 13.5,
-                          color: MjColors.textPrimary),
-                      decoration: InputDecoration(
-                        isDense: true,
-                        hintText: '针对这件事继续追问…',
-                        hintStyle: TextStyle(color: MjColors.textMuted),
-                        filled: true,
-                        fillColor:
-                            MjColors.goldBright.withValues(alpha: 0.03),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: BorderSide(
-                              color: MjColors.goldLine
-                                  .withValues(alpha: 0.25)),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: BorderSide(color: MjColors.goldLine),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: MjGrid.s2),
-                  GestureDetector(
-                    onTap: analyzing || _followUp.text.trim().isEmpty
-                        ? null
-                        : () {
-                            final q = _followUp.text.trim();
-                            _followUp.clear();
-                            _ask(question: q);
-                          },
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 10),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(12),
-                        color:
-                            MjColors.goldBright.withValues(alpha: 0.14),
-                        border: Border.all(
-                            color: MjColors.goldLine
-                                .withValues(alpha: 0.4)),
-                      ),
-                      child: Text('追问',
-                          style: TextStyle(
-                              fontFamily: MjFont.sans,
-                              fontSize: 13,
-                              color: MjColors.goldBright)),
-                    ),
-                  ),
-                ],
-              ),
+              if (_mode != InterpretMode.local)
+                FollowUpPanel(
+                  key: ValueKey('buqua-followup-${_mode.key}-${analysis.hashCode}'),
+                  title: '针对这件事继续追问',
+                  subtitle: '沿用这一卦的盘面与上文结论，继续问具体细节',
+                  hintText: '针对这件事继续追问…',
+                  suggestions: const [
+                    '这件事最关键的成败转折点',
+                    '时间节点与最佳行动时机',
+                    '有哪些隐藏阻力需要提前规避',
+                    '如果采取备选方案结果会怎样',
+                  ],
+                  baseMessages: [
+                    {'role': 'user', 'content': _question.text.trim().isEmpty ? '请解这一卦。' : _question.text.trim()},
+                    {'role': 'assistant', 'content': analysis},
+                  ],
+                  onAsk: (question, history, {required requestId, onProgress}) {
+                    final st = AppScope.read(context);
+                    final meta = _castMeta;
+                    if (meta == null) {
+                      return Future.value(const InterpretResult(text: '', error: '请先起卦'));
+                    }
+                    final at = meta.at;
+                    String pad(int v) => v.toString().padLeft(2, '0');
+                    return const AiApi().ziweiBuqua(
+                      token: st.token ?? '',
+                      datetime: '${at.year}-${pad(at.month)}-${pad(at.day)}T${pad(at.hour)}:${pad(at.minute)}',
+                      city: _city.isEmpty ? null : _city,
+                      longitude: meta.longitude,
+                      gender: _gender,
+                      question: _question.text.trim().substring(0, _question.text.trim().length.clamp(0, 240)),
+                      category: _category,
+                      mode: _mode,
+                      model: st.selectedModelId?.toString(),
+                      history: history,
+                      followUp: true,
+                      onProgress: onProgress,
+                    );
+                  },
+                  onTurnCompleted: (q, ans, modelId) {
+                    AiHistoryStore.add(
+                      method: 'buqua',
+                      title: '紫微卜卦 · 追问',
+                      mode: _mode.key,
+                      text: '问：$q\n\n$ans',
+                      model: modelId,
+                      scope: AppScope.read(context).user?.id ?? 'guest',
+                    );
+                  },
+                ),
             ],
           ],
           const SizedBox(height: MjGrid.s6),
@@ -525,7 +677,10 @@ class _BuquaPageState extends State<BuquaPage> {
 
   Widget _chip(String label, bool active, VoidCallback onTap) =>
       GestureDetector(
-        onTap: onTap,
+        onTap: () {
+          _haptic();
+          onTap();
+        },
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           decoration: BoxDecoration(

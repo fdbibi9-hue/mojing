@@ -4,16 +4,17 @@
  * 不知道外层 ReadableStream / 候选队列，绝不自己记冷却账。支持全程墙钟硬截止与首字硬顶。
  */
 import { aiDispatcher, buildUpstreamHttpSpec, proxyFetch, type Attempt, type ChatMessage, type Upstream } from './http';
-import { budgetProfile, firstByteFor, timeoutMs } from './config';
+import { budgetProfile, firstByteFor, timeoutMs, type InterpretMode } from './config';
 import { createSafetyFilter, isBadUpstreamContent } from './safety';
 
 export type TransportOptions = {
-  mode: 'fast' | 'full';
+  mode: InterpretMode;
   clientSig?: AbortSignal;
   firstByteCapMs?: number;
   deadlineAt?: number;
   inactivityTimeoutMs?: number;
   withDirective?: boolean;
+  maxTokens?: number;
 };
 
 export async function callUpstreamOnce(
@@ -36,7 +37,7 @@ export async function callUpstreamOnce(
   const fbMs = opts.firstByteCapMs && opts.firstByteCapMs > 0
     ? Math.min(baseFirstByteMs, opts.firstByteCapMs)
     : Math.min(baseFirstByteMs, profile.firstByteCapMs);
-  const fbHardDeadline = fast ? Math.min(startAt + fbMs, deadline) : Math.min(startAt + fbMs * 3, deadline);
+  const fbHardDeadline = Math.min(startAt + fbMs * 2, deadline);
 
   const timer = setTimeout(() => ac.abort(), Math.max(200, fbHardDeadline - Date.now()));
   let currentTimer: ReturnType<typeof setTimeout> = timer;
@@ -83,7 +84,7 @@ export async function callUpstreamOnce(
     try { acceptPending(); safety.flush(); } catch { /* ignore */ }
     if (textChars <= 0) return null;
     if (!/[。！？!?\.…~）)\]】」』\n]$/.test(lastSentChar)) {
-      try { emit(fast ? '……\n\n（以上为快速要点，完整展开可切换「完整解读」。）' : '。'); } catch { /* ignore */ }
+      try { void lastSentChar; } catch { /* ignore */ }
     }
     return { ok: true, textChars };
   };
@@ -91,7 +92,7 @@ export async function callUpstreamOnce(
   try {
     const spec = buildUpstreamHttpSpec(up, model, messages, opts.mode, {
       withDirective: opts.withDirective,
-      maxTokens: fast ? profile.maxTokens : undefined,
+      maxTokens: opts.maxTokens ?? profile.maxTokens,
     });
     const res = await proxyFetch(spec.url, {
       method: 'POST',
@@ -174,7 +175,7 @@ export async function callUpstreamOnce(
     }
     safety.flush();
     if (hitHardDeadline && !/[。！？!?\.…~）)\]】」』\n]$/.test(lastSentChar)) {
-      emit(fast ? '……\n\n（以上为快速要点，完整展开可切换「完整解读」。）' : '。');
+      void lastSentChar;
     }
     return { ok: true, textChars };
   } catch (e) {

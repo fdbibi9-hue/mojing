@@ -31,6 +31,8 @@ import {
   type RewardsSummary,
 } from '@/lib/client/auth';
 import { cacheRewardsSummary, refreshRewardsCache } from '@/lib/client/points';
+import { usePointRules } from '@/lib/client/pricing';
+import { describeCosts, discountText, formatRule, pointCost } from '@/lib/purchase/shared';
 import { clearV4Cache, listV4Cache, onV4CacheChange, removeV4Cache, removeV4CacheByPrefix, v4CacheSize, type V4CachedRecord } from '@/lib/client/v4-cache';
 import { clearV4Years, deleteV4Year, listV4Years, onV4StoreChange, v4YearSize, type V4YearInfo } from '@/lib/client/v4-local';
 
@@ -103,7 +105,6 @@ const LEDGER_LABEL: Record<string, string> = {
   local: '本地解读',
   ai_quick: 'AI 快速解读',
   ai_full: 'AI 完整解读',
-  music_download: '音乐下载',
   redeem: '积分充值',
   purchase: '积分充值',
   refund: '退款返还',
@@ -255,6 +256,22 @@ export default function AuthPanel({ open, onClose, user, onUserChange, locked = 
       } catch { /* ignore */ }
     }
   }, [open, user]);
+
+  const pointRules = usePointRules(open);
+  const accountSummary = user ? summary : null;
+  const discountLabel = discountText(accountSummary?.discountRate ?? pointRules?.discount);
+  const checkinReward = accountSummary?.checkinPoints ?? pointRules?.checkin;
+  const inviteReward = invite?.bonus ?? accountSummary?.referralBonus ?? pointRules?.referralBonus;
+  const baseCosts = accountSummary?.basePricing || accountSummary?.pricing || pointRules;
+  const costRate = accountSummary?.emailVerified && discountLabel ? Number(accountSummary.discountRate) : 1;
+  const costSummary = baseCosts
+    ? describeCosts({
+      chart: pointCost(Number(baseCosts.chart) || 0, 1, costRate),
+      local: pointCost(Number(baseCosts.local) || 0, 1, costRate),
+      quick: pointCost(Number(baseCosts.quick) || 0, 1, costRate),
+      full: pointCost(Number(baseCosts.full) || 0, 1, costRate),
+    })
+    : '各项价格请在积分中心查看';
 
   const loadAccount = useCallback(async () => {
     if (!user) return;
@@ -498,12 +515,12 @@ export default function AuthPanel({ open, onClose, user, onUserChange, locked = 
       try {
         nextUser = await me();
       } catch {
-        nextUser = { ...session.user, points: 10 };
+        nextUser = { ...session.user, points: pointRules?.defaultPoints ?? (Number(session.user.points) || 0) };
       }
       onUserChange(nextUser);
       setPassword('');
       setPassword2('');
-      setNotice('注册成功，已直接登录。可稍后在「我的账户」验证邮箱享积分 9 折。');
+      setNotice(`注册成功，已直接登录。${discountLabel ? `可稍后在「我的账户」验证邮箱，解读积分享 ${discountLabel}。` : ''}`);
       if (locked) onClose();
     } catch (e) {
       setError(errMessage(e));
@@ -645,7 +662,8 @@ export default function AuthPanel({ open, onClose, user, onUserChange, locked = 
       setAccountCode('');
       const refreshed = await refreshRewardsCache().catch(() => null);
       if (refreshed) setSummary(refreshed);
-      setNotice('邮箱验证成功，之后排盘和解读的积分消耗自动打 9 折。');
+      const label = discountText(refreshed?.discountRate ?? pointRules?.discount);
+      setNotice(label ? `邮箱验证成功，之后解读的积分消耗自动打 ${label}。` : '邮箱验证成功。');
     } catch (e) {
       setError(errMessage(e));
     } finally {
@@ -750,7 +768,7 @@ export default function AuthPanel({ open, onClose, user, onUserChange, locked = 
               {user ? '我的账户' : mode === 'email' ? '积分账户验证' : locked ? '登录后使用' : mode === 'login' ? '登录' : mode === 'register' ? '注册' : mode === 'verify' ? '验证邮箱' : mode === 'reset' ? '重置密码' : '找回密码'}
             </div>
             <div style={{ fontSize: 10.5, color: 'var(--tx-3)', letterSpacing: '0.08em', marginTop: 4 }}>
-              {user ? '墨荆 · 我的账户 · V1.0.19' : mode === 'email' ? '验证邮箱，直接进入 · 无需密码' : locked ? '墨荆 · 自有账户体系' : '密码登录 · 邮箱 + 邀请码 + 人机验证注册 · V1.0.19'}
+              {user ? '墨荆 · 我的账户 · V1.0.20' : mode === 'email' ? '验证邮箱，直接进入 · 无需密码' : locked ? '墨荆 · 自有账户体系' : '密码登录 · 邮箱 + 邀请码 + 人机验证注册 · V1.0.20'}
             </div>
           </div>
           {!locked && (
@@ -793,7 +811,7 @@ export default function AuthPanel({ open, onClose, user, onUserChange, locked = 
               <div style={{ minWidth: 0 }}>
                 <div style={{ fontSize: 13.5, color: 'var(--tx-1)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{maskEmail(user.email)}</div>
                 <div style={{ fontSize: 10.5, color: 'var(--tx-3)', marginTop: 4 }}>
-                  {user.emailVerifiedAt ? '已验证邮箱 · 积分 9 折' : '邮箱未验证 · 验证后享积分 9 折'}
+                  {user.emailVerifiedAt ? `已验证邮箱${discountLabel ? ` · 积分 ${discountLabel}` : ''}` : `邮箱未验证${discountLabel ? ` · 验证后享积分 ${discountLabel}` : ''}`}
                 </div>
               </div>
               <div style={{ textAlign: 'right', flex: 'none' }}>
@@ -818,13 +836,13 @@ export default function AuthPanel({ open, onClose, user, onUserChange, locked = 
 
             {user.emailVerifiedAt ? (
               <div style={{ marginTop: 10, padding: '10px 12px', borderRadius: 12, border: '1px solid rgba(52,211,153,0.35)', background: 'rgba(52,211,153,0.08)', fontSize: 11.5, color: 'var(--tx-2)', lineHeight: 1.6 }}>
-                ✓ 邮箱已完成验证，排盘与 AI 解读积分自动享 9 折。
+                ✓ 邮箱已完成验证{discountLabel ? `，解读积分自动享 ${discountLabel}` : ''}。
               </div>
             ) : (
               <div style={{ marginTop: 10, padding: '12px 12px', borderRadius: 12, border: '1px solid var(--ac-bdr)', background: 'var(--ac-bg)' }}>
                 <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--tx-1)' }}>邮箱验证码验证</div>
                 <div style={{ fontSize: 11, color: 'var(--tx-2)', marginTop: 4, lineHeight: 1.6 }}>
-                  点「发送验证码」将 6 位验证码发到你的账号邮箱（{maskEmail(user.email)}），输入后确认即可。验证后积分 9 折；如有邀请关系，双方邀请奖励同时到账。
+                  点「发送验证码」将 6 位验证码发到你的账号邮箱（{maskEmail(user.email)}），输入后确认即可。{discountLabel ? `验证后积分 ${discountLabel}；` : ''}如有邀请关系，双方邀请奖励同时到账。
                 </div>
                 <div style={{ display: 'flex', gap: 8, marginTop: 9, flexWrap: 'wrap' }}>
                   <input
@@ -857,7 +875,7 @@ export default function AuthPanel({ open, onClose, user, onUserChange, locked = 
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 10 }}>
               <button type="button" onClick={doCheckIn} disabled={busy || !!summary?.todayCheckedIn} style={{ ...primaryBtn, opacity: busy || summary?.todayCheckedIn ? 0.45 : 1 }}>
-                {summary?.todayCheckedIn ? '今日已签到' : `每日签到 +${summary?.checkinPoints ?? 50}`}
+                {summary?.todayCheckedIn ? '今日已签到' : checkinReward ? `每日签到 +${formatRule(checkinReward)}` : '每日签到'}
               </button>
               <button
                 type="button"
@@ -892,7 +910,7 @@ export default function AuthPanel({ open, onClose, user, onUserChange, locked = 
                 </button>
               </div>
               <div style={{ fontSize: 10.5, color: 'var(--tx-3)', marginTop: 6, lineHeight: 1.55 }}>
-                好友填你的邀请码注册并完成邮箱验证后，双方各得 {invite?.bonus ?? 100} 积分。
+                好友填你的邀请码注册并完成邮箱验证后，{inviteReward ? `双方各得 ${formatRule(inviteReward)} 积分` : '双方都能得到积分'}。
               </div>
             </div>
 
@@ -1036,7 +1054,7 @@ export default function AuthPanel({ open, onClose, user, onUserChange, locked = 
 
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 18, gap: 10 }}>
               <span style={{ fontSize: 10.5, color: 'var(--tx-3)', lineHeight: 1.6 }}>
-                排盘、本地解读与 AI 解读均按积分计费{summary?.emailVerified ? ' · 已验证邮箱 9 折' : ''}
+                {costSummary}{summary?.emailVerified && discountLabel ? ` · 已验证邮箱 ${discountLabel}` : ''}
               </span>
               <button type="button" onClick={doLogout} disabled={busy} style={{ background: 'transparent', border: 'none', color: 'var(--tx-3)', cursor: 'pointer', fontSize: 12 }}>
                 退出登录
@@ -1097,7 +1115,7 @@ export default function AuthPanel({ open, onClose, user, onUserChange, locked = 
                       填注册邮箱，收 6 位验证码。验证后查看积分、签到、邀请码和购买记录。
                     </div>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
-                      {['不用记密码', '邮箱验证 9 折', `QQ群 ${QQ_GROUP}`, `管理员 QQ ${ADMIN_QQ}`].map((t) => (
+                      {['不用记密码', ...(discountLabel ? [`邮箱验证 ${discountLabel}`] : []), `QQ群 ${QQ_GROUP}`, `管理员 QQ ${ADMIN_QQ}`].map((t) => (
                         <span key={t} style={{ fontSize: 9.5, padding: '3px 8px', borderRadius: 999, border: '1px solid var(--border-soft)', color: 'var(--tx-2)', background: 'rgba(0,0,0,0.06)' }}>{t}</span>
                       ))}
                     </div>
@@ -1382,7 +1400,7 @@ export default function AuthPanel({ open, onClose, user, onUserChange, locked = 
                           </button>
                         </div>
                         <div style={{ fontSize: 10, color: 'var(--tx-3)', marginTop: 4, lineHeight: 1.5 }}>
-                          请填写算式结果，防止机器批量注册。注册后可在「我的」验证邮箱享 9 折。
+                          请填写算式结果，防止机器批量注册。{discountLabel ? `注册后可在「我的」验证邮箱享 ${discountLabel}。` : ''}
                         </div>
                       </div>
                     </>

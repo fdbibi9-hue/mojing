@@ -45,9 +45,10 @@ void main() {
       expect(find.text('v2.2.4'), findsOneWidget);
       expect(find.text('当前 v2.2.3'), findsOneWidget);
       expect(find.textContaining('启动时自动检查新版本'), findsOneWidget);
-      expect(find.text('前往下载'), findsOneWidget);
+      expect(find.text('立即更新'), findsOneWidget);
+      expect(find.text('用浏览器下载'), findsOneWidget);
       expect(find.text('稍后'), findsOneWidget);
-      expect(find.textContaining('系统默认浏览器'), findsOneWidget);
+      expect(find.textContaining('应用内下载'), findsOneWidget);
     },
   );
 }

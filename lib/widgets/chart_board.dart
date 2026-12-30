@@ -20,12 +20,17 @@ library;
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
+import '../data/knowledge.dart';
 import '../design/tokens.dart';
 import '../engine/iztro/constants.dart'
-    show kEarthlyBranches, kHeavenlyStems;
+    show kEarthlyBranches, kHeavenlyStems, kHourNames;
 import '../engine/iztro/mutagen.dart' show mutagenOfStem;
+import '../engine/synthesis.dart' show kStarTalent;
 import '../engine/types.dart';
+import '../state/app_state.dart';
+import 'ink_paper.dart';
 import 'liquid_glass.dart';
 import 'surface.dart' show MjHairLine;
 
@@ -68,12 +73,28 @@ class ChartBoard extends StatefulWidget {
     super.key,
     required this.chart,
     this.onPalaceTap,
+    this.onPalaceSelected,
+    this.onAskPalace,
+    this.onOpenStarKnowledge,
+    this.canAskPalace = false,
   });
 
   final ZiweiChart chart;
 
   /// 长按宫位时回调（用于打开宫位明细）。
   final ValueChanged<Palace>? onPalaceTap;
+
+  /// 点选宫位后回调；再次点同一宫取消选中时传入 null。
+  final ValueChanged<Palace?>? onPalaceSelected;
+
+  /// 「针对此宫位提问」：把该宫关键信息交给页面预填追问。
+  final ValueChanged<Palace>? onAskPalace;
+
+  /// 打开《主星落宫》知识库专题。参数为星名与 [topicKeyForPalaceName] 专题键。
+  final void Function(String star, String topicKey)? onOpenStarKnowledge;
+
+  /// 已有 AI 解盘、可进入追问区时为 true，宫位详览才展示提问按钮。
+  final bool canAskPalace;
 
   @override
   State<ChartBoard> createState() => _ChartBoardState();
@@ -82,9 +103,15 @@ class ChartBoard extends StatefulWidget {
 class _ChartBoardState extends State<ChartBoard> {
   ChartTimeView _view = ChartTimeView.mingpan;
   int _year = DateTime.now().year;
+  int _dxIndex = -1;
   int? _selected;
   _SiHuaSel? _sihua;
 
+  @override
+  void initState() {
+    super.initState();
+    _dxIndex = widget.chart.currentDaXianIndex;
+  }
 
   @override
   void didUpdateWidget(covariant ChartBoard oldWidget) {
@@ -98,15 +125,20 @@ class _ChartBoardState extends State<ChartBoard> {
         oldB.gender != b.gender) {
       _selected = null;
       _sihua = null;
+      _dxIndex = widget.chart.currentDaXianIndex;
     }
   }
 
   int get _yearStemIndex => ((_year - 4) % 10 + 10) % 10;
 
   DaXian? get _currentDx {
-    final i = widget.chart.currentDaXianIndex;
-    if (i < 0 || i >= widget.chart.daXians.length) return null;
-    return widget.chart.daXians[i];
+    final list = widget.chart.daXians;
+    if (list.isEmpty) return null;
+    final i = (_dxIndex >= 0 && _dxIndex < list.length)
+        ? _dxIndex
+        : widget.chart.currentDaXianIndex;
+    if (i < 0 || i >= list.length) return list.first;
+    return list[i];
   }
 
   Map<String, SiHua> get _overlay {
@@ -120,6 +152,10 @@ class _ChartBoardState extends State<ChartBoard> {
     return const {};
   }
 
+  void _haptic() {
+    AppScope.maybeRead(context)?.triggerHaptic();
+  }
+
   String? get _overlayLabel => switch (_view) {
         ChartTimeView.daxian => '限',
         ChartTimeView.liunian => '年',
@@ -127,10 +163,21 @@ class _ChartBoardState extends State<ChartBoard> {
       };
 
   void _select(int branch) {
+    _haptic();
     setState(() {
       _selected = _selected == branch ? null : branch;
       _sihua = null;
     });
+    Palace? picked;
+    if (_selected != null) {
+      for (final p in widget.chart.palaces) {
+        if (p.branch == _selected) {
+          picked = p;
+          break;
+        }
+      }
+    }
+    widget.onPalaceSelected?.call(picked);
   }
 
   void _toggleSiHua(_SiHuaSel sel) {
@@ -147,10 +194,58 @@ class _ChartBoardState extends State<ChartBoard> {
 
   void _switchView(ChartTimeView view) {
     if (_view == view) return;
+    _haptic();
     setState(() {
       _view = view;
       _sihua = null;
+      if (view == ChartTimeView.daxian &&
+          (_dxIndex < 0 || _dxIndex >= widget.chart.daXians.length)) {
+        _dxIndex = widget.chart.currentDaXianIndex;
+      }
     });
+  }
+
+  void _setYear(int year) {
+    _haptic();
+    setState(() {
+      _year = year;
+      _sihua = null;
+      _view = ChartTimeView.liunian;
+    });
+  }
+
+  void _setDxIndex(int index) {
+    if (index < 0 || index >= widget.chart.daXians.length) return;
+    _haptic();
+    setState(() {
+      _dxIndex = index;
+      _sihua = null;
+      _view = ChartTimeView.daxian;
+    });
+  }
+
+  Future<void> _copyChart() async {
+    _haptic();
+    final text = composeZiweiChartText(
+      widget.chart,
+      view: _view,
+      year: _year,
+      daXian: _currentDx,
+    );
+    await Clipboard.setData(ClipboardData(text: text));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text(
+            '已复制紫微盘面摘要',
+            style: TextStyle(fontFamily: MjFont.sans, fontSize: 12.5),
+          ),
+          duration: Duration(milliseconds: 1400),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
   }
 
   @override
@@ -163,11 +258,10 @@ class _ChartBoardState extends State<ChartBoard> {
         ? const <int>[]
         : _sanFangSiZheng(_selected!);
 
-    return MjGlassPanel(
+    return RepaintBoundary(
+      child: MjInkPaper(
       padding: const EdgeInsets.fromLTRB(10, 10, 10, 12),
-      radius: 24,
-      tinted: true,
-      tint: MjColors.glowGold,
+      radius: MjRadius.outer,
       child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -180,12 +274,18 @@ class _ChartBoardState extends State<ChartBoard> {
                   ? (_currentDx?.stem ?? 0)
                   : _yearStemIndex,
           onView: _switchView,
-          onYear: (y) => setState(() {
-            _year = y;
-            _sihua = null;
-            _view = ChartTimeView.liunian;
-          }),
+          onYear: _setYear,
           palaces: chart.palaces,
+        ),
+        const SizedBox(height: MjGrid.s2),
+        _BoardActions(
+          view: _view,
+          year: _year,
+          dxIndex: _dxIndex < 0 ? chart.currentDaXianIndex : _dxIndex,
+          daXians: chart.daXians,
+          onYear: _setYear,
+          onDx: _setDxIndex,
+          onCopy: _copyChart,
         ),
         const SizedBox(height: MjGrid.s3),
 
@@ -375,6 +475,19 @@ class _ChartBoardState extends State<ChartBoard> {
         const SizedBox(height: MjGrid.s2),
         _Legend(onHint: () => _showHint(context)),
 
+        if (_selected != null && byBranch[_selected!] != null) ...[
+          const SizedBox(height: MjGrid.s3),
+          _PalaceInsightPanel(
+            chart: chart,
+            palace: byBranch[_selected!]!,
+            overlay: _overlay,
+            overlayLabel: _overlayLabel,
+            canAskPalace: widget.canAskPalace,
+            onAskPalace: widget.onAskPalace,
+            onOpenStarKnowledge: widget.onOpenStarKnowledge,
+          ),
+        ],
+
         if (_sihua != null) ...[
           const SizedBox(height: MjGrid.s3),
           _SiHuaPanel(
@@ -388,6 +501,7 @@ class _ChartBoardState extends State<ChartBoard> {
           ),
         ],
       ],
+      ),
       ),
     );
   }
@@ -411,7 +525,7 @@ class _ChartBoardState extends State<ChartBoard> {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         content: Text(
-          '点宫位看三方四正 · 点四化角标看落宫路径 · 长按宫位看星曜明细',
+          '点宫位看三方四正与宫位详览 · 点四化角标看落宫路径 · 长按宫位看星曜明细',
           style: TextStyle(fontFamily: MjFont.sans, fontSize: 12),
         ),
         duration: Duration(seconds: 3),
@@ -705,7 +819,7 @@ class _PalaceCell extends StatelessWidget {
         : sanFang
             ? MjColors.goldLine.withValues(alpha: 0.11)
             : palace.isCurrentDaXian
-                ? (MjColors.isLight ? MjColors.goldLine.withValues(alpha: 0.26) : const Color(0x55241A08))
+                ? (MjColors.isLight ? MjColors.goldLine.withValues(alpha: 0.26) : MjColors.inkRaised)
                 : palace.isMingGong
                     ? MjColors.goldLine.withValues(alpha: 0.08)
                     : MjColors.inkBase.withValues(alpha: 0.30);
@@ -804,7 +918,7 @@ class _PalaceCell extends StatelessWidget {
                                     color: s.brightness == 'bright'
                                         ? MjColors.goldBright
                                         : s.brightness == 'dim'
-                                            ? (MjColors.isLight ? MjColors.amber : const Color(0xFF8A5F33))
+                                            ? MjColors.amber
                                             : MjColors.amber,
                                   ),
                                 ),
@@ -902,7 +1016,7 @@ class _PalaceCell extends StatelessWidget {
                     fontFamily: MjFont.mono,
                     fontSize: 8.5,
                     color: palace.isCurrentDaXian
-                        ? (MjColors.isLight ? MjColors.amber : const Color(0xFF8A5F33))
+                        ? MjColors.amber
                         : MjColors.textMuted.withValues(alpha: 0.75),
                   ),
                 ),
@@ -1359,6 +1473,146 @@ class _Legend extends StatelessWidget {
 }
 
 // ===========================================================================
+// 操作栏：复制盘面 + 大限 / 流年快捷切换
+// ===========================================================================
+
+class _BoardActions extends StatelessWidget {
+  const _BoardActions({
+    required this.view,
+    required this.year,
+    required this.dxIndex,
+    required this.daXians,
+    required this.onYear,
+    required this.onDx,
+    required this.onCopy,
+  });
+
+  final ChartTimeView view;
+  final int year;
+  final int dxIndex;
+  final List<DaXian> daXians;
+  final ValueChanged<int> onYear;
+  final ValueChanged<int> onDx;
+  final VoidCallback onCopy;
+
+  @override
+  Widget build(BuildContext context) {
+    final nowYear = DateTime.now().year;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Align(
+          alignment: Alignment.centerRight,
+          child: _CapsuleBtn(
+            key: const ValueKey('ziwei-copy-chart'),
+            label: '复制盘面',
+            onTap: onCopy,
+          ),
+        ),
+        if (view == ChartTimeView.liunian) ...[
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              _CapsuleBtn(
+                key: const ValueKey('ziwei-year-prev'),
+                label: '去年',
+                active: year == nowYear - 1,
+                onTap: () => onYear(nowYear - 1),
+              ),
+              _CapsuleBtn(
+                key: const ValueKey('ziwei-year-now'),
+                label: '今年',
+                active: year == nowYear,
+                onTap: () => onYear(nowYear),
+              ),
+              _CapsuleBtn(
+                key: const ValueKey('ziwei-year-next'),
+                label: '明年',
+                active: year == nowYear + 1,
+                onTap: () => onYear(nowYear + 1),
+              ),
+            ],
+          ),
+        ],
+        if (view == ChartTimeView.daxian && daXians.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              _CapsuleBtn(
+                label: '上一限',
+                onTap: dxIndex > 0 ? () => onDx(dxIndex - 1) : null,
+              ),
+              _CapsuleBtn(
+                label: dxIndex >= 0 && dxIndex < daXians.length
+                    ? '${daXians[dxIndex].startAge}–${daXians[dxIndex].endAge}岁'
+                    : '当前大限',
+                active: true,
+                onTap: () {},
+              ),
+              _CapsuleBtn(
+                label: '下一限',
+                onTap: dxIndex < daXians.length - 1
+                    ? () => onDx(dxIndex + 1)
+                    : null,
+              ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _CapsuleBtn extends StatelessWidget {
+  const _CapsuleBtn({
+    super.key,
+    required this.label,
+    required this.onTap,
+    this.active = false,
+  });
+
+  final String label;
+  final VoidCallback? onTap;
+  final bool active;
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = onTap != null;
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Opacity(
+        opacity: enabled ? 1 : 0.4,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(MjRadius.pill),
+            color: active
+                ? MjColors.goldBright.withValues(alpha: 0.16)
+                : MjColors.goldBright.withValues(alpha: 0.05),
+            border: Border.all(
+              color: MjColors.goldLine.withValues(alpha: active ? 0.5 : 0.28),
+            ),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontFamily: MjFont.sans,
+              fontSize: 11,
+              color: active ? MjColors.goldBright : MjColors.textSecondary,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ===========================================================================
 // 四化详情面板
 // ===========================================================================
 
@@ -1474,7 +1728,7 @@ class _SiHuaPanel extends StatelessWidget {
               GestureDetector(
                 onTap: onClose,
                 child: Padding(
-                  padding: EdgeInsets.only(left: 6),
+                  padding: const EdgeInsets.only(left: 6),
                   child: Icon(
                     Icons.close,
                     size: 14,
@@ -1847,4 +2101,542 @@ class PalaceDetailSheet extends StatelessWidget {
         'sha' => '压力星曜',
         _ => '杂曜',
       };
+}
+
+// ===========================================================================
+// 宫位详览联动面板
+// ===========================================================================
+
+class _PalaceInsightPanel extends StatelessWidget {
+  const _PalaceInsightPanel({
+    required this.chart,
+    required this.palace,
+    required this.overlay,
+    required this.overlayLabel,
+    required this.canAskPalace,
+    this.onAskPalace,
+    this.onOpenStarKnowledge,
+  });
+
+  final ZiweiChart chart;
+  final Palace palace;
+  final Map<String, SiHua> overlay;
+  final String? overlayLabel;
+  final bool canAskPalace;
+  final ValueChanged<Palace>? onAskPalace;
+  final void Function(String star, String topicKey)? onOpenStarKnowledge;
+
+  @override
+  Widget build(BuildContext context) {
+    final byBranch = <int, Palace>{
+      for (final p in chart.palaces) p.branch: p,
+    };
+    final sf = _ChartBoardState._sanFangSiZheng(palace.branch);
+    final majors = palace.stars.where((s) => s.type == 'major').toList();
+    final lucky = palace.stars.where((s) => s.type == 'lucky').toList();
+    final sha = palace.stars.where((s) => s.type == 'sha').toList();
+    final minor = palace.stars
+        .where((s) => s.type != 'major' && s.type != 'lucky' && s.type != 'sha')
+        .toList();
+    final knowledgeStars = <String>[
+      for (final s in majors) s.name,
+      if (majors.isEmpty)
+        for (final name in palace.borrowedStars ?? const <String>[])
+          if (kAllStars.contains(name)) name,
+    ];
+    final topicKey = topicKeyForPalaceName(palace.name);
+
+    return Container(
+      key: const ValueKey('ziwei-palace-insight'),
+      padding: const EdgeInsets.all(MjGrid.s4),
+      decoration: BoxDecoration(
+        color: MjColors.inkCard.withValues(alpha: 0.52),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: MjColors.goldLine.withValues(alpha: 0.24)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Text(
+                palace.name.endsWith('宫') ? palace.name : '${palace.name}宫',
+                style: TextStyle(
+                  fontFamily: MjFont.serif,
+                  fontSize: 18,
+                  color: MjColors.textPrimary,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                '${kHeavenlyStems[palace.stem]}${kEarthlyBranches[palace.branch]}',
+                style: TextStyle(
+                  fontFamily: MjFont.mono,
+                  fontSize: 12,
+                  color: MjColors.goldLine,
+                ),
+              ),
+              const Spacer(),
+              if (palace.daXianAge != null)
+                Text(
+                  '大限 ${palace.daXianAge![0]}–${palace.daXianAge![1]}岁',
+                  style: TextStyle(
+                    fontFamily: MjFont.sans,
+                    fontSize: 11,
+                    color: MjColors.amber,
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            children: [
+              if (palace.isMingGong) _MiniChip('命宫', MjColors.goldBright),
+              if (palace.isShenGong) _MiniChip('身宫', MjColors.jade),
+              if (palace.isCurrentDaXian) _MiniChip('当前大限', MjColors.amber),
+              _MiniChip(
+                '天干 ${kHeavenlyStems[palace.stem]}',
+                MjColors.textSecondary,
+              ),
+              _MiniChip(
+                '地支 ${kEarthlyBranches[palace.branch]}',
+                MjColors.textSecondary,
+              ),
+            ],
+          ),
+          const SizedBox(height: MjGrid.s3),
+          const _InsightLabel('本宫主星'),
+          const SizedBox(height: 6),
+          if (majors.isEmpty)
+            Text(
+              palace.borrowedStars?.isNotEmpty == true
+                  ? '空宫，借对宫（${palace.borrowedFromName ?? ''}）${palace.borrowedStars!.join('、')}'
+                  : '本宫无主星',
+              style: TextStyle(
+                fontFamily: MjFont.sans,
+                fontSize: 12,
+                height: 1.6,
+                color: MjColors.textMuted,
+              ),
+            )
+          else
+            for (final s in majors)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: _MajorStarLine(
+                  star: s,
+                  overlay: overlay[s.name],
+                  overlayLabel: overlayLabel,
+                ),
+              ),
+          const SizedBox(height: MjGrid.s2),
+          _StarGroup(title: '吉星', stars: lucky, color: MjColors.jade, overlay: overlay, overlayLabel: overlayLabel),
+          _StarGroup(title: '煞星', stars: sha, color: MjColors.error, overlay: overlay, overlayLabel: overlayLabel),
+          _StarGroup(title: '杂曜', stars: minor, color: MjColors.textMuted, overlay: overlay, overlayLabel: overlayLabel),
+          if (palace.selfSihua?.isNotEmpty == true) ...[
+            const SizedBox(height: 6),
+            Text(
+              '宫干自化：${palace.selfSihua!.map((s) => '${s.starName}化${s.siHua.label}').join('、')}',
+              style: TextStyle(
+                fontFamily: MjFont.sans,
+                fontSize: 12,
+                height: 1.6,
+                color: MjColors.amber,
+              ),
+            ),
+          ],
+          const SizedBox(height: MjGrid.s3),
+          const _InsightLabel('三方四正'),
+          const SizedBox(height: 6),
+          for (var i = 0; i < sf.length; i++)
+            if (byBranch[sf[i]] != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 5),
+                child: _SanFangRow(
+                  role: i == 0 ? '本宫' : i == 1 ? '对宫' : '三合',
+                  palace: byBranch[sf[i]]!,
+                  overlay: overlay,
+                  overlayLabel: overlayLabel,
+                ),
+              ),
+          if (knowledgeStars.isNotEmpty && onOpenStarKnowledge != null) ...[
+            const SizedBox(height: MjGrid.s3),
+            const _InsightLabel('查《主星落宫》典籍'),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final star in knowledgeStars)
+                  _CapsuleBtn(
+                    key: ValueKey('ziwei-knowledge-$star'),
+                    label: '查《主星落宫》典籍 · $star',
+                    onTap: () => onOpenStarKnowledge!(star, topicKey),
+                  ),
+              ],
+            ),
+          ],
+          if (canAskPalace && onAskPalace != null) ...[
+            const SizedBox(height: MjGrid.s3),
+            _CapsuleBtn(
+              key: const ValueKey('ziwei-ask-palace'),
+              label: '针对此宫位提问',
+              active: true,
+              onTap: () => onAskPalace!(palace),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _InsightLabel extends StatelessWidget {
+  const _InsightLabel(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      text,
+      style: TextStyle(
+        fontFamily: MjFont.serif,
+        fontSize: 12,
+        letterSpacing: 1.2,
+        color: MjColors.goldLine,
+      ),
+    );
+  }
+}
+
+class _MiniChip extends StatelessWidget {
+  const _MiniChip(this.text, this.color);
+
+  final String text;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(MjRadius.pill),
+        border: Border.all(color: color.withValues(alpha: 0.35)),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontFamily: MjFont.sans,
+          fontSize: 10,
+          color: color,
+        ),
+      ),
+    );
+  }
+}
+
+class _MajorStarLine extends StatelessWidget {
+  const _MajorStarLine({
+    required this.star,
+    required this.overlay,
+    required this.overlayLabel,
+  });
+
+  final Star star;
+  final SiHua? overlay;
+  final String? overlayLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final element = kStarTalent[star.name]?.element;
+    final bright = star.brightnessRaw?.label;
+    return Wrap(
+      spacing: 6,
+      runSpacing: 4,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Text(
+          star.name,
+          style: TextStyle(
+            fontFamily: MjFont.serif,
+            fontSize: 15,
+            fontWeight: FontWeight.w600,
+            color: MjColors.goldBright,
+          ),
+        ),
+        if (bright != null) _MiniChip(bright, MjColors.textSecondary),
+        if (element != null) _MiniChip('五行$element', MjColors.amber),
+        if (star.siHua != null)
+          _MiniChip('生年化${star.siHua!.label}', _huaColor(star.siHua!.label)),
+        if (overlay != null)
+          _MiniChip(
+            '${overlayLabel ?? ''}化${overlay!.label}',
+            _huaColor(overlay!.label),
+          ),
+      ],
+    );
+  }
+}
+
+class _StarGroup extends StatelessWidget {
+  const _StarGroup({
+    required this.title,
+    required this.stars,
+    required this.color,
+    required this.overlay,
+    required this.overlayLabel,
+  });
+
+  final String title;
+  final List<Star> stars;
+  final Color color;
+  final Map<String, SiHua> overlay;
+  final String? overlayLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    if (stars.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: TextStyle(
+              fontFamily: MjFont.sans,
+              fontSize: 11,
+              color: color,
+            ),
+          ),
+          const SizedBox(height: 3),
+          Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            children: [
+              for (final s in stars)
+                Text(
+                  _starBrief(s, overlay[s.name], overlayLabel),
+                  style: TextStyle(
+                    fontFamily: MjFont.sans,
+                    fontSize: 12,
+                    color: color,
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SanFangRow extends StatelessWidget {
+  const _SanFangRow({
+    required this.role,
+    required this.palace,
+    required this.overlay,
+    required this.overlayLabel,
+  });
+
+  final String role;
+  final Palace palace;
+  final Map<String, SiHua> overlay;
+  final String? overlayLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _MiniChip(role, role == '本宫' ? MjColors.goldBright : MjColors.textMuted),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(
+            '${palace.name.endsWith('宫') ? palace.name : '${palace.name}宫'}'
+            ' ${kHeavenlyStems[palace.stem]}${kEarthlyBranches[palace.branch]}'
+            ' · ${_palaceMajorText(palace, overlay, overlayLabel)}',
+            style: TextStyle(
+              fontFamily: MjFont.sans,
+              fontSize: 12,
+              height: 1.55,
+              color: MjColors.textSecondary,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+String _starBrief(Star s, SiHua? ov, String? overlayLabel) {
+  final buf = StringBuffer(s.name);
+  if (s.brightnessRaw != null) buf.write('[${s.brightnessRaw!.label}]');
+  if (s.siHua != null) buf.write('化${s.siHua!.label}');
+  if (ov != null) buf.write('[${overlayLabel ?? ''}化${ov.label}]');
+  return buf.toString();
+}
+
+String _palaceMajorText(
+  Palace p,
+  Map<String, SiHua> overlay,
+  String? overlayLabel,
+) {
+  final majors = p.stars.where((s) => s.type == 'major').toList();
+  if (majors.isEmpty) {
+    final borrowed = p.borrowedStars;
+    if (borrowed != null && borrowed.isNotEmpty) {
+      return '空宫（借 ${p.borrowedFromName ?? ''}：${borrowed.join('、')}）';
+    }
+    return '空宫';
+  }
+  return majors
+      .map((s) => _starBrief(s, overlay[s.name], overlayLabel))
+      .join('、');
+}
+
+/// 把紫微盘整理成可复制的纯文本摘要。
+String composeZiweiChartText(
+  ZiweiChart chart, {
+  ChartTimeView view = ChartTimeView.mingpan,
+  int? year,
+  DaXian? daXian,
+}) {
+  final birth = chart.birthInfo;
+  final lunar = chart.lunarInfo;
+  final hourName = (birth.hour >= 0 && birth.hour < kHourNames.length)
+      ? kHourNames[birth.hour]
+      : '${birth.hour}';
+  final natal = mutagenOfStem(lunar.yearStem);
+  final buf = StringBuffer()
+    ..writeln('【紫微斗数盘面摘要】')
+    ..writeln(
+      '出生：公历 ${birth.year}-${birth.month.toString().padLeft(2, '0')}-'
+      '${birth.day.toString().padLeft(2, '0')} $hourName'
+      ' · ${birth.gender == 'female' ? '女' : '男'}'
+      '${birth.name == null || birth.name!.isEmpty ? '' : ' · ${birth.name}'}',
+    )
+    ..writeln(
+      '农历：${lunar.lunarYear}年${lunar.isLeapMonth ? '闰' : ''}'
+      '${lunar.lunarMonth.abs()}月${lunar.lunarDay}日',
+    )
+    ..writeln('命主：${chart.mingZhu ?? '—'}    身主：${chart.shenZhu ?? '—'}')
+    ..writeln('五行局：${chart.wuxingJuName}')
+    ..writeln(
+      '命宫：${kEarthlyBranches[chart.mingGongBranch]}    '
+      '身宫：${kEarthlyBranches[chart.shenGongBranch]}',
+    )
+    ..writeln(
+      '生年四化：${_huaLine(natal)}',
+    );
+
+  if (view == ChartTimeView.daxian && daXian != null) {
+    buf.writeln(
+      '当前视角：大限 ${daXian.startAge}–${daXian.endAge}岁'
+      '（${kHeavenlyStems[daXian.stem]}干四化：${_huaLine(mutagenOfStem(daXian.stem))}）',
+    );
+  } else if (view == ChartTimeView.liunian && year != null) {
+    final stem = ((year - 4) % 10 + 10) % 10;
+    buf.writeln(
+      '当前视角：流年 $year（${kHeavenlyStems[stem]}干四化：${_huaLine(mutagenOfStem(stem))}）',
+    );
+  } else {
+    buf.writeln('当前视角：本命');
+  }
+
+  buf.writeln();
+  buf.writeln('十二宫：');
+  final ordered = [...chart.palaces]
+    ..sort((a, b) => _palaceNameOrder(a.name).compareTo(_palaceNameOrder(b.name)));
+  for (final p in ordered) {
+    final name = p.name.endsWith('宫') ? p.name : '${p.name}宫';
+    final age = p.daXianAge == null
+        ? ''
+        : '  大限 ${p.daXianAge![0]}–${p.daXianAge![1]}岁';
+    buf.writeln(
+      '$name  ${kHeavenlyStems[p.stem]}${kEarthlyBranches[p.branch]}$age'
+      '${p.isMingGong ? '  [命]' : ''}${p.isShenGong ? '  [身]' : ''}',
+    );
+    buf.writeln('  主星：${_palaceMajorText(p, const {}, null)}');
+    final lucky = p.stars.where((s) => s.type == 'lucky').map((s) => _starBrief(s, null, null));
+    final sha = p.stars.where((s) => s.type == 'sha').map((s) => _starBrief(s, null, null));
+    final minor = p.stars
+        .where((s) => s.type != 'major' && s.type != 'lucky' && s.type != 'sha')
+        .map((s) => _starBrief(s, null, null));
+    if (lucky.isNotEmpty) buf.writeln('  吉星：${lucky.join('、')}');
+    if (sha.isNotEmpty) buf.writeln('  煞星：${sha.join('、')}');
+    if (minor.isNotEmpty) buf.writeln('  杂曜：${minor.join('、')}');
+  }
+  return buf.toString().trim();
+}
+
+int _palaceNameOrder(String name) {
+  var bare = name.trim();
+  if (bare.endsWith('宫') && bare != '命宫') {
+    bare = bare.substring(0, bare.length - 1);
+  }
+  const order = [
+    '命宫',
+    '兄弟',
+    '夫妻',
+    '子女',
+    '财帛',
+    '疾厄',
+    '迁移',
+    '仆役',
+    '官禄',
+    '田宅',
+    '福德',
+    '父母',
+  ];
+  final i = order.indexOf(bare);
+  return i < 0 ? 99 : i;
+}
+
+String _huaLine(Map<String, SiHua> map) {
+  const order = ['禄', '权', '科', '忌'];
+  final parts = <String>[];
+  for (final hua in order) {
+    for (final e in map.entries) {
+      if (e.value.label == hua) {
+        parts.add('${e.key}化$hua');
+        break;
+      }
+    }
+  }
+  return parts.isEmpty ? '—' : parts.join('、');
+}
+
+/// 宫位追问草稿：把本宫与三方四正关键信息写成可编辑问题。
+String composePalaceFollowUpDraft(ZiweiChart chart, Palace palace) {
+  final byBranch = <int, Palace>{
+    for (final p in chart.palaces) p.branch: p,
+  };
+  final sf = _ChartBoardState._sanFangSiZheng(palace.branch);
+  final name = palace.name.endsWith('宫') ? palace.name : '${palace.name}宫';
+  final buf = StringBuffer()
+    ..write('请针对我命盘中的【$name】')
+    ..write('（${kHeavenlyStems[palace.stem]}${kEarthlyBranches[palace.branch]}');
+  if (palace.daXianAge != null) {
+    buf.write('，大限 ${palace.daXianAge![0]}–${palace.daXianAge![1]}岁');
+  }
+  buf
+    ..write('）详细分析。')
+    ..write('本宫主星：${_palaceMajorText(palace, const {}, null)}。');
+  final others = <String>[];
+  for (var i = 1; i < sf.length; i++) {
+    final p = byBranch[sf[i]];
+    if (p == null) continue;
+    final role = i == 1 ? '对宫' : '三合';
+    final pn = p.name.endsWith('宫') ? p.name : '${p.name}宫';
+    others.add('$role$pn ${_palaceMajorText(p, const {}, null)}');
+  }
+  if (others.isNotEmpty) {
+    buf.write('三方四正：${others.join('；')}。');
+  }
+  buf.write('请结合当前大限与流年四化，说明此宫吉凶与注意事项。');
+  return buf.toString();
 }

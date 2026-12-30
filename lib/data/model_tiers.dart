@@ -77,14 +77,3 @@ const List<MjModelTier> kModelTiers = [
     labels: ['GLM 5.4', 'Kimi K3.1 Pro', 'GLM 5.3', 'Kimi K3'],
   ),
 ];
-
-/// 取某个模型所属档位；未收录返回 null（显示在「其他」）。
-MjModelTier? tierOfModelLabel(String label) {
-  final t = label.trim();
-  for (final tier in kModelTiers) {
-    if (tier.labels.any((l) => l.toLowerCase() == t.toLowerCase())) {
-      return tier;
-    }
-  }
-  return null;
-}

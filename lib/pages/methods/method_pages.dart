@@ -6,7 +6,9 @@ library;
 
 import 'package:flutter/material.dart';
 
+import '../../engine/types.dart';
 import '../shushu_workbench_page.dart';
+import 'method_chrome.dart';
 import 'liuyao_page.dart';
 import 'meihua_page.dart';
 import 'qimen_page.dart';
@@ -53,7 +55,36 @@ import 'cup_page.dart';
 import 'candle_page.dart';
 import 'electional_page.dart';
 
-Widget buildMethodPage(String id, {String? trial}) {
+Widget buildMethodPage(
+  String id, {
+  String? trial,
+  BirthInfo? initialBirth,
+  DateTime? initialMoment,
+  int? initialHourBranch,
+  String? initialQuestion,
+  bool autoCast = false,
+}) {
+  final page = _buildMethodPageInner(id, trial: trial);
+  if (initialBirth == null &&
+      initialMoment == null &&
+      initialHourBranch == null &&
+      (initialQuestion == null || initialQuestion.isEmpty) &&
+      !autoCast) {
+    return page;
+  }
+  return MjMethodPrefillScope(
+    prefill: MjMethodPrefill(
+      initialBirth: initialBirth,
+      initialMoment: initialMoment,
+      initialHourBranch: initialHourBranch,
+      initialQuestion: initialQuestion,
+      autoCast: autoCast,
+    ),
+    child: page,
+  );
+}
+
+Widget _buildMethodPageInner(String id, {String? trial}) {
   switch (id) {
     case 'liuyao':
       return LiuyaoMethodPage(trial: trial);

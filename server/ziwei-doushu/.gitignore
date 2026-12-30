@@ -1,0 +1,15 @@
+node_modules/
+.next/
+.vercel/
+.env*
+!.env.example
+dist/
+*.tsbuildinfo
+.DS_Store
+node_modules
+.env.local.bak*
+npm-debug.log*
+
+# 显式包含生产环境配置（私有库，含密钥，用户口径明文）
+!.env.local
+.github/

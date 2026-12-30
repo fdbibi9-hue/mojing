@@ -19,7 +19,9 @@ library;
 import 'package:flutter/material.dart';
 
 import '../design/tokens.dart';
+import '../engine/local_conclusion.dart';
 import '../engine/shushu/models.dart';
+import 'local_conclusion_card.dart';
 import 'pan_board.dart';
 
 // ---------------------------------------------------------------------------
@@ -218,17 +220,41 @@ class ShushuResultView extends StatelessWidget {
       if (stamp.isNotEmpty) stamp,
     ].join(' · ');
 
+    final conclusion = concludeShushu(result);
+    final blocks = blocksOf(result);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        LocalConclusionCard(conclusion: conclusion),
+        const SizedBox(height: MjGrid.s3),
         MjBoardTitle(
           caption: caption,
           title: result.headline,
           subtitle: result.subtitle,
         ),
         const SizedBox(height: MjGrid.s3),
-        MjBoard(
-          children: [for (final b in blocksOf(result)) _BlockView(block: b)],
+        Theme(
+          data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+          child: ExpansionTile(
+            key: const ValueKey('shushu-detail-expand'),
+            initiallyExpanded: true,
+            tilePadding: EdgeInsets.zero,
+            childrenPadding: const EdgeInsets.only(top: MjGrid.s2),
+            title: Text(
+              '详细盘面（可收起）',
+              style: TextStyle(
+                fontFamily: MjFont.sans,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: MjColors.textSecondary,
+              ),
+            ),
+            children: [
+              MjBoard(
+                children: [for (final b in blocks) _BlockView(block: b)],
+              ),
+            ],
+          ),
         ),
       ],
     );

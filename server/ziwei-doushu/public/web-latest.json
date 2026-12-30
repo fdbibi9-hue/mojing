@@ -1,0 +1,7 @@
+{
+  "version": "1.0.19",
+  "url": "https://shushu.cyou/files/mojing-hot-1.0.19.zip?v=1.0.19",
+  "sha256": "ecbae05b09623faf1ead3bc1fd1278363e3b22114c7428f210b50f58f17ef9fd",
+  "size": 11327161,
+  "notes": "热更新 1.0.19：修复老机型（Android 8-9 / WebView Chrome 64-79）主页无法点击的问题。脚本已按 ES2018 语法重新编译，修正了可选链等新语法导致的整页脚本失效；同时刷新客户端缓存版本，强制丢弃旧页面缓存。"
+}

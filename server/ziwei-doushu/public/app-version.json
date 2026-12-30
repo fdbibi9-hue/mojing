@@ -1,23 +1,23 @@
 {
-  "versionCode": 2000031,
-  "versionName": "2.3.0",
-  "publishedAt": "2026-12-25",
+  "versionCode": 2000048,
+  "versionName": "2.6.4",
+  "publishedAt": "2026-12-30",
   "downloadPage": "https://shushu.cyou/download.html",
-  "apkUrl": "https://cdn.shushu.cyou/files/mojing-2.3.0-arm64.apk?v=2.3.0",
-  "apkSize": "29.3 MB",
-  "apkBytes": 30673940,
-  "apkSha256": "a4642d15e89bce27879d7d798a058b76e36ef06b1dc5887352d5f4614151cfc4",
-  "apkUrlArm64": "https://cdn.shushu.cyou/files/mojing-2.3.0-arm64.apk?v=2.3.0",
-  "apkSizeArm64": "29.3 MB",
-  "apkBytesArm64": 30673940,
-  "apkSha256Arm64": "a4642d15e89bce27879d7d798a058b76e36ef06b1dc5887352d5f4614151cfc4",
-  "notes": "2.3.0：四款新模型上架（Kimi K3.1 Pro、Qwen 4 Max、MiniMax M4、GLM 5.4），模型显示名称统一规范；所有用户与新注册用户默认免费开通 DeepSeek 模型群组（含 DeepSeek 文字与手相面相模型），注册即可直接用；新增千问、混元、Kimi、Mimo、MiniMax 五个模型群组，可在商城按需解锁更多模型；下线 Xing 4.1 旧模型与旧来源，GPT 6.1 / 6.2 / 6.3 与模型供应商列表保持一致；安装包保持安卓 64 位、iOS 26、macOS 26、Windows 11 共 4 个正式包。",
+  "apkUrl": "https://shushu.cyou/download.html",
+  "apkSize": "24.63 MB",
+  "apkBytes": 25831688,
+  "apkSha256": "a79a410b88897dae427b399ea3081cb699e7badd2609906056f90b8dfa45e760",
+  "apkUrlArm64": "https://cdn.shushu.cyou/files/mojing-2.6.4-arm64.apk?v=2.6.4",
+  "apkSizeArm64": "24.63 MB",
+  "apkBytesArm64": 25831688,
+  "apkSha256Arm64": "a79a410b88897dae427b399ea3081cb699e7badd2609906056f90b8dfa45e760",
+  "notes": "2.6.4（安卓 64 位）：全应用新手体验与大白话文案升级；排盘结果页顶部新增「先看结论」卡片与「带我看懂这张盘」分步导读；「综合」页重构为 7 大生活场景并新增「今日概览」；「我的 → 画质与特效」合并画质与 7 档特效并支持自动降一档与掉帧温和提示；塔罗/雷诺曼/西洋占星等西玄术数与知识库体验全面补齐；首次排盘无需注册，出生时间不确定有清楚帮助与真太阳时校正。iOS 26、Windows 11、macOS 26 当前停留在 v2.3.0，暂时停止更新，原正式安装包持续提供下载。资料还在整理的术数，「完整解读」会显示为「完整解读 · 资料整理中」，可以先用快速解读，资料补齐后会自动开放。发现新版本时，可以在应用里直接更新；下载中断后可以接着下，下载完成后会检查文件是否完整。",
   "platforms": {
     "android": {
       "status": "available",
-      "version": "2.3.0",
+      "version": "2.6.4",
       "minimumOS": "Android 7.0+（64 位）",
-      "arm64": "2.3.0"
+      "arm64": "2.6.4"
     },
     "ios": {
       "status": "available",
@@ -30,33 +30,39 @@
         "sha256": "5bfc9b4807910e04733b46aebf951e2205b2078b076705c94d12de9cf93085ef",
         "minOS": "iOS 26.0+",
         "audience": "支持 iOS 26.0 及以上系统（推荐 iPhone 15 以上机型）；全特效"
-      }
+      },
+      "updateStatus": "暂时停止更新",
+      "updateNote": "暂时停止更新（当前为 v2.3.0）"
     },
     "windows": {
       "status": "available",
       "version": "2.3.0",
       "win11": {
         "version": "2.3.0",
-        "url": "https://cdn.shushu.cyou/files/mojing-2.3.0-windows11-full.zip?v=2.3.0",
-        "size": "20.8 MB",
-        "bytes": 21808696,
-        "sha256": "316a19fd669cd77405b138aa930214d849e66339fe81595e2ea7dd97dd195696",
+        "url": "https://cdn.shushu.cyou/files/mojing-2.3.0-windows11-full.exe?v=2.3.0",
+        "size": "16.74 MB",
+        "bytes": 17555640,
+        "sha256": "6ff5560feb475cf462f915b8f67c0e34fa699f748e78f96d780d26a444c8f81c",
         "minOS": "Windows 11+",
         "audience": "Windows 11 及以上，全特效保留版"
-      }
+      },
+      "updateStatus": "暂时停止更新",
+      "updateNote": "暂时停止更新（当前为 v2.3.0）"
     },
     "macos": {
       "status": "available",
       "version": "2.3.0",
       "mac26": {
         "version": "2.3.0",
-        "url": "https://cdn.shushu.cyou/files/mojing-2.3.0-macos26-full.zip?v=2.3.0",
-        "size": "30.3 MB",
-        "bytes": 31781220,
-        "sha256": "a492cfdb5b9e2a187615c32afb6a6884ef89a3ae93791aac0b2f6002007925cd",
+        "url": "https://cdn.shushu.cyou/files/mojing-2.3.0-macos26-full.dmg?v=2.3.0",
+        "size": "28.85 MB",
+        "bytes": 30256240,
+        "sha256": "6235c85abf9eeda14ccda987ad1cb7581e1853f92574162115deb0e48a1e5e50",
         "minOS": "macOS 26.0+",
         "audience": "macOS 26.0 及以上，全特效版（Apple 芯片 / Intel 通用）"
-      }
+      },
+      "updateStatus": "暂时停止更新",
+      "updateNote": "暂时停止更新（当前为 v2.3.0）"
     }
   }
 }

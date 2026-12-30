@@ -11,6 +11,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
 
@@ -44,13 +45,17 @@ import '../widgets/reverse_form.dart';
 import '../widgets/school_chips.dart';
 import '../widgets/page_shell.dart';
 import '../widgets/states.dart';
+import 'chart_cross_nav.dart';
 import '../widgets/shushu_result_view.dart';
 import '../widgets/method_intro.dart';
 import '../widgets/surface.dart';
 import '../widgets/interpret_mode_bar.dart';
-import '../widgets/model_picker.dart';
 import '../widgets/interpret_result.dart';
+import '../widgets/interpret_session.dart';
+import '../widgets/followup_panel.dart';
 import 'auth_page.dart';
+import 'comprehensive_page.dart';
+import 'dataset_page.dart';
 
 class ShushuWorkbenchPage extends StatefulWidget {
   const ShushuWorkbenchPage({
@@ -58,9 +63,19 @@ class ShushuWorkbenchPage extends StatefulWidget {
     required this.id,
     this.trial,
     this.embedded = false,
+    this.initialBirth,
+    this.initialMoment,
+    this.initialHourBranch,
+    this.initialQuestion,
+    this.autoCast = false,
   });
 
   final String id;
+  final BirthInfo? initialBirth;
+  final DateTime? initialMoment;
+  final int? initialHourBranch;
+  final String? initialQuestion;
+  final bool autoCast;
 
   /// 为 true 时只输出排盘主体（卷首与页面骨架由各门独立页面文件自行绘制）。
   final bool embedded;
@@ -81,6 +96,11 @@ class _ShushuWorkbenchPageState extends State<ShushuWorkbenchPage> {
   ShushuResult? _result;
   String? _error;
   bool _busy = false;
+  ShushuResult Function()? _lastBuild;
+  Map<String, dynamic>? _lastInput;
+  BirthInfo? _lastBirth;
+  DateTime? _lastMoment;
+  int? _lastHourBranch;
 
   /// 这次排盘用的输入（method/datetime/seed/numbers…）。
   /// 服务器解读会拿它自己重排一遍盘，不给就会判「未知术数方法」。
@@ -115,7 +135,7 @@ class _ShushuWorkbenchPageState extends State<ShushuWorkbenchPage> {
           input: ShushuInput.none,
           brief: '该术数暂未开放',
         );
-    _texts['question'] = TextEditingController();
+    _texts['question'] = TextEditingController(text: widget.initialQuestion ?? '');
     _texts['name'] = TextEditingController();
     _texts['surname'] = TextEditingController();
     _texts['given'] = TextEditingController();
@@ -127,7 +147,9 @@ class _ShushuWorkbenchPageState extends State<ShushuWorkbenchPage> {
     DraftStore.load(_draftKey).then((d) {
       if (!mounted || d.isEmpty) return;
       setState(() {
-        _texts['question']!.text = '${d['question'] ?? ''}';
+        if (widget.initialQuestion == null || widget.initialQuestion!.isEmpty) {
+          _texts['question']!.text = '${d['question'] ?? ''}';
+        }
         _texts['name']!.text = '${d['name'] ?? ''}';
         _texts['surname']!.text = '${d['surname'] ?? ''}';
         _texts['given']!.text = '${d['given'] ?? ''}';
@@ -149,6 +171,20 @@ class _ShushuWorkbenchPageState extends State<ShushuWorkbenchPage> {
         }
       });
     });
+
+    if (widget.autoCast && !def.aiOnly) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _result != null) return;
+        if (def.input == ShushuInput.birth && widget.initialBirth != null) {
+          _runBirth(widget.initialBirth!);
+        } else if (def.input == ShushuInput.moment) {
+          final dt = widget.initialMoment ?? DateTime.now();
+          final hb = widget.initialHourBranch ??
+              ChartSwitchContext.hourBranchFromClockHour(dt.hour);
+          _runMoment(dt, hb);
+        }
+      });
+    }
   }
 
   String get _draftKey => 'shushu.${widget.id}';
@@ -301,6 +337,8 @@ class _ShushuWorkbenchPageState extends State<ShushuWorkbenchPage> {
   }
 
   void _run(ShushuResult Function() build, {Map<String, dynamic>? input}) {
+    _lastBuild = build;
+    _lastInput = input;
     setState(() {
       _aiInput = input == null
           ? {'method': def.id}
@@ -432,15 +470,10 @@ class _ShushuWorkbenchPageState extends State<ShushuWorkbenchPage> {
   // 构建
   // -------------------------------------------------------------------
 
-  /// 切换解读档位：已解读过的档位直接显示缓存，不重复请求/扣费。
+  /// 切换解读档位：只切换展示，已有结果直接显示；绝不自动发起解读。
   void _switchMode(InterpretMode m) {
     if (_mode == m) return;
     setState(() => _mode = m);
-    if (_interp.textFor(m) == null &&
-        _interp.errorFor(m) == null &&
-        !_interp.isBusy(m)) {
-      _interpret();
-    }
   }
 
   Widget _buildBody() {
@@ -452,7 +485,12 @@ class _ShushuWorkbenchPageState extends State<ShushuWorkbenchPage> {
             const SizedBox(height: MjGrid.s3),
           ],
           if (_error != null) ...[
-            MjNotice(text: _error!, tone: MjNoticeTone.error),
+            MjNotice(
+              text: '$_error\n请核对输入后点「重试起课」。同一份输入可直接重试，不必重新填写。',
+              tone: MjNoticeTone.error,
+              action: _retryCast,
+              actionLabel: '重试起课',
+            ),
           ],
           if (_busy)
             const Padding(
@@ -536,7 +574,7 @@ class _ShushuWorkbenchPageState extends State<ShushuWorkbenchPage> {
       case ShushuInput.birth:
         return BirthForm(
           submitLabel: '排盘',
-          initial: AppScope.read(context).lastBirth,
+          initial: widget.initialBirth ?? AppScope.read(context).lastBirth,
           onSubmit: _runBirth,
         );
       case ShushuInput.house:
@@ -566,6 +604,8 @@ class _ShushuWorkbenchPageState extends State<ShushuWorkbenchPage> {
 
   // ---- 时刻类 ----
   void _runMoment(DateTime date, int hourBranch) {
+    _lastMoment = date;
+    _lastHourBranch = hourBranch;
     final snap = _snap(date, hourBranch);
     final utc = DateTime.utc(date.year, date.month, date.day, hourBranch * 2)
         .subtract(const Duration(hours: 8));
@@ -764,7 +804,7 @@ class _ShushuWorkbenchPageState extends State<ShushuWorkbenchPage> {
                     ShushuRow('签号', '第 ${draw.number} 签', accent: true),
                     ShushuRow('签等', draw.grade.label),
                   ],
-                  note: '签文正文由服务器提供；未联网时可先记下签号，联网后再看。',
+                  note: '签文正文需联网查看；没网时可先记下签号，连上后再看。',
                 ),
               ],
               disclaimer: '签筒配比为上上 10%、上吉 30%、中平 40%、下下 20%，'
@@ -781,6 +821,8 @@ class _ShushuWorkbenchPageState extends State<ShushuWorkbenchPage> {
 
   // ---- 出生类 ----
   void _runBirth(BirthInfo birth) {
+    _lastBirth = birth;
+    AppScope.read(context).rememberBirth(birth, kind: def.id);
     final now = DateTime.now();
     final state = AppScope.read(context);
     final snap = state.lunar.fromSolar(
@@ -1398,9 +1440,9 @@ class _ShushuWorkbenchPageState extends State<ShushuWorkbenchPage> {
       children: [
         MjNotice(
           text: isPhoto
-              ? '「${def.name}」需要一张照片，由服务器视觉模型识别。'
+              ? '「${def.name}」需要一张照片，联网后由识图能力识别。'
                   '照片等比缩到最长边 1024、转 JPEG 后上传，不存档。'
-              : '「${def.name}」的结论由服务器模型给出，本地不做规则推断——'
+              : '「${def.name}」的结论需联网由智能解读给出，本机不做规则推断——'
                   '这类问题没有可复核的算法，硬编一套规则是不诚实的。',
           tone: MjNoticeTone.info,
         ),
@@ -1532,8 +1574,8 @@ class _ShushuWorkbenchPageState extends State<ShushuWorkbenchPage> {
                 sections: const [],
                 disclaimer: note?.detail ??
                     (isPhoto
-                        ? '照片由服务器视觉模型当次识别，不存档；结论仅供娱乐参考。'
-                        : '本门结论完全来自服务器模型，不提供本地排盘。'),
+                        ? '照片仅当次识别、不存档；结论仅供娱乐参考。'
+                        : '本门结论需联网由智能解读给出，不提供本机排盘。'),
                 aiContext: {
                   'question': q,
                   if (isPhoto) 'xiangKind': _xiangKind,
@@ -1581,11 +1623,222 @@ class _ShushuWorkbenchPageState extends State<ShushuWorkbenchPage> {
   // 结果
   // -------------------------------------------------------------------
 
+  void _haptic() {
+    final state = AppScope.maybeRead(context);
+    if (state != null) {
+      state.triggerHaptic();
+    } else {
+      HapticFeedback.lightImpact();
+    }
+  }
+
+  void _retryCast() {
+    _haptic();
+    final build = _lastBuild;
+    if (build == null) {
+      setState(() => _error = '还没有可重试的起课记录。请核对输入后再次起课。');
+      return;
+    }
+    _run(build, input: _lastInput);
+  }
+
+  String _composeResultText(ShushuResult r) {
+    final stamp = ((_aiInput['datetime'] as String?) ?? '').replaceFirst('T', ' ');
+    final buf = StringBuffer()
+      ..writeln('【${def.name} · 起课/排盘结果】')
+      ..writeln(r.title)
+      ..writeln(r.headline);
+    if (r.subtitle != null && r.subtitle!.trim().isNotEmpty) {
+      buf.writeln(r.subtitle);
+    }
+    if (stamp.isNotEmpty) buf.writeln('时刻：$stamp');
+    buf.writeln();
+    if (r.lines.isNotEmpty) {
+      buf.writeln('装卦（上 → 初）：');
+      for (final l in r.lines.reversed) {
+        buf.writeln(
+          '· ${l.position}爻 ${l.yang ? '阳' : '阴'}${l.moving ? ' · 动' : ''}'
+          '${l.ganZhi == null ? '' : ' ${l.ganZhi}'}'
+          '${l.relation == null ? '' : ' ${l.relation}'}'
+          '${l.beast == null ? '' : ' ${l.beast}'}',
+        );
+      }
+      buf.writeln();
+    }
+    if (r.grid.length == 9) {
+      buf.writeln('九宫：');
+      for (final cell in r.grid) {
+        buf.writeln('· ${cell.replaceAll('\n', ' / ')}');
+      }
+      buf.writeln();
+    }
+    if (r.cards.isNotEmpty) {
+      buf.writeln('牌阵：');
+      for (final c in r.cards) {
+        buf.writeln(
+          '· ${c.position} ${c.name}${c.reversed ? '（逆）' : ''}'
+          '${c.keywords.isEmpty ? '' : ' · ${c.keywords.join(' / ')}'}',
+        );
+      }
+      buf.writeln();
+    }
+    for (final sec in r.sections) {
+      buf.writeln(sec.title);
+      for (final row in sec.rows) {
+        buf.writeln('  ${row.label}：${row.value}');
+      }
+      if (sec.note != null && sec.note!.trim().isNotEmpty) {
+        buf.writeln('  ${sec.note}');
+      }
+      buf.writeln();
+    }
+    if (r.disclaimer != null && r.disclaimer!.trim().isNotEmpty) {
+      buf.writeln(r.disclaimer);
+    }
+    return buf.toString().trim();
+  }
+
+  Future<void> _copyResult(ShushuResult r) async {
+    _haptic();
+    await Clipboard.setData(ClipboardData(text: _composeResultText(r)));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text(
+            '已复制起课/排盘结果',
+            style: TextStyle(fontFamily: MjFont.sans, fontSize: 12.5),
+          ),
+          duration: Duration(milliseconds: 1400),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+  }
+
+  Future<void> _nudgeScale(int direction) async {
+    final state = AppScope.maybeRead(context);
+    if (state == null) return;
+    _haptic();
+    await state.nudgeReadingFontScale(direction);
+  }
+
+  Future<void> _toggleEyeCare() async {
+    final state = AppScope.maybeRead(context);
+    if (state == null) return;
+    _haptic();
+    await state.toggleEyeCareMode();
+  }
+
+  List<String> _followUpSuggestions() {
+    final group = switch (def.category) {
+      '命' || '星' => 'ming',
+      '卜' => 'bu',
+      '择' => 'ze',
+      '相' => 'xiang',
+      _ => switch (def.id) {
+          'tarot' ||
+          'lenormand' ||
+          'rune' ||
+          'dice' ||
+          'lingqian' ||
+          'ask' ||
+          'dream' ||
+          'buqua' =>
+            'bu',
+          'mbti' => 'xiang',
+          'name' => 'ming',
+          _ => 'bu',
+        },
+    };
+    return switch (group) {
+      'ming' => const [
+          '这张命盘里最需要先看清的结构是什么？',
+          '事业与财运的节奏该怎么安排？',
+          '感情与人际上有哪些反复出现的课题？',
+          '未来两三年有哪些阶段转折值得提前准备？',
+        ],
+      'ze' => const [
+          '这个日子或时段最适合推进哪一类事情？',
+          '有哪些冲煞或不宜事项需要避开？',
+          '如果必须改期，优先考虑怎样的备选窗口？',
+          '把宜忌整理成一份可执行的当日清单',
+        ],
+      'xiang' => const [
+          '这些征象里最核心的性格或状态提示是什么？',
+          '当前情绪与压力模式该如何调节？',
+          '人际互动中我容易忽略的信号有哪些？',
+          '给我三条可以马上做的自我观察练习',
+        ],
+      _ => const [
+          '这件事最关键的成败转折点是什么？',
+          '时间节点与最佳行动时机在哪里？',
+          '有哪些隐藏阻力需要提前规避？',
+          '如果改走备选方案，结果会怎样变化？',
+        ],
+    };
+  }
+
+  Widget _readerBar() {
+    final state = AppScope.maybeOf(context);
+    final scale = state?.readingFontScale ?? 1.0;
+    final eyeCare = state?.eyeCareMode ?? false;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: MjGrid.s3),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              '阅读字号与护眼会同步到解读卡片',
+              style: TextStyle(
+                fontFamily: MjFont.sans,
+                fontSize: 11,
+                color: MjColors.textMuted,
+              ),
+            ),
+          ),
+          IconButton(
+            tooltip: '缩小字号',
+            onPressed: () => _nudgeScale(-1),
+            icon: Icon(Icons.text_decrease_rounded,
+                size: 18, color: MjColors.textSecondary),
+          ),
+          Text(
+            '${(scale * 100).round()}%',
+            style: TextStyle(
+              fontFamily: MjFont.sans,
+              fontSize: 11,
+              color: MjColors.textMuted,
+            ),
+          ),
+          IconButton(
+            tooltip: '放大字号',
+            onPressed: () => _nudgeScale(1),
+            icon: Icon(Icons.text_increase_rounded,
+                size: 18, color: MjColors.textSecondary),
+          ),
+          IconButton(
+            tooltip: eyeCare ? '关闭护眼' : '打开护眼',
+            onPressed: _toggleEyeCare,
+            icon: Icon(
+              Icons.menu_book_rounded,
+              size: 18,
+              color: eyeCare ? MjColors.goldBright : MjColors.textSecondary,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildResult(ShushuResult r) {
     // 网页端所有术数共用同一个盘面视图（ShushuResultView）：
     // 一张卡 + kv/grid/table/chips/lines/text 六种区块。
     // 之前每门各写一套卡片，层级和字号都不一样，所以看着散。
     final stamp = (_aiInput['datetime'] as String?) ?? '';
+    final state = AppScope.maybeOf(context);
+    final scale = state?.readingFontScale ?? 1.0;
+    final eyeCare = state?.eyeCareMode ?? false;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1598,10 +1851,148 @@ class _ShushuWorkbenchPageState extends State<ShushuWorkbenchPage> {
               onChanged: (i) => setState(() => _schoolIndex = i),
             ),
           ),
-        ShushuResultView(
-          result: r,
-          datetime: stamp,
-          methodLabel: def.name,
+        _readerBar(),
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton.icon(
+            key: const ValueKey('shushu-copy-result'),
+            onPressed: () => _copyResult(r),
+            icon: const Icon(Icons.copy_all_rounded, size: 15),
+            label: const Text('复制起课/排盘结果'),
+            style: TextButton.styleFrom(foregroundColor: MjColors.goldBright),
+          ),
+        ),
+        MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            textScaler: TextScaler.linear(
+              MediaQuery.textScalerOf(context).scale(1) * scale,
+            ),
+          ),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: eyeCare ? MjColors.eyeCarePaper : Colors.transparent,
+              borderRadius: BorderRadius.circular(MjRadius.inner),
+            ),
+            child: ShushuResultView(
+              result: r,
+              datetime: stamp,
+              methodLabel: def.name,
+            ),
+          ),
+        ),
+        const SizedBox(height: MjGrid.s3),
+        GestureDetector(
+          key: const ValueKey('shushu-open-comprehensive'),
+          onTap: () {
+            final b = widget.initialBirth ?? AppScope.read(context).lastBirth;
+            Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => ComprehensivePage(initialBirth: b),
+              ),
+            );
+          },
+          child: MjPaperCard(
+            padding: const EdgeInsets.symmetric(
+              horizontal: MjGrid.s4,
+              vertical: MjGrid.s3,
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.hub_outlined,
+                  size: 16,
+                  color: MjColors.goldBright,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '去综合页 · 多术数对照与运势全景',
+                        style: TextStyle(
+                          fontFamily: MjFont.sans,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                          color: MjColors.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '把本次起课/排盘与主盘、五行、吉日、K 线放在一起看',
+                        style: TextStyle(
+                          fontFamily: MjFont.sans,
+                          fontSize: 11,
+                          color: MjColors.textMuted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: 18,
+                  color: MjColors.textMuted,
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (_datasetIdForMethod(def.id) != null) ...[
+          const SizedBox(height: MjGrid.s4),
+          GestureDetector(
+            onTap: () {
+              final dsId = _datasetIdForMethod(def.id)!;
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => DatasetPage(initialId: dsId),
+                ),
+              );
+            },
+            child: MjPaperCard(
+              padding: const EdgeInsets.symmetric(
+                horizontal: MjGrid.s4,
+                vertical: MjGrid.s3,
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.menu_book_rounded,
+                    size: 16,
+                    color: MjColors.goldBright,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      '查阅本门典籍资料（数据库直连检索）',
+                      style: TextStyle(
+                        fontFamily: MjFont.sans,
+                        fontSize: 13,
+                        color: MjColors.textPrimary,
+                      ),
+                    ),
+                  ),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    size: 18,
+                    color: MjColors.goldLine,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+        const SizedBox(height: MjGrid.s4),
+        ChartCrossNavBar(
+          switchContext: ChartSwitchContext(
+            currentMethodId: def.id,
+            birth: _lastBirth ?? widget.initialBirth,
+            moment: _lastMoment ?? widget.initialMoment,
+            hourBranch: _lastHourBranch ?? widget.initialHourBranch,
+            question: _texts['question']?.text.trim().isNotEmpty == true
+                ? _texts['question']!.text.trim()
+                : widget.initialQuestion,
+          ),
         ),
         const SizedBox(height: MjGrid.s6),
         _buildAiPanel(r),
@@ -1617,78 +2008,110 @@ class _ShushuWorkbenchPageState extends State<ShushuWorkbenchPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const MjSectionTitle(index: '解读', title: 'AI 解读'),
-        const SizedBox(height: MjGrid.s3),
-        InterpretModeBar(
+        InterpretSessionPanel(
           mode: _mode,
-          onChanged: (m) => _switchMode(m),
+          onModeChanged: _switchMode,
           system: 'standard',
           rewards: state.rewards,
           fullEnabled: methodNoteOf(def.id) != null,
+          methodId: def.id,
           fullHint: '本门暂未收录完整口径资料',
           localEnabled: false,
           localHint: '本门暂未收录本地模板',
-        ),
-        const SizedBox(height: MjGrid.s3),
-        Text(
-          _mode == InterpretMode.local
+          modeHint: _mode == InterpretMode.local
               ? '本地模式不联网、不耗积分，只显示上面的盘面与口径。'
               : _mode == InterpretMode.quick
-                  ? '快速：只讲基础盘面要点，约 20–40 秒，消耗 ${_costLabel(InterpretMode.quick, state.rewards)}。'
-                  : '完整：结合资料深入展开，约 1分30秒–2分，消耗 ${_costLabel(InterpretMode.full, state.rewards)}。',
-          style: TextStyle(
-            fontFamily: MjFont.sans,
-            fontSize: MjFont.tiny,
-            height: 1.7,
-            color: MjColors.textMuted,
-          ),
+                  ? '快速：结合盘面事实充实解读（不少于 1000 字），约 1–1.5 分钟，消耗 ${_costLabel(InterpretMode.quick, state.rewards)}。'
+                  : '完整：结合全量资料分章深入（不少于 5000 字），约 3分半–5分半，消耗 ${_costLabel(InterpretMode.full, state.rewards)}。',
+          afterPickerGap: MjGrid.s4,
+          error: aiError == null
+              ? null
+              : '$aiError\n可点下方「重试 · 不扣积分」再请求一次；若提示未登录，先完成登录再解读。',
+          errorAction: aiError == null
+              ? null
+              : state.isLoggedIn
+                  ? () {
+                      _haptic();
+                      _interpret();
+                    }
+                  : () => Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => const AuthPage()),
+                      ),
+          errorActionLabel: aiError == null
+              ? null
+              : (state.isLoggedIn ? '重试解读' : '去登录'),
+          busy: aiBusy,
+          progress: _interp.progressFor(_mode),
+          progressLabel: '${def.name} · AI 解读生成中',
+          text: aiText,
+          resultTitle: '${def.name} · ${_mode.label}',
+          startLabel: _mode == InterpretMode.local
+              ? '已在上方显示'
+              : interpretStartButtonLabel(
+                  _mode,
+                  retry: aiError != null,
+                  costLabel: _costLabel(_mode, state.rewards),
+                ),
+          startFilled: _mode != InterpretMode.local,
+          startEnabled: _mode != InterpretMode.local,
+          onStart: () => _interpret(),
+          followUp: (!aiBusy &&
+                  aiText != null &&
+                  aiText.trim().isNotEmpty &&
+                  _mode != InterpretMode.local)
+              ? FollowUpPanel(
+                  key: ValueKey(
+                    'shushu-followup-${def.id}-${_mode.key}-${aiText.hashCode}',
+                  ),
+                  title: '${def.id == 'xiangtu' ? '手相面相' : def.name} · 继续追问',
+                  subtitle: def.input == ShushuInput.image
+                      ? '结合刚才照片中识别出的特征与结论继续提问（无需重传照片）'
+                      : '针对上面的解读接着提问，自动携带本门盘面与对话上下文',
+                  suggestions: _followUpSuggestions(),
+                  baseMessages: [
+                    {
+                      'role': 'user',
+                      'content':
+                          (_texts['question']?.text.trim().isNotEmpty ?? false)
+                              ? _texts['question']!.text.trim()
+                              : '请解读这张盘面：先说结构特点，再给可执行的建议。',
+                    },
+                    {'role': 'assistant', 'content': aiText},
+                  ],
+                  onAsk: (question, history, {required requestId, onProgress}) {
+                    final st = AppScope.read(context);
+                    final wasPhoto = _aiInput.containsKey('image');
+                    final followInput = Map<String, dynamic>.from(
+                      _aiInput.isEmpty ? {'method': r.kind} : _aiInput,
+                    )..remove('image');
+                    return _ai.interpretShushu(
+                      token: st.token ?? '',
+                      input: followInput,
+                      messages: [
+                        for (final m in history)
+                          (role: m['role'] ?? 'user', content: m['content'] ?? ''),
+                      ],
+                      facts: factsOfResult(r),
+                      mode: _mode,
+                      modelId: wasPhoto ? null : st.selectedModelId?.toString(),
+                      followUp: true,
+                      requestId: requestId,
+                      onProgress: onProgress,
+                    );
+                  },
+                  onTurnCompleted: (q, ans, modelId) {
+                    AiHistoryStore.add(
+                      method: 'shushu:${def.id}',
+                      title: '${def.name} · 追问',
+                      mode: _mode.key,
+                      text: '问：$q\n\n$ans',
+                      model: modelId,
+                      scope: _historyScope(),
+                    );
+                  },
+                )
+              : null,
         ),
-        const SizedBox(height: MjGrid.s2),
-        const Align(
-          alignment: Alignment.centerRight,
-          child: ModelPickerButton(),
-        ),
-        const SizedBox(height: MjGrid.s4),
-
-        if (aiError != null) ...[
-          MjNotice(
-            text: aiError,
-            tone: MjNoticeTone.warn,
-            action: state.isLoggedIn
-                ? null
-                : () => Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const AuthPage()),
-                    ),
-            actionLabel: state.isLoggedIn ? null : '去登录',
-          ),
-        ],
-
-        if (aiBusy)
-          Padding(
-            padding: const EdgeInsets.only(bottom: MjGrid.s3),
-            child: InterpretProgressCard(
-              progress: _interp.progressFor(_mode),
-              mode: _mode,
-              label: '${def.name} · AI 解读生成中',
-            ),
-          )
-        else if (aiText != null)
-          InterpretResultCard(
-            title: '${def.name} · ${_mode.label}',
-            text: aiText,
-          )
-        else
-          MjPillButton(
-            label: aiError != null
-                ? '重试 · 不扣积分'
-                : _mode == InterpretMode.local
-                    ? '已在上方显示'
-                    : '请求解读 · ${_costLabel(_mode, state.rewards)}',
-            expand: true,
-            filled: _mode != InterpretMode.local,
-            onPressed: _mode == InterpretMode.local ? null : () => _interpret(),
-          ),
-
         const SizedBox(height: MjGrid.s8),
       ],
     );
@@ -1789,3 +2212,19 @@ String _costLabel(InterpretMode m, MjRewards? rw) {
   final t = v == v.roundToDouble() ? v.round().toString() : v.toStringAsFixed(1);
   return '$t 分';
 }
+
+String? _datasetIdForMethod(String id) => switch (id) {
+      'tarot' => 'tarot',
+      'lenormand' => 'lenormand',
+      'astrology' => 'western_astro',
+      'rune' || 'runes' => 'runes',
+      'numerology' => 'numerology',
+      'dice' || 'astro_dice' => 'astro_dice',
+      'qimen' => 'qimen',
+      'liuyao' => 'liuyao',
+      'meihua' => 'meihua',
+      'huangli' => 'zeji',
+      'huangji' => 'huangji',
+      'xiangshu' || 'xiangtu' => 'face',
+      _ => null,
+    };

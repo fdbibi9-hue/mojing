@@ -72,7 +72,7 @@ class MjUser {
   final String id;
   final String email;
   final String? nickname;
-  final int points;
+  final double points;
   final DateTime? createdAt;
 
   String get displayName {
@@ -100,7 +100,7 @@ class MjUser {
       id: id,
       email: email,
       nickname: strOf(node['nickname']) ?? strOf(node['name']),
-      points: intOf(node['points']) ?? intOf(node['balance']) ?? 0,
+      points: doubleOf(node['points']) ?? doubleOf(node['balance']) ?? 0,
       createdAt: DateTime.tryParse((node['createdAt'] ?? '').toString()),
     );
   }
@@ -116,10 +116,10 @@ class MjPointTx {
     this.createdAt,
   });
 
-  final int amount;
+  final double amount;
   final String? kind;
   final String? note;
-  final int? balance;
+  final double? balance;
   final DateTime? createdAt;
 
   /// 服务端 `type` 枚举 → 易懂中文。
@@ -137,7 +137,6 @@ class MjPointTx {
     'ai': 'AI 解读',
     'heming_quick': '双人合盘 · 快速解读',
     'heming_full': '双人合盘 · 完整解读',
-    'music_download': '音乐下载',
     'music': '音乐服务',
     'music_search': '音乐搜索',
     'redeem': '积分充值',
@@ -198,11 +197,11 @@ class MjPointTx {
   }
 
   /// 金额旁的一句中文说明（例如 "消耗 30 积分" / "到账 3000 积分"）。
-  String get amountHint => amount >= 0 ? '到账 $amount 积分' : '使用 ${amount.abs()} 积分';
+  String get amountHint => amount >= 0 ? '到账 ${fmtPoints(amount)} 积分' : '使用 ${fmtPoints(amount.abs())} 积分';
 
   static MjPointTx? tryParse(Map<String, dynamic> map) {
     final amount =
-        intOf(map['amount']) ?? intOf(map['delta']) ?? intOf(map['points']);
+        doubleOf(map['amount']) ?? doubleOf(map['delta']) ?? doubleOf(map['points']);
     if (amount == null) return null;
     String? note = (map['note'] ?? map['description'] ?? map['title'])
         ?.toString()
@@ -221,7 +220,7 @@ class MjPointTx {
       amount: amount,
       kind: (map['type'] ?? map['kind'] ?? map['reason'])?.toString(),
       note: note,
-      balance: intOf(map['balance']) ?? intOf(map['balanceAfter']),
+      balance: doubleOf(map['balance']) ?? doubleOf(map['balanceAfter']),
       createdAt: DateTime.tryParse(
         (map['createdAt'] ?? map['created_at'] ?? '').toString(),
       ),
@@ -233,7 +232,7 @@ class MjPointTx {
 ///
 /// 服务端字段：pricing / ziweiPricing / hemingPricing 各含 chart·local·quick·full；
 /// 倍率 ziweiSurcharge·hemingSurcharge；邮箱验证后折扣 discountRate；
-/// 签到 checkinPoints、邀请 referralBonus、音乐下载 musicDownloadCost·每日上限。
+/// 签到 checkinPoints、邀请 referralBonus。
 class MjRewards {
   const MjRewards({
     required this.balance,
@@ -253,9 +252,6 @@ class MjRewards {
     required this.emailVerified,
     required this.checkinPoints,
     required this.referralBonus,
-    required this.musicDownloadCost,
-    required this.musicDownloadDailyLimit,
-    required this.musicDownloadsToday,
     required this.todayCheckedIn,
   });
 
@@ -265,8 +261,7 @@ class MjRewards {
   final double hemingChart, hemingQuick, hemingFull;
   final double ziweiSurcharge, hemingSurcharge, discountRate;
   final bool emailVerified;
-  final double checkinPoints, referralBonus, musicDownloadCost;
-  final int musicDownloadDailyLimit, musicDownloadsToday;
+  final double checkinPoints, referralBonus;
   final bool todayCheckedIn;
 
   static double _d(dynamic v) {
@@ -304,9 +299,6 @@ class MjRewards {
       emailVerified: m['emailVerified'] == true,
       checkinPoints: _d(m['checkinPoints']),
       referralBonus: _d(m['referralBonus']),
-      musicDownloadCost: _d(m['musicDownloadCost']),
-      musicDownloadDailyLimit: intOf(m['musicDownloadDailyLimit']) ?? 0,
-      musicDownloadsToday: intOf(m['musicDownloadsToday']) ?? 0,
       todayCheckedIn: m['todayCheckedIn'] == true,
     );
   }
@@ -323,6 +315,19 @@ int? intOf(dynamic v) {
     return int.tryParse(t) ?? double.tryParse(t)?.round();
   }
   return null;
+}
+
+/// 宽容取小数：积分余额/流水金额保留两位小数，不用 int 截断。
+double? doubleOf(dynamic v) {
+  if (v is num) return v.toDouble();
+  if (v is String) return double.tryParse(v.trim());
+  return null;
+}
+
+/// 积分统一显示两位小数（如 100.00 / 8522.90）。
+String fmtPoints(dynamic v) {
+  final n = doubleOf(v) ?? 0;
+  return n.toStringAsFixed(2);
 }
 
 /// 宽容取字符串：非字符串就 toString，不抛类型错误
@@ -448,23 +453,23 @@ class AuthApi {
   }
 
   /// 取积分（服务端字段名按 rewards 返回，取 points/balance 之一）
-  Future<int> points(String token) async {
+  Future<double> points(String token) async {
     final json = await MjHttp.instance.getJson(AuthPaths.rewards, token: token);
     if (json is Map) {
       final map = Map<String, dynamic>.from(json);
       final node = map['data'] is Map
           ? Map<String, dynamic>.from(map['data'] as Map)
           : map;
-      final v = intOf(node['points']) ?? intOf(node['balance']) ?? intOf(node['total']);
+      final v = doubleOf(node['points']) ?? doubleOf(node['balance']) ?? doubleOf(node['total']);
       if (v != null) return v;
     }
     if (json is List) {
       // 明细列表时求和
-      var sum = 0;
+      var sum = 0.0;
       for (final e in json) {
         if (e is Map) {
-          final v = e['points'] ?? e['amount'] ?? e['delta'];
-          if (v is num) sum += v.toInt();
+          final v = doubleOf(e['points'] ?? e['amount'] ?? e['delta']);
+          if (v != null) sum += v;
         }
       }
       return sum;
@@ -548,7 +553,7 @@ class AuthApi {
   }
 
   /// 每日签到。今天已签到服务器返回 409，页面据此提示。
-  Future<({int amount, int balance, int checkinPoints})> checkIn(
+  Future<({double amount, double balance, double checkinPoints})> checkIn(
     String token,
   ) async {
     final json = await MjHttp.instance.postJson(
@@ -557,9 +562,9 @@ class AuthApi {
     );
     final map = _unwrap(json);
     return (
-      amount: intOf(map['amount']) ?? 0,
-      balance: intOf(map['balance']) ?? 0,
-      checkinPoints: intOf(map['checkinPoints']) ?? 0,
+      amount: doubleOf(map['amount']) ?? 0,
+      balance: doubleOf(map['balance']) ?? 0,
+      checkinPoints: doubleOf(map['checkinPoints']) ?? 0,
     );
   }
 

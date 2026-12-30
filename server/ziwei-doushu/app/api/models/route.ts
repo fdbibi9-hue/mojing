@@ -13,6 +13,7 @@ import { dynamicModelLabel } from '@/lib/ai/dynamic-pool';
 import { TEXT_DISPLAY_IDS, smartTextIds } from '@/lib/ai/model-policy';
 import { filterModelIdsByGroups, isModelAllowedForGroups, resolveModelAccess } from '@/lib/ai/model-access';
 import { visionLabels } from '@/lib/ai/vision';
+import { modelDisplayLabel } from '@/lib/ai/model-display-labels';
 
 const LABELS: Record<string, string> = {
   'gemini-4-hydrogen': 'Gemini 4 Hydrogen',
@@ -72,11 +73,11 @@ const LABELS: Record<string, string> = {
   '@cf/swiss-ai/apertus-v1.5-8b': 'Apertus 1.5 8B',
   '@cf/utter-project/eurollm-9b-it': 'EuroLLM 9B',
   'sensenova-6.8-flash': 'SenseNova 6.8 Flash',
-  '抗截断-gemini-3-flash': 'Gemini 3 Flash 抗截断',
-  '抗截断-gemini-3.1-pro': 'Gemini 3.1 Pro 抗截断',
-  '抗截断-gemini-3.8-flash': 'Gemini 3.8 Flash 抗截断',
-  '抗截断-gemini-4-a': 'Gemini 4 A 抗截断',
-  '抗截断-gemini-4-h': 'Gemini 4 H 抗截断',
+  '抗截断-gemini-3-flash': 'Gemini 3 Flash（备用2）',
+  '抗截断-gemini-3.1-pro': 'Gemini 3.1 Pro（备用2）',
+  '抗截断-gemini-3.8-flash': 'Gemini 3.8 Flash（备用2）',
+  '抗截断-gemini-4-a': 'Gemini 4 A',
+  '抗截断-gemini-4-h': 'Gemini 4 H（备用）',
   '抗截断-gemini-4-neon': 'Gemini 4 neon',
   'deepseek-v4.1-flash': 'DeepSeek V4.1 Flash',
   'kimi-k3.1-pro': 'Kimi K3.1 Pro',
@@ -115,7 +116,7 @@ export async function GET(req: Request): Promise<Response> {
   const models = allowedCatalog.flatMap((id) => {
     const hit = byId.get(id);
     if (!hit || disabled.has(hit.model) || isImageOnlyModel(id)) return [];
-    const base = LABELS[hit.model] ?? dynamicModelLabel(hit.model) ?? hit.model;
+    const base = modelDisplayLabel(hit.model, hit.up.source) ?? LABELS[hit.model] ?? dynamicModelLabel(hit.model) ?? hit.model;
     return [{ id, label: base, hint: hit.up.sourceLabel }];
   });
 

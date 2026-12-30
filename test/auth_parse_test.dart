@@ -37,8 +37,8 @@ void main() {
   test('积分流水：金额 / 余额为字符串也能解析', () {
     final tx = MjPointTx.tryParse({'amount': '10', 'balance': '100.5', 'type': 'checkin'});
     expect(tx, isNotNull);
-    expect(tx!.amount, 10);
-    expect(tx.balance, 101);
+    expect(tx!.amount, 10.0);
+    expect(tx.balance, 100.5);
     expect(tx.kind, 'checkin');
   });
 

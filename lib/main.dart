@@ -6,11 +6,13 @@
 /// ```
 /// 开屏由 `OpeningPage` 承担；本文件只负责把状态挂上树、决定进入时机。
 ///
-/// 主界面结构：五栏 PageView + 底部固定导航。
+/// 主界面结构：五栏懒加载 IndexedStack + 底部固定导航。
 /// 关键约束（UI 文档 1.3）：
 /// - 导航只在主界面出现；排盘/解读等全屏页走独立 Navigator，不复用这层
-/// - 拖拽跟手、松手即跳、禁止回弹 → 用 PageView + 自定义滑块，不用 BottomNavigationBar
+/// - 首次访问某栏才实例化，已访问页面常驻；点击即时切换，不销毁重建、不滚过中间页
 library;
+
+import 'dart:async';
 
 import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/material.dart';
@@ -23,6 +25,9 @@ import 'app_version.dart';
 import 'data/catalog.dart';
 import 'remote/api_client.dart' show isMjApiConfigured, mjApiBase;
 import 'design/tokens.dart';
+import 'music/player_controller.dart';
+import 'state/remote_config.dart';
+import 'state/ux_copy.dart';
 import 'widgets/music_mini.dart';
 import 'widgets/liquid_glass.dart';
 import 'pages/music_page.dart';
@@ -91,30 +96,66 @@ void main() async {
   runApp(SoftRestartScope(child: MojingApp(state: state)));
 }
 
-class MojingApp extends StatelessWidget {
+class MojingApp extends StatefulWidget {
   const MojingApp({super.key, required this.state});
 
   final AppState state;
 
   @override
+  State<MojingApp> createState() => _MojingAppState();
+}
+
+class _MojingAppState extends State<MojingApp> with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    widget.state.attachGlassFxJankMonitor();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      // 测试环境不拉默认曲，避免启动链用例被网络与音频插件拖住。
+      if (const bool.fromEnvironment('FLUTTER_TEST')) return;
+      unawaited(MusicPlayerController.instance.ensureDefaultTrackAutoPlay());
+      // 远程动态配置：先恢复本地缓存，再后台静默刷新，不阻塞首帧。
+      unawaited(RemoteConfigService.instance.start());
+    });
+  }
+
+  @override
+  void dispose() {
+    widget.state.detachGlassFxJankMonitor();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    widget.state.setGlassFxMonitorPaused(state != AppLifecycleState.resumed);
+    MusicPlayerController.instance.handleAppLifecycleState(state);
+    if (state == AppLifecycleState.resumed &&
+        !const bool.fromEnvironment('FLUTTER_TEST')) {
+      unawaited(RemoteConfigService.instance.refresh());
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     return AppScope(
-      state: state,
+      state: widget.state,
       // 画质 / 玻璃参数随 AppState 变化下发到整棵树
       child: ListenableBuilder(
-        listenable: state,
+        listenable: widget.state,
         builder: (context, _) {
-          final theme = MjTheme.build(state.themeStyle);
-          final isInk = state.themeStyle != MjThemeStyle.light;
+          final theme = MjTheme.build(widget.state.themeStyle);
+          final isInk = widget.state.themeStyle != MjThemeStyle.light;
           return MjPerfScope(
-            flags: state.perfFlags,
+            flags: widget.state.perfFlags,
             child: MaterialApp(
               title: '墨荆',
               debugShowCheckedModeBanner: false,
               // 两套整体风格均由令牌动态生成：墨金深色 / 水墨淡灰
               theme: theme,
               darkTheme: theme,
-              themeMode: state.themeStyle == MjThemeStyle.light
+              themeMode: widget.state.themeStyle == MjThemeStyle.light
                   ? ThemeMode.light
                   : ThemeMode.dark,
               builder: (context, child) {
@@ -147,9 +188,9 @@ class MojingApp extends StatelessWidget {
                       systemNavigationBarDividerColor: Colors.transparent,
                     ),
                     child: MjLiquidRuntime(
-                      animationsEnabled: state.perfFlags.animationsEnabled,
-                      glowEnabled: state.perfFlags.glowEnabled,
-                      tickMs: state.perfFlags.tier == PerfTier.extreme
+                      animationsEnabled: widget.state.perfFlags.animationsEnabled,
+                      glowEnabled: widget.state.perfFlags.glowEnabled,
+                      tickMs: widget.state.perfFlags.tier == PerfTier.extreme
                           ? 33
                           : 40,
                       child: _constrainDesktopWidth(
@@ -250,11 +291,14 @@ class RootShell extends StatefulWidget {
 }
 
 class _RootShellState extends State<RootShell> {
-  late final PageController _controller = PageController(
-    initialPage: widget.initialIndex,
+  late int _index = widget.initialIndex.clamp(0, 4);
+  late final List<bool> _loaded = List<bool>.generate(
+    5,
+    (i) => i == _index,
   );
-  late int _index = widget.initialIndex;
+  late final List<Widget?> _pages = List<Widget?>.filled(5, null);
   bool _tabSynced = false;
+  DateTime? _exitArmedAt;
 
   @override
   void initState() {
@@ -273,20 +317,14 @@ class _RootShellState extends State<RootShell> {
     }
   }
 
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
   void _goTo(int i) {
-    AppScope.read(context).setRootTab(i);
-    // 立刻跳转：短时长无回弹
-    _controller.animateToPage(
-      i,
-      duration: MjMotion.page,
-      curve: MjMotion.softOut,
-    );
+    final next = i.clamp(0, 4);
+    AppScope.read(context).setRootTab(next);
+    if (next == _index && _loaded[next] && _pages[next] != null) return;
+    setState(() {
+      _loaded[next] = true;
+      _index = next;
+    });
   }
 
   /// 全屏页：独立 Navigator，压掉底部导航
@@ -325,68 +363,291 @@ class _RootShellState extends State<RootShell> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final state = AppScope.of(context);
-    final last = state.lastBirth;
-
-    return Scaffold(
-      backgroundColor: MjColors.inkDeepest,
-      extendBody: true,
-      // 内容全屏铺开，液态玻璃底栏悬浮在内容与光场之上；
-      // 各主页面底部已预留导航安全区，不会被底栏挡住。
-      body: Stack(
-        children: [
-          PageView(
-            controller: _controller,
-            // 松手即决定去向：不写 onPageChanged 做延迟，直接跟手
-            onPageChanged: (i) {
-              AppScope.read(context).setRootTab(i);
-              setState(() => _index = i);
-            },
-            children: [
-              HomePage(
-                onStartChart: () => _openMainChart('ziwei'),
-                onOpenCatalog: () => _goTo(1),
-                onOpenMainChart: _openMainChart,
-                onOpenRoute: _openRoute,
-                onOpenLastChart: (birth) => _push(ChartPage(initial: birth)),
-                lastBirth: last,
-                lastCast: last == null
-                    ? null
-                    : '${last.year}-${last.month.toString().padLeft(2, '0')}-'
-                          '${last.day.toString().padLeft(2, '0')}'
-                          ' · ${last.gender == 'male' ? '男' : '女'}',
-              ),
-              CatalogPage(
-                onOpenShushu: (id) => _push(buildMethodPage(id)),
-                onOpenMainChart: _openMainChart,
-              ),
-              KnowledgePage(onOpenShushu: (id) => _push(buildMethodPage(id))),
-              ComprehensivePage(
-                onOpenShushu: (id) => _push(buildMethodPage(id)),
-              ),
-              ProfilePage(
-                onOpenChart: (birth) => _push(ChartPage(initial: birth)),
-                onOpenCatalog: () => _goTo(1),
-                onOpenKnowledge: () => _goTo(2),
-              ),
-            ],
-          ),
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: MjBottomNav(
-              current: _index,
-              controller: _controller,
-              onSelected: _goTo,
+  /// 顶层主界面拦截系统返回：非首页先回首页；首页 2 秒内连按两次才退出。
+  void _onRootPop(bool didPop, Object? result) {
+    if (didPop) return;
+    if (_index != 0) {
+      _goTo(0);
+      return;
+    }
+    final now = DateTime.now();
+    final armed = _exitArmedAt;
+    if (armed != null && now.difference(armed) <= const Duration(seconds: 2)) {
+      SystemNavigator.pop();
+      return;
+    }
+    _exitArmedAt = now;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (messenger == null) return;
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            '再按一次退出墨荆',
+            style: TextStyle(
+              fontFamily: MjFont.sans,
+              fontSize: 13,
+              color: MjColors.textPrimary,
             ),
           ),
-          // 音乐悬浮玻璃徽标：全局常驻，位于导航之上
-          MusicBadge(onOpenMusicPage: () => _push(const MusicPage())),
-        ],
+          duration: const Duration(seconds: 2),
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: MjColors.inkRaised,
+        ),
+      );
+  }
+
+  Widget _buildTab(int i) {
+    switch (i) {
+      case 1:
+        return CatalogPage(
+          onOpenShushu: (id) => _push(buildMethodPage(id)),
+          onOpenMainChart: _openMainChart,
+        );
+      case 2:
+        return KnowledgePage(onOpenShushu: (id) => _push(buildMethodPage(id)));
+      case 3:
+        return ComprehensivePage(
+          onOpenShushu: (id) => _push(buildMethodPage(id)),
+        );
+      case 4:
+        return ProfilePage(
+          onOpenChart: (birth) => _push(ChartPage(initial: birth)),
+          onOpenCatalog: () => _goTo(1),
+          onOpenKnowledge: () => _goTo(2),
+        );
+      case 0:
+      default:
+        return HomePage(
+          onStartChart: () => _openMainChart('ziwei'),
+          onOpenCatalog: () => _goTo(1),
+          onOpenMainChart: _openMainChart,
+          onOpenRoute: _openRoute,
+          onOpenLastChart: (birth) => _push(ChartPage(initial: birth)),
+        );
+    }
+  }
+
+  Widget _tabChild(int i) {
+    if (!_loaded[i]) return const SizedBox.shrink();
+    return _pages[i] ??= RepaintBoundary(child: _buildTab(i));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // 不在此处订阅 AppScope：切栏、积分与偏好变化由各子页自行局部监听，
+    // 避免整壳与五个根页面一起全树重建。
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: _onRootPop,
+      child: Scaffold(
+        backgroundColor: MjColors.inkDeepest,
+        extendBody: true,
+        // 内容全屏铺开，轻量纸面底栏悬浮在内容与光场之上；
+        // 各主页面底部已预留导航安全区，不会被底栏挡住。
+        body: Stack(
+          children: [
+            IndexedStack(
+              index: _index,
+              sizing: StackFit.expand,
+              children: [
+                for (var i = 0; i < 5; i++) _tabChild(i),
+              ],
+            ),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: MjBottomNav(
+                current: _index,
+                onSelected: _goTo,
+              ),
+            ),
+            // 掉帧温和提示：平时不渲染，仅连续掉帧触发时浮现
+            const _JankPromptOverlay(),
+            // 音乐悬浮徽标：全局常驻，位于导航之上
+            MusicBadge(onOpenMusicPage: () => _push(const MusicPage())),
+          ],
+        ),
       ),
+    );
+  }
+}
+
+
+/// 全局持续掉帧温和提示小卡片（平时零开销，不占玻璃预算）。
+class _JankPromptOverlay extends StatelessWidget {
+  const _JankPromptOverlay();
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.read(context);
+    return ListenableBuilder(
+      listenable: state,
+      builder: (context, _) {
+        final prompt = state.pendingJankPrompt;
+        if (prompt == null) return const SizedBox.shrink();
+        final bottomPad = MediaQuery.of(context).viewPadding.bottom + 88;
+        final text = prompt.isAutoDowngraded
+            ? '${MjUxCopy.jankAutoDowngraded}（当前 ${prompt.toLevel}%）'
+            : MjUxCopy.jankSuggestTitle;
+        return Positioned(
+          left: MjGrid.s4,
+          right: MjGrid.s4,
+          bottom: bottomPad,
+          child: Material(
+            key: const ValueKey('mj-jank-prompt-card'),
+            color: Colors.transparent,
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(
+                MjGrid.s4,
+                MjGrid.s3,
+                MjGrid.s4,
+                MjGrid.s3,
+              ),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(MjRadius.inner),
+                color: MjColors.inkRaised,
+                border: Border.all(
+                  color: MjColors.goldLine.withValues(alpha: 0.55),
+                  width: 1,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.28),
+                    blurRadius: 16,
+                    offset: const Offset(0, 6),
+                  ),
+                ],
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Icon(
+                          Icons.speed_outlined,
+                          size: 16,
+                          color: MjColors.goldBright,
+                        ),
+                      ),
+                      const SizedBox(width: MjGrid.s2),
+                      Expanded(
+                        child: Text(
+                          text,
+                          style: TextStyle(
+                            fontFamily: MjFont.sans,
+                            fontSize: 12.5,
+                            height: 1.5,
+                            color: MjColors.textPrimary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: MjGrid.s2),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      TextButton(
+                        key: const ValueKey('mj-jank-mute-btn'),
+                        onPressed: () =>
+                            state.dismissJankPrompt(muteSession: true),
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: MjGrid.s3,
+                            vertical: 4,
+                          ),
+                          shape: const StadiumBorder(),
+                        ),
+                        child: Text(
+                          '不再提示',
+                          style: TextStyle(
+                            fontFamily: MjFont.sans,
+                            fontSize: 12,
+                            color: MjColors.textMuted,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: MjGrid.s2),
+                      if (prompt.isAutoDowngraded)
+                        FilledButton(
+                          key: const ValueKey('mj-jank-ack-btn'),
+                          onPressed: () => state.dismissJankPrompt(),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: MjColors.goldLine,
+                            foregroundColor: MjColors.inkDeepest,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: MjGrid.s4,
+                              vertical: 6,
+                            ),
+                            shape: const StadiumBorder(),
+                            minimumSize: const Size(0, 32),
+                          ),
+                          child: const Text(
+                            '知道了',
+                            style: TextStyle(
+                              fontFamily: MjFont.sans,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        )
+                      else
+                        FilledButton(
+                          key: const ValueKey('mj-jank-lower-btn'),
+                          onPressed: () {
+                            state.acceptJankDowngrade();
+                            ScaffoldMessenger.maybeOf(context)
+                              ?..hideCurrentSnackBar()
+                              ..showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    MjUxCopy.jankLoweredDone,
+                                    style: TextStyle(
+                                      fontFamily: MjFont.sans,
+                                      fontSize: 12.5,
+                                      color: MjColors.textPrimary,
+                                    ),
+                                  ),
+                                  duration: const Duration(seconds: 2),
+                                  behavior: SnackBarBehavior.floating,
+                                  backgroundColor: MjColors.inkRaised,
+                                ),
+                              );
+                          },
+                          style: FilledButton.styleFrom(
+                            backgroundColor: MjColors.goldLine,
+                            foregroundColor: MjColors.inkDeepest,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: MjGrid.s4,
+                              vertical: 6,
+                            ),
+                            shape: const StadiumBorder(),
+                            minimumSize: const Size(0, 32),
+                          ),
+                          child: const Text(
+                            '降低一档',
+                            style: TextStyle(
+                              fontFamily: MjFont.sans,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }

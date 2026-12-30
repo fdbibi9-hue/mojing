@@ -1,0 +1,9 @@
+{
+  "vision": {
+    "updatedAt": "2026-12-29T20:11:17.850Z",
+    "nextRefreshAt": "2027-01-08T20:11:17.850Z",
+    "models": [],
+    "count": 0,
+    "note": "动态视觉池已停用；手相/面相固定使用 model-policy.ts VISION_ORDER"
+  }
+}

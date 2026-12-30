@@ -84,7 +84,7 @@
 ## 八、包名与签名（发布必须遵守）
 
 - 包名保持 **`com.mojing.app`**
-- 签名用 **`mojing-release-v100.jks`**（alias `mojingv100`，口令 `MojingV100-2026`）
+- 签名用 **`mojing-release-v100.jks`**（alias `mojingv100`，口令 `<签名口令不入库，见服务器本地 secrets>`）
 - 证书 SHA-256 必须是 `468b0770ec15f2b8bb6993b5625cfbc69d28cef8effcb681f0d102aab98df195`
 - 用错密钥会导致线上用户**无法覆盖升级、必须卸载重装**。
   `build-apk.sh` 已加指纹护栏，不匹配直接中止构建。

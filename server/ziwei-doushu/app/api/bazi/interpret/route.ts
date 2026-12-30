@@ -1,13 +1,15 @@
+import { fullInterpretBlockedResponse } from '@/lib/ai/full-interpret-gate';
 /**
  * AI 解读薄控制器（分层架构 L4）
  */
 import { buildBaziChart, type BaziInput } from '@/lib/bazi/calc';
-import { guardAiPoints } from '@/lib/api/points-guard';
+import { withDeferredAiPoints } from '@/lib/api/points-settle';
 import { forbiddenModelResponse, isModelAllowedForGroups, resolveModelAccess } from '@/lib/ai/model-access';
 import { isTextModelAllowed } from '@/lib/ai/model-policy';
 import { baziToPromptText } from '@/lib/bazi/brief';
 import { errorSseStream, sanitizeMessages } from '@/lib/ai/upstream';
-import { runTextInterpretation } from '@/lib/ai/core/pipeline';
+import { runTextInterpretation } from '@/lib/ai/core/pipeline'
+import { buildBaziDatasetRefs } from '@/lib/ai/dataset-refs';
 import { aiRateGuardResponse, aiKeyOnlyGuard } from '@/lib/ai/core/ratelimit';
 
 export const runtime = 'nodejs';
@@ -42,7 +44,8 @@ export async function POST(req: Request): Promise<Response> {
   if (guard) return guard;
   let body: { input?: BaziInput; facts?: string; messages?: { role: string; content: string }[]; model?: string; mode?: string; refsText?: string };
   try { body = await req.json(); } catch { return errorSseStream('请求体不是合法 JSON'); }
-  const fast = body.mode === 'fast';
+  const followUp = (body as { followUp?: boolean }).followUp === true || body.mode === 'followup';
+  const fast = !followUp && body.mode === 'fast';
   const clientFacts = typeof body.facts === 'string' ? body.facts.trim().slice(0, 30000) : '';
   if (!body.input && !clientFacts) return errorSseStream('缺少 input（出生信息）');
 
@@ -58,8 +61,11 @@ export async function POST(req: Request): Promise<Response> {
   const rateBlock = aiRateGuardResponse();
   if (rateBlock) return rateBlock;
 
-  const pointsBlocked = await guardAiPoints(req, fast ? 'quick' : 'full', 'standard');
-  if (pointsBlocked) return pointsBlocked;
+  if (!fast && !followUp) {
+    const blocked = await fullInterpretBlockedResponse('bazi');
+    if (blocked) return blocked;
+  }
+  return withDeferredAiPoints(req, (fast || followUp) ? 'quick' : 'full', 'standard', async () => {
   const access = await resolveModelAccess(req);
   const groups = access.groups;
   const preferred = (body.model || '').trim();
@@ -72,10 +78,21 @@ export async function POST(req: Request): Promise<Response> {
   const refsText = typeof body.refsText === 'string' ? body.refsText.trim().slice(0, 40000) : '';
 
   return runTextInterpretation({
-    mode: fast ? 'fast' : 'full', groups, preferred, systemPrompt: SYSTEM_PROMPT,
+    mode: fast ? 'fast' : 'full', followUp, groups, preferred: followUp ? (isTextModelAllowed(preferred) ? preferred : '') : preferred, systemPrompt: SYSTEM_PROMPT,
     factsBlocks: [`【八字事实】\n${factsText}`], question: '', history,
     defaultFastQuestion: '请按子平八字做基础要点解读', defaultFullQuestion: '请按子平八字做完整系统解读',
     metaExtra: chart ? { bazi: { level: chart.dayMaster.level, strength: chart.dayMaster.strengthScore } } : {},
-    loadFullContext: async () => ({ blocks: refsText ? [refsText] : [] }),
+    loadFullContext: async () => {
+      const ds = buildBaziDatasetRefs(
+        String([...history].reverse().find((m) => m.role === 'user')?.content || ''),
+        factsText,
+      );
+      const blocks = [
+        ...(ds.text ? [ds.text] : []),
+        ...(refsText ? [refsText] : []),
+      ];
+      return { blocks, meta: { datasetRefs: ds.stats } };
+    },
+  });
   });
 }

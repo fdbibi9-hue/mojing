@@ -9,6 +9,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import SiteHeader from '@/components/SiteHeader';
+import { usePointRules } from '@/lib/client/pricing';
+import { describeCosts } from '@/lib/purchase/shared';
 import { useHistory } from '@/lib/ziwei/history';
 import { PILLARS, getSystems, type Tradition } from '@/lib/catalog';
 
@@ -21,7 +23,7 @@ const P0_SYSTEMS = [
 const MODEL_ROWS = [
   { name: 'Claude', list: 'OPUS 4.5 / SONNET 4.5 / HAIKU 5.5' },
   { name: 'Gemini', list: '4 HYDROGEN / 3.8 FLASH / 3.6 FLASH' },
-  { name: '国产通用', list: 'GLM 5.4 / QWEN 3.8 / KIMI K3 / DEEPSEEK V4.1' },
+  { name: '国产通用', list: 'GLM-5.4 / Qwen 3.8 / Kimi K3 / DeepSeek V4.1' },
   { name: '专用补充', list: 'GPT-6 LUNA / SPARK X2.6 / XING 4.1' },
 ];
 
@@ -30,6 +32,7 @@ export default function HomePage() {
   const [flight, setFlight] = useState<{ id: number; x: number; y: number } | null>(null);
   const [tradition, setTradition] = useState<Tradition>('east');
   const router = useRouter();
+  const pointRules = usePointRules(!!picker);
   const { history, ready } = useHistory();
   const lastChart = ready ? history[0] : null;
 
@@ -255,7 +258,7 @@ export default function HomePage() {
               <small>HORARY / ZIWEI</small>
               <span>以问事当下起盘，不推大限流年。</span>
             </Link>
-            <p className="atl-modal__hint">排盘、本地解读、快速与完整解读均按积分计费；登录后使用。内容仅供传统文化研究与娱乐参考。</p>
+            <p className="atl-modal__hint">{pointRules ? `${describeCosts(pointRules)}；` : ''}登录后使用。内容仅供传统文化研究与娱乐参考。</p>
           </div>
         </div>
       )}

@@ -47,6 +47,23 @@ const List<MjTopic> kTopics = [
 MjTopic topicOf(String key) =>
     kTopics.firstWhere((t) => t.key == key, orElse: () => kTopics.first);
 
+/// 宫名（命宫 / 父母 / 夫妻宫…）→ 知识库专题键。
+///
+/// 命宫同时对应「命格总览」与「性格特质」，盘面跳转默认落到命格总览。
+String topicKeyForPalaceName(String palaceName) {
+  var bare = palaceName.trim();
+  if (bare.endsWith('宫')) {
+    bare = bare.substring(0, bare.length - 1);
+  }
+  if (bare == '命' || bare.isEmpty) return 'overview';
+  for (final t in kTopics) {
+    var p = t.palace;
+    if (p.endsWith('宫')) p = p.substring(0, p.length - 1);
+    if (p == bare) return t.key;
+  }
+  return 'overview';
+}
+
 /// 十四主星（顺序与网页端一致）。
 const List<String> kAllStars = [
   '紫微', '天机', '太阳', '武曲', '天同', '廉贞', '天府',

@@ -1,8 +1,9 @@
+import { fullInterpretBlockedResponse } from '@/lib/ai/full-interpret-gate';
 /**
  * POST /api/shushu/interpret — 术数 AI 解读（薄控制器，分层架构 L4）
  */
 import { METHOD_MAP, type CalcResult, type ShushuInput } from '@/lib/shushu/core';
-import { guardAiPoints } from '@/lib/api/points-guard';
+import { withDeferredAiPoints } from '@/lib/api/points-settle';
 import { forbiddenModelResponse, isModelAllowedForGroups, resolveModelAccess } from '@/lib/ai/model-access';
 import { isTextModelAllowed, isVisionModelAllowed } from '@/lib/ai/model-policy';
 import { calcShushu, METHOD_PROMPTS } from '@/lib/shushu';
@@ -27,7 +28,8 @@ export async function POST(req: Request) {
 
   let body: { input?: ShushuInput; messages?: { role: string; content: string }[]; model?: string; mode?: string; refsText?: string };
   try { body = await req.json(); } catch { return errorSseStream('请求体不是合法 JSON'); }
-  const fast = body.mode === 'fast';
+  const followUp = (body as { followUp?: boolean }).followUp === true || body.mode === 'followup';
+  const fast = !followUp && body.mode === 'fast';
   const refsText = typeof body.refsText === 'string' ? body.refsText.trim().slice(0, 40000) : '';
   const input = body.input;
   if (!input || typeof input !== 'object' || !input.method) return errorSseStream('缺少术数输入');
@@ -37,7 +39,7 @@ export async function POST(req: Request) {
   if (!METHOD_MAP[method] && !photoMethod && !askMethod) {
     return errorSseStream('该术数暂未开放 AI 解读，请换一门术数或稍后再试');
   }
-  if (photoMethod && !normalizeImage(input.image || '')) {
+  if (photoMethod && !followUp && !normalizeImage(input.image || '')) {
     return errorSseStream('请先上传一张清晰的照片（JPG/PNG/WebP，≤4MB）');
   }
 
@@ -45,14 +47,18 @@ export async function POST(req: Request) {
   const rateBlock = aiRateGuardResponse();
   if (rateBlock) return rateBlock;
 
-  const pointsBlocked = await guardAiPoints(req, fast ? 'quick' : 'full', 'standard');
-  if (pointsBlocked) return pointsBlocked;
+  if (!fast && !followUp) {
+    const blocked = await fullInterpretBlockedResponse(method);
+    if (blocked) return blocked;
+  }
+  return withDeferredAiPoints(req, (fast || followUp) ? 'quick' : 'full', 'standard', async () => {
 
   const access = await resolveModelAccess(req);
   const groups = access.groups;
-  const preferredModel = (body.model || '').trim();
+  const rawPreferredModel = (body.model || '').trim();
+  const preferredModel = followUp ? (rawPreferredModel && isTextModelAllowed(rawPreferredModel) ? rawPreferredModel : '') : rawPreferredModel;
   if (preferredModel) {
-    if (photoMethod) {
+    if (photoMethod && !followUp) {
       if (preferredModel !== '__vision_smart__') {
         if (!isModelAllowedForGroups(preferredModel, groups)) return forbiddenModelResponse(preferredModel, groups);
         if (!isVisionModelAllowed(preferredModel)) return errorSseStream('该模型不在可用视觉模型清单中');
@@ -66,7 +72,7 @@ export async function POST(req: Request) {
   const history = sanitizeMessages(body.messages || []);
   if (history.length === 0) return errorSseStream('缺少 messages');
 
-  if (photoMethod) {
+  if (photoMethod && !followUp) {
     const img = normalizeImage(input.image || '')!;
     const profile = VISION_METHOD_PROFILES[method];
     const isXiangtu = method === 'xiangtu';
@@ -85,7 +91,14 @@ export async function POST(req: Request) {
   }
 
   let result: CalcResult;
-  if (askMethod) {
+  if (photoMethod && followUp) {
+    const p = VISION_METHOD_PROFILES[method];
+    const title = method === 'xiangtu' ? (input.xiangKind === 'hand' ? '手相识别' : '面相识别') : (p?.title || '照片识图');
+    result = {
+      method, title, subtitle: '识图追问', blocks: [],
+      facts: refsText || `【说明】本次为「${title}」的追问对话。照片可见特征与前序识别结论已完整记录在对话历史的识别报告中，请结合该报告与用户所问作答，无需重新要求上传照片。`,
+    };
+  } else if (askMethod) {
     const title = ASK_TITLES[method] || '本门问占';
     const q = (input.question || '').trim();
     result = {
@@ -103,15 +116,17 @@ export async function POST(req: Request) {
 
   return runTextInterpretation({
     mode: fast ? 'fast' : 'full',
+    followUp,
     groups,
     preferred: preferredModel,
     systemPrompt,
     factsBlocks: [`【盘面事实】\n${result.facts}`],
-    question: (input.question || '').trim(),
+    question: followUp ? '' : (input.question || '').trim(),
     history,
     defaultFastQuestion: '请做基础盘面要点解读',
     defaultFullQuestion: '请做完整系统解读',
     metaExtra: { shushu: { method: input.method, title: result.title } },
     loadFullContext: async () => ({ blocks: refsText ? [refsText] : [] }),
+  });
   });
 }

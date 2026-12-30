@@ -9,14 +9,18 @@
 library;
 
 import 'dart:async';
+import 'dart:convert';
+
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../design/tokens.dart';
 import '../remote/api_client.dart';
+import '../remote/auth_api.dart' show fmtPoints;
 import '../state/app_state.dart';
-import '../widgets/liquid_glass.dart';
+import '../widgets/ink_paper.dart';
 import '../widgets/page_shell.dart';
 import '../widgets/surface.dart';
 import 'auth_page.dart';
@@ -125,6 +129,10 @@ class _PurchasePageState extends State<PurchasePage> with WidgetsBindingObserver
         token: _token,
       );
       final map = res is Map ? res.cast<String, dynamic>() : <String, dynamic>{};
+      try {
+        final sp = await SharedPreferences.getInstance();
+        await sp.setString('mj_purchase_packages_cache', jsonEncode(map));
+      } catch (_) {}
       final list = ((map['packages'] as List?) ?? const [])
           .whereType<Map>()
           .map((e) => _Pkg.fromJson(e.cast<String, dynamic>()))
@@ -141,7 +149,29 @@ class _PurchasePageState extends State<PurchasePage> with WidgetsBindingObserver
         }
       });
     } catch (e) {
+      Map<String, dynamic>? cached;
+      try {
+        final sp = await SharedPreferences.getInstance();
+        final raw = sp.getString('mj_purchase_packages_cache');
+        if (raw != null && raw.isNotEmpty) {
+          final decoded = jsonDecode(raw);
+          if (decoded is Map) cached = decoded.cast<String, dynamic>();
+        }
+      } catch (_) {}
       if (!mounted) return;
+      if (cached != null) {
+        final list = ((cached['packages'] as List?) ?? const [])
+            .whereType<Map>()
+            .map((e) => _Pkg.fromJson(e.cast<String, dynamic>()))
+            .toList();
+        setState(() {
+          _packages = list;
+          _configured = cached!['configured'] != false;
+          _loading = false;
+          _error = list.isEmpty ? _humanize(e) : null;
+        });
+        return;
+      }
       setState(() {
         _loading = false;
         _error = _humanize(e);
@@ -173,6 +203,47 @@ class _PurchasePageState extends State<PurchasePage> with WidgetsBindingObserver
     }
     final pkg = _firstWhereOrNull(_packages, (p) => p.id == _selectedId);
     if (pkg == null || pkg.soldOut || _submitting) return;
+    final payName = _payType == 'wxpay' ? '微信支付' : '支付宝';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: MjColors.inkRaised,
+        title: Text(
+          '确认积分充值',
+          style: TextStyle(
+            fontFamily: MjFont.serif,
+            fontSize: 17,
+            color: MjColors.textPrimary,
+          ),
+        ),
+        content: Text(
+          '即将购买「${pkg.title}」，支付金额 ¥${pkg.price}，支付方式：$payName。\n\n点击「确认支付」后将打开支付页面，付款完成返回本页会自动到账。',
+          style: TextStyle(
+            fontFamily: MjFont.sans,
+            fontSize: 13,
+            height: 1.6,
+            color: MjColors.textSecondary,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text('再想想', style: TextStyle(color: MjColors.textMuted)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(
+              '确认支付',
+              style: TextStyle(
+                color: MjColors.goldBright,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
     setState(() {
       _submitting = true;
       _error = null;
@@ -263,7 +334,7 @@ class _PurchasePageState extends State<PurchasePage> with WidgetsBindingObserver
     final selected = _firstWhereOrNull(_packages, (p) => p.id == _selectedId);
     return MjPageShell(
       title: '积分充值',
-      subtitle: 'POINTS · PURCHASE · 原生内购',
+      subtitle: '积分充值 · 明细与权益',
       scroll: false,
       child: RefreshIndicator(
         color: MjColors.goldBright,
@@ -299,7 +370,7 @@ class _PurchasePageState extends State<PurchasePage> with WidgetsBindingObserver
                       ),
                     ),
                     Text(
-                      loggedIn ? '${state.points}' : '未登录',
+                      loggedIn ? fmtPoints(state.points) : '未登录',
                       style: TextStyle(
                         fontFamily: MjFont.serif,
                         fontSize: 24,
@@ -312,7 +383,7 @@ class _PurchasePageState extends State<PurchasePage> with WidgetsBindingObserver
               const SizedBox(height: MjGrid.s3),
               Text(
                 '官方直充 · 支付宝 / 微信支付 · 到账自动入账。'
-                '积分仅用于 AI 解读、音乐下载等应用内服务，不可提现。',
+                '积分仅用于 AI 解读、音乐搜索等应用内服务，不可提现。',
                 style: TextStyle(
                   fontFamily: MjFont.sans,
                   fontSize: 11.5,
@@ -455,11 +526,9 @@ class _PurchasePageState extends State<PurchasePage> with WidgetsBindingObserver
     final o = _order!;
     return Padding(
       padding: const EdgeInsets.only(bottom: MjGrid.s4),
-      child: MjGlassPanel(
-        radius: 28,
+      child: MjInkPaper(
+        radius: MjRadius.outer,
         padding: const EdgeInsets.all(MjGrid.s4),
-        tinted: true,
-        tint: MjColors.goldBright,
         child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -486,7 +555,7 @@ class _PurchasePageState extends State<PurchasePage> with WidgetsBindingObserver
           ),
           const SizedBox(height: 8),
           Text(
-            '订单号 ${o.outTradeNo} · ¥${o.money} · ${o.points} 积分',
+            '订单号 ${o.outTradeNo} · ¥${o.money} · ${fmtPoints(o.points)} 积分',
             style: TextStyle(
               fontFamily: MjFont.sans,
               fontSize: 12,
@@ -537,11 +606,9 @@ class _PurchasePageState extends State<PurchasePage> with WidgetsBindingObserver
     final o = _order!;
     return Padding(
       padding: const EdgeInsets.only(bottom: MjGrid.s4),
-      child: MjGlassPanel(
-        radius: 28,
+      child: MjInkPaper(
+        radius: MjRadius.outer,
         padding: const EdgeInsets.all(MjGrid.s4),
-        tinted: true,
-        tint: MjColors.jade,
         child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -594,11 +661,9 @@ class _PackageCard extends StatelessWidget {
     final disabled = pkg.soldOut;
     return Opacity(
       opacity: disabled ? 0.45 : 1,
-      child: MjGlassPanel(
-        radius: 26,
+      child: MjInkPaper(
+        radius: MjRadius.outer,
         padding: const EdgeInsets.all(MjGrid.s4),
-        tinted: selected,
-        tint: MjColors.goldBright,
         onTap: onTap,
         child: Row(
             children: [
@@ -709,11 +774,9 @@ class _PayTypeChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MjGlassPanel(
-      radius: 26,
+    return MjInkPaper(
+      radius: MjRadius.outer,
       padding: EdgeInsets.zero,
-      tinted: active,
-      tint: MjColors.goldBright,
       onTap: onTap,
       child: SizedBox(
         height: 46,

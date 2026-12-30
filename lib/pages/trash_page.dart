@@ -68,9 +68,7 @@ class _TrashPageState extends State<TrashPage> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: MjColors.isLight
-            ? const Color(0xFFFAFBFB)
-            : const Color(0xFF1C150E),
+        backgroundColor: MjColors.dialogFace,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(20),
           side: BorderSide(color: MjColors.goldLine.withValues(alpha: 0.28)),

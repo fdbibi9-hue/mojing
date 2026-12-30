@@ -1,7 +1,7 @@
 /**
  * 四柱八字 · 本地规则解读（server）。
  * 输入 BaziInput，内部 buildBaziChart 排盘后取结构化字段出卡片；
- * 文案口径：日主风格 / 五行倾向 / 十神行为风格，只引神煞名，不引断言。
+ * v2.4.3 升级：补充格局识别与喜用神参考卡片。
  */
 import { buildBaziChart, type BaziInput } from '@/lib/bazi/calc';
 import type { LocalCard } from './cards';
@@ -47,12 +47,16 @@ const SHISHEN: Record<string, string> = {
   劫财: '劫财：行动冲锋型，起跑快、敢抢，注意节奏管理',
 };
 
+const WX_GEN: Record<string, string> = { 木: '水', 火: '木', 土: '火', 金: '土', 水: '金' };
+const WX_OUT: Record<string, string> = { 木: '火', 火: '土', 土: '金', 金: '水', 水: '木' };
+const WX_WEALTH: Record<string, string> = { 木: '土', 火: '金', 土: '水', 金: '木', 水: '火' };
+const WX_CTRL: Record<string, string> = { 木: '金', 火: '水', 土: '木', 金: '火', 水: '土' };
+
 export function localBaziCards(input: BaziInput, topicLabel?: string): LocalCard[] {
   const chart = buildBaziChart(input);
   const cards: LocalCard[] = [];
   if (topicLabel) cards.push({ title: `本地速览 · ${topicLabel}`, lines: [`本轮用本地规则引擎解读「${topicLabel}」：以下内容全部依据盘面事实与释义库生成。`] });
 
-  // ① 日主底色
   const dm = chart.dayMaster;
   const strongKey = dm.level.includes('强') ? '强' : dm.level.includes('弱') ? '弱' : '中和';
   cards.push({
@@ -63,7 +67,6 @@ export function localBaziCards(input: BaziInput, topicLabel?: string): LocalCard
     ],
   });
 
-  // ② 五行倾向
   const wx = chart.wuXing;
   cards.push({
     title: '五行倾向',
@@ -74,7 +77,6 @@ export function localBaziCards(input: BaziInput, topicLabel?: string): LocalCard
     ],
   });
 
-  // ③ 透干十神亮点
   const shishen = (chart.pillars || []).map(p => p.shiShenGan).filter(s => s && s !== '日主');
   const uniq = [...new Set(shishen)].slice(0, 3);
   cards.push({
@@ -84,7 +86,27 @@ export function localBaziCards(input: BaziInput, topicLabel?: string): LocalCard
       : ['天干无十神透出（比肩不显）：风格内收，行为模式更多由大运流年引动。'],
   });
 
-  // ④ 神煞名录（只列名称）
+  // ④ 格局与喜用参考（v2.4.3 新增）
+  const ssSet = new Set(shishen);
+  const el = dm.element;
+  const fav = strongKey === '强'
+    ? [WX_OUT[el], WX_WEALTH[el], WX_CTRL[el]].filter(Boolean)
+    : strongKey === '弱'
+      ? [WX_GEN[el], el].filter(Boolean)
+      : [WX_OUT[el], WX_WEALTH[el]].filter(Boolean);
+  const patterns: string[] = [];
+  if (ssSet.has('七杀') && ssSet.has('食神')) patterns.push('食神制杀象：善于把高压挑战转化为硬核成果');
+  if (ssSet.has('伤官') && (ssSet.has('正印') || ssSet.has('偏印'))) patterns.push('伤官配印象：兼具锋芒创意与学识沉淀');
+  if (ssSet.has('正官') && (ssSet.has('正财') || ssSet.has('偏财'))) patterns.push('财官相生象：适合稳步经营、靠制度与信用放大回报');
+  if (ssSet.has('食神') && (ssSet.has('正财') || ssSet.has('偏财'))) patterns.push('食神生财象：擅长将个人专长与审美转化为持续收益');
+  cards.push({
+    title: '格局与用神参考',
+    lines: [
+      `扶抑参考：${strongKey === '强' ? '身强宜流通泄耗' : strongKey === '弱' ? '身弱宜生扶借力' : '中和重节奏调和'}，日常环境与赛道可多亲近【${fav.join('、')}】类元素。`,
+      ...(patterns.length ? patterns : ['原局以均衡为主，具体清浊与调候取用可手动发起 AI 完整解读深度拆解。']),
+    ],
+  });
+
   if ((chart.shenSha || []).length) {
     cards.push({
       title: '神煞名录',
@@ -92,7 +114,6 @@ export function localBaziCards(input: BaziInput, topicLabel?: string): LocalCard
     });
   }
 
-  // ⑤ 大运节奏（事实）
   cards.push({
     title: '大运节奏',
     lines: [

@@ -18,18 +18,23 @@ import '../data/changelog.dart';
 import '../data/legal_docs.dart';
 import '../design/tokens.dart';
 import '../engine/types.dart';
-import '../remote/auth_api.dart' show AuthApi, MjPointTx, MjRewards;
+import '../state/remote_config.dart';
+import '../remote/auth_api.dart' show AuthApi, MjPointTx, MjRewards, MjUser, fmtPoints;
 import '../state/app_state.dart';
+import '../state/cache_manager.dart';
 import '../state/perf.dart';
 import '../update/app_updater.dart';
 import '../update/code_update_dialog.dart';
 import '../update/hot_resource_reload.dart';
+import '../widgets/ink_paper.dart';
 import '../widgets/liquid_glass.dart';
 import '../widgets/page_shell.dart';
+import '../widgets/remote_announcements.dart';
 import '../widgets/surface.dart';
 import 'auth_page.dart';
 import 'email_verify_page.dart';
 import 'purchase_page.dart';
+import 'model_group_purchase_page.dart';
 import 'music_page.dart';
 import 'ai_history_page.dart';
 
@@ -54,11 +59,86 @@ class _ProfilePageState extends State<ProfilePage> {
   String _codeVersion = '';
   UpdateStatus? _update;
   bool _checking = false;
+  int _cacheBytes = 0;
+  bool _clearingCache = false;
 
   @override
   void initState() {
     super.initState();
     _loadVersions();
+    _loadCacheSize();
+  }
+
+  Future<void> _loadCacheSize() async {
+    final bytes = await MjCacheManager.measureCacheBytes();
+    if (!mounted) return;
+    setState(() => _cacheBytes = bytes);
+  }
+
+  Future<void> _confirmClearCache() async {
+    if (_clearingCache) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: MjColors.inkRaised,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(MjRadius.outer),
+          side: BorderSide(color: MjColors.goldLine.withValues(alpha: 0.25)),
+        ),
+        title: Text(
+          '清理本机缓存',
+          style: TextStyle(
+            fontFamily: MjFont.serif,
+            color: MjColors.textPrimary,
+          ),
+        ),
+        content: Text(
+          '当前可清理缓存约 ${MjCacheManager.formatBytes(_cacheBytes)}。\n'
+          '将安全清理临时文件与图片、黄历、典籍等可重建缓存；\n'
+          '您的登录态、账号信息、已排命盘记录与主题设置将完整保留。',
+          style: TextStyle(
+            fontFamily: MjFont.sans,
+            fontSize: 13,
+            height: 1.65,
+            color: MjColors.textSecondary,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text('取消', style: TextStyle(color: MjColors.textMuted)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(
+              '确认清理',
+              style: TextStyle(
+                color: MjColors.goldBright,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _clearingCache = true);
+    final freed = await MjCacheManager.clearCache();
+    final remain = await MjCacheManager.measureCacheBytes();
+    if (!mounted) return;
+    setState(() {
+      _cacheBytes = remain;
+      _clearingCache = false;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          freed > 0
+              ? '缓存已清理，释放 ${MjCacheManager.formatBytes(freed)}'
+              : '缓存已清理完毕',
+        ),
+      ),
+    );
   }
 
   Future<void> _loadVersions() async {
@@ -145,374 +225,44 @@ class _ProfilePageState extends State<ProfilePage> {
 
     return MjPageShell(
       title: '我的',
-      subtitle: 'ACCOUNT · DEVICE · LEDGER',
+      subtitle: '账户 · 主题 · 设置',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // ── 账户折子：核心数据卡（淡金液态玻璃）──────────────────
-          MjGlassPanel(
-            radius: 28,
-            padding: const EdgeInsets.all(MjGrid.s4),
-            tinted: true,
-            tint: MjColors.goldBright,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 44,
-                      height: 44,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: MjColors.goldLine.withValues(alpha: 0.1),
-                        border: Border.all(
-                          color: MjColors.goldLine.withValues(alpha: 0.45),
-                        ),
-                      ),
-                      child: Text(
-                        initial,
-                        style: TextStyle(
-                          fontFamily: MjFont.serif,
-                          fontSize: 20,
-                          color: MjColors.goldBright,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: MjGrid.s3),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontFamily: MjFont.serif,
-                              fontSize: 17,
-                              color: MjColors.textPrimary,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            user?.email ?? '登录后可同步积分与解读记录',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontFamily: MjFont.sans,
-                              fontSize: 10.5,
-                              color: MjColors.textMuted,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: MjGrid.s2),
-                    GestureDetector(
-                      onTap: user == null
-                          ? () => Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => const AuthPage(),
-                              ),
-                            )
-                          : _openAccount,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 11,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(MjRadius.pill),
-                          border: Border.all(
-                            color: MjColors.goldLine.withValues(alpha: 0.45),
-                          ),
-                        ),
-                        child: Text(
-                          user == null ? '登录 / 注册' : '账户面板',
-                          style: TextStyle(
-                            fontFamily: MjFont.sans,
-                            fontSize: 10.5,
-                            color: MjColors.goldBright,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: MjGrid.s5),
-                Text(
-                  user == null ? '登录可见' : '${state.points}',
-                  style: TextStyle(
-                    fontFamily: MjFont.mono,
-                    fontSize: user == null ? 26 : 38,
-                    height: 1.05,
-                    letterSpacing: -0.5,
-                    color: user == null
-                        ? MjColors.textMuted
-                        : MjColors.goldBright,
-                    fontFeatures: MjFont.tabularNums,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  '积分余额 / POINTS',
-                  style: TextStyle(
-                    fontFamily: MjFont.mono,
-                    fontSize: 8.5,
-                    letterSpacing: 2,
-                    color: MjColors.textMuted,
-                  ),
-                ),
-                const SizedBox(height: MjGrid.s3),
-                GestureDetector(
-                  onTap: user == null
-                      ? () => Navigator.of(context).push(
-                          MaterialPageRoute(builder: (_) => const AuthPage()),
-                        )
-                      : _openAccount,
-                  child: Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(vertical: 9),
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: MjColors.goldLine.withValues(alpha: 0.08),
-                      borderRadius: BorderRadius.circular(MjRadius.inner),
-                      border: Border.all(
-                        color: MjColors.goldLine.withValues(alpha: 0.28),
-                      ),
-                    ),
-                    child: Text(
-                      '每日签到 / 流水',
-                      style: TextStyle(
-                        fontFamily: MjFont.sans,
-                        fontSize: 11.5,
-                        letterSpacing: 1,
-                        color: MjColors.goldLine,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
+          // ── 账户折子：核心数据卡（纸感主卡）──────────────────
+          _AccountCard(
+            user: user,
+            name: name,
+            initial: initial,
+            points: state.points,
+            onOpenAccount: _openAccount,
           ),
           const SizedBox(height: MjGrid.s3),
+          const _RechargeCard(),
+          const SizedBox(height: MjGrid.s3),
+          const _ModelGroupCard(),
+          const SizedBox(height: MjGrid.s3),
+          const MjRemoteAnnouncements(placement: 'profile'),
 
-          // ── 本地优先说明：玉青淡彩玻璃 ────────────────────────────
-          MjGlassPanel(
-            radius: 24,
-            padding: const EdgeInsets.all(MjGrid.s4),
-            tinted: true,
-            tint: MjColors.liquidJade,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'LOCAL FIRST / 本地优先',
-                  style: TextStyle(
-                    fontFamily: MjFont.mono,
-                    fontSize: 9,
-                    letterSpacing: 2,
-                    color: MjColors.goldLine,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  '盘在手机里算。',
-                  style: TextStyle(
-                    fontFamily: MjFont.serif,
-                    fontSize: 19,
-                    letterSpacing: 1,
-                    color: MjColors.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  '出生资料不上传服务器；排盘、本地解读与人生 K 线都在设备内完成。'
-                  '只有 AI 解读与资料检索需要联网。',
-                  style: TextStyle(
-                    fontFamily: MjFont.sans,
-                    fontSize: 11.5,
-                    height: 1.8,
-                    color: MjColors.textSecondary,
-                  ),
-                ),
-                const SizedBox(height: MjGrid.s2),
-                GestureDetector(
-                  onTap: widget.onOpenKnowledge,
-                  child: Row(
-                    children: [
-                      Text(
-                        '进入资料总目',
-                        style: TextStyle(
-                          fontFamily: MjFont.sans,
-                          fontSize: 11,
-                          color: MjColors.goldBright,
-                        ),
-                      ),
-                      Spacer(),
-                      Text('→', style: TextStyle(color: MjColors.goldLine)),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
+          // ── 本地优先说明：纸感信息卡 ────────────────────────────
+          _LocalFirstCard(onOpenKnowledge: widget.onOpenKnowledge),
           const SizedBox(height: MjGrid.s4),
 
-          // ── 快捷入口 ──────────────────────────────────────────────
-          Row(
-            children: [
-              Expanded(
-                child: _Quick(
-                  title: '软件与更新',
-                  note: '开屏自动检查资源热更与安装包版本；有新版本会弹窗提示',
-                  onTap: () => _openUpdateSheet(context),
-                ),
-              ),
-              const SizedBox(width: MjGrid.s2),
-              Expanded(
-                child: _Quick(
-                  title: '系统画质 · 帧率',
-                  note: '按手机系统、芯片与屏幕自动适配，也可手动覆盖',
-                  onTap: () => _openPerfSheet(context),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: MjGrid.s2),
-          Row(
-            children: [
-              Expanded(
-                child: _Quick(
-                  title: '液态玻璃 · 外观',
-                  note: '墨金玻璃、色散、弹性与统一圆角',
-                  onTap: () => _openGlassSheet(context),
-                ),
-              ),
-              const SizedBox(width: MjGrid.s2),
-              Expanded(
-                child: _Quick(
-                  title: '知识库',
-                  note: '十四主星、古籍原典与术数专题资料',
-                  onTap: widget.onOpenKnowledge,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: MjGrid.s2),
-          Row(
-            children: [
-              Expanded(
-                child: _Quick(
-                  title: '音乐 · 搜索与播放',
-                  note: '搜歌、换址、在线播放；也可点右下角 ♪ 徽标展开播放器',
-                  onTap: () => Navigator.of(
-                    context,
-                  ).push(MaterialPageRoute(builder: (_) => const MusicPage())),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: MjGrid.s2),
-          Row(
-            children: [
-              Expanded(
-                child: _Quick(
-                  title: 'AI 解读历史',
-                  note: '本机保存的解读记录 · 点开回看全文，可单条删除',
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const AiHistoryPage()),
-                  ),
-                ),
-              ),
-            ],
+          // ── 快捷入口（按使用场景清晰分组） ─────────────────────────
+          _QuickEntries(
+            onOpenUpdate: () => _openUpdateSheet(context),
+            onOpenGlass: () => _openGlassSheet(context),
+            onOpenKnowledge: widget.onOpenKnowledge,
+            glassFxLevelLabel: state.glassFxSummaryLabel,
           ),
           const SizedBox(height: MjGrid.s5),
 
           // ── 界面颜色风格：整体切换，仅保存本机 ────────────────────
-          MjPaperCard(
-            padding: const EdgeInsets.all(MjGrid.s4),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 28,
-                      height: 28,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(9),
-                        color: MjColors.goldLine.withValues(alpha: 0.10),
-                        border: Border.all(
-                          color: MjColors.goldLine.withValues(alpha: 0.35),
-                        ),
-                      ),
-                      child: Icon(
-                        Icons.contrast_rounded,
-                        size: 15,
-                        color: MjColors.goldBright,
-                      ),
-                    ),
-                    const SizedBox(width: 9),
-                    Text(
-                      '界面颜色风格',
-                      style: TextStyle(
-                        fontFamily: MjFont.serif,
-                        fontSize: 16,
-                        letterSpacing: 0.8,
-                        color: MjColors.textPrimary,
-                      ),
-                    ),
-                    const Spacer(),
-                    Text(
-                      'APP THEME · 仅本机',
-                      style: TextStyle(
-                        fontFamily: MjFont.mono,
-                        fontSize: 8,
-                        letterSpacing: 1.2,
-                        color: MjColors.textMuted,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  '切换后整个应用立即换色，并停留在「我的」；选择只保存在本机。',
-                  style: TextStyle(
-                    fontFamily: MjFont.sans,
-                    fontSize: 11,
-                    height: 1.65,
-                    color: MjColors.textMuted,
-                  ),
-                ),
-                const SizedBox(height: MjGrid.s3),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _ThemeStyleOption(
-                        key: const ValueKey('theme-option-ink'),
-                        style: MjThemeStyle.ink,
-                        active: state.themeStyle == MjThemeStyle.ink,
-                        onTap: () => state.setThemeStyle(MjThemeStyle.ink),
-                      ),
-                    ),
-                    const SizedBox(width: MjGrid.s2),
-                    Expanded(
-                      child: _ThemeStyleOption(
-                        key: const ValueKey('theme-option-light'),
-                        style: MjThemeStyle.light,
-                        active: state.themeStyle == MjThemeStyle.light,
-                        onTap: () => state.setThemeStyle(MjThemeStyle.light),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
+          _ThemeStyleCard(state: state),
+          const SizedBox(height: MjGrid.s4),
+
+          // ── 阅读与交互偏好 ────────────────────────────────────────
+          _ReadingPrefsCard(state: state),
           const SizedBox(height: MjGrid.s4),
 
           // ── 离线资源与应用内更新 ──────────────────────────────────
@@ -541,11 +291,86 @@ class _ProfilePageState extends State<ProfilePage> {
             ],
           ),
           const SizedBox(height: MjGrid.s2),
-          MjGlassPanel(
-            radius: 24,
+          MjInkPaper(
+            radius: MjRadius.outer,
+            padding: const EdgeInsets.symmetric(
+              horizontal: MjGrid.s4,
+              vertical: MjGrid.s3,
+            ),
+            child: InkWell(
+              key: const ValueKey('profile-clear-cache'),
+              onTap: _clearingCache ? null : _confirmClearCache,
+              borderRadius: BorderRadius.circular(MjRadius.inner),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 30,
+                      height: 30,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(9),
+                        color: MjColors.goldLine.withValues(alpha: 0.12),
+                      ),
+                      child: Icon(
+                        Icons.cleaning_services_outlined,
+                        size: 15,
+                        color: MjColors.goldBright,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '清理缓存',
+                            style: TextStyle(
+                              fontFamily: MjFont.serif,
+                              fontSize: 15,
+                              color: MjColors.textPrimary,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '释放图片与临时缓存，保留登录态与排盘记录',
+                            style: TextStyle(
+                              fontFamily: MjFont.sans,
+                              fontSize: 11,
+                              color: MjColors.textMuted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Text(
+                      _clearingCache
+                          ? '清理中…'
+                          : MjCacheManager.formatBytes(_cacheBytes),
+                      key: const ValueKey('profile-cache-size'),
+                      style: TextStyle(
+                        fontFamily: MjFont.mono,
+                        fontSize: 12,
+                        color: MjColors.goldBright,
+                        fontFeatures: MjFont.tabularNums,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      size: 16,
+                      color: MjColors.textMuted,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: MjGrid.s3),
+          MjInkPaper(
+            radius: MjRadius.outer,
             padding: const EdgeInsets.all(MjGrid.s4),
-            tinted: true,
-            tint: MjColors.liquidCopper,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -691,32 +516,41 @@ class _ProfilePageState extends State<ProfilePage> {
             ],
           ),
           const SizedBox(height: MjGrid.s2),
-          MjPaperCard(
-            padding: EdgeInsets.zero,
-            child: Column(
-              children: [
-                _ContactRow(label: '客服邮箱', value: kSupportEmail),
-                _ContactRow(label: '官方 QQ', value: kSupportQq),
-                _ContactRow(label: 'QQ 群', value: kSupportQqGroup),
-                _ContactRow(
-                  label: '官方网站',
-                  value: kOfficialSite,
-                  copyValue: 'https://$kOfficialSite',
+          ListenableBuilder(
+            listenable: RemoteConfigService.instance,
+            builder: (context, _) {
+              final support = RemoteConfigService.instance.config.support;
+              return MjPaperCard(
+                padding: EdgeInsets.zero,
+                child: Column(
+                  children: [
+                    _ContactRow(label: '客服邮箱', value: support.email),
+                    _ContactRow(label: '官方 QQ', value: support.qq),
+                    _ContactRow(label: 'QQ 群', value: support.qqGroup),
+                    _ContactRow(
+                      label: '官方网站',
+                      value: support.website,
+                      copyValue: support.websiteUrl,
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              );
+            },
           ),
           const SizedBox(height: MjGrid.s4),
 
-          Text(
-            '内容仅供传统文化研究与娱乐参考，不构成医疗、投资、法律或重大决策建议。'
-            '当前客户端 ${_codeVersion.isEmpty ? 'V$kAppVersion' : 'V$_codeVersion'} · 墨荆 MOJING。',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontFamily: MjFont.sans,
-              fontSize: 9.5,
-              height: 1.85,
-              color: MjColors.textMuted,
+          ListenableBuilder(
+            listenable: RemoteConfigService.instance,
+            builder: (context, _) => Text(
+              '${RemoteConfigService.instance.config.profileFooter}'
+              '当前客户端 ${_codeVersion.isEmpty ? 'V$kAppVersion' : 'V$_codeVersion'} · 墨荆 MOJING。',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontFamily: MjFont.sans,
+                fontSize: 9.5,
+                height: 1.85,
+                color: MjColors.textMuted,
+              ),
             ),
           ),
           const SizedBox(height: MjGrid.s8),
@@ -791,8 +625,17 @@ class _ProfilePageState extends State<ProfilePage> {
                       ),
                     ),
                     const SizedBox(height: MjGrid.s3),
-                    for (final entry in kChangelog)
-                      _ChangelogCard(entry: entry),
+                    ListenableBuilder(
+                      listenable: RemoteConfigService.instance,
+                      builder: (context, _) => Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          for (final entry
+                              in RemoteConfigService.instance.config.changelog)
+                            _ChangelogCard(entry: entry),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -803,116 +646,26 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
-  void _openPerfSheet(BuildContext context) {
-    final state = AppScope.of(context);
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => ListenableBuilder(
-          listenable: state,
-          builder: (context, _) {
-            final p = state.profile;
-            final tier = state.perfTier;
-            final detected = p?.tier;
-            final auto = state.perfOverride == 'auto';
-            final perf = state.perfFlags;
-            final fxNow = kNoEffectsBuild
-                ? '32 位无特效版 · 特效已关闭'
-                : (perf.hasAutoEffect
-                    ? '检测${perf.detectedTier!.label} → 画质${tier.label} · '
-                          '${perf.glassFxEnabled ? '特效${perf.effectTier.label}（生效 ${(perf.effectiveStrength * 100).round()}%）' : '特效已关闭'}'
-                    : (auto ? '未读取到机型，按回退档位' : '手动档位 ${tier.label}'));
-            final qualityNow =
-                '当前：${tier.label}'
-                '${auto ? (detected != null && detected != tier ? '（自动，检测${detected.label} → ${tier.label}）' : '（自动）') : '（手动）'}';
-            final fpsNow =
-                '当前：${fpsLabel(state.fps)}${state.fpsOverride == -1 ? '（自动）' : '（手动）'}';
-            return _FullPanel(
-              title: '系统画质 · 帧率',
-              children: [
-                if (kNoEffectsBuild)
-                  const _SheetNote('当前为 32 位无特效版：液态玻璃、沉浸光感、模糊、阴影与动效已在构建时关闭，以下画质选项不会重新开启特效。'),
-                Text(
-                  p?.line ?? '正在读取本机信息…',
-                  style: TextStyle(
-                    fontFamily: MjFont.sans,
-                    fontSize: 11.5,
-                    height: 1.7,
-                    color: MjColors.textMuted,
-                  ),
-                ),
-                const SizedBox(height: MjGrid.s3),
-                _SheetRow(
-                  '设备',
-                  p == null ? '—' : (p.kind == 'tablet' ? '平板 / 触屏' : '手机'),
-                ),
-                if (p != null && p.model.isNotEmpty) _SheetRow('型号', p.model),
-                _SheetRow(
-                  '系统 / 版本',
-                  p == null ? '—' : '${p.osName} ${p.osVersion}',
-                ),
-                _SheetRow('CPU', p == null ? '—' : '${p.cores} 核'),
-                _SheetRow('屏幕', p?.screenText ?? '—'),
-                _SheetRow('排版', kScreenModeLabel[p?.screenMode] ?? '—'),
-                _SheetRow(
-                  '刷新率',
-                  p == null ? '未公开' : '约 ${p.refreshHz.round()}Hz',
-                ),
-                _SheetRow('识别评分', p == null ? '—' : '${p.score} / 100'),
-                _SheetRow('自动特效', fxNow),
-                const SizedBox(height: MjGrid.s3),
-                const _SheetNote(
-                  '只存本机、不上传：手动选择会覆盖自动并记住；服务器不接收、不进日志。'
-                  '每台手机各存各的，互不影响。',
-                ),
-                _SheetSection('画质', qualityNow),
-                _OptionGrid(
-                  children: [
-                    _PerfOption(
-                      label: '自动',
-                      desc: '识别手机参数：画质降三档，关闭模糊/动画/柔光',
-                      active: auto,
-                      onTap: () => state.setPerfOverride('auto'),
-                    ),
-                    for (final t in PerfTier.values)
-                      _PerfOption(
-                        label: t.label,
-                        desc: t.desc,
-                        active: state.perfOverride == t.name,
-                        onTap: () => state.setPerfOverride(t.name),
-                      ),
-                  ],
-                ),
-                _SheetSection('帧率上限', fpsNow),
-                _OptionGrid(
-                  children: [
-                    for (final o in kFpsOptions)
-                      _PerfOption(
-                        label: o.$2,
-                        desc: o.$3,
-                        active: state.fpsOverride == o.$1,
-                        onTap: () => state.setFpsOverride(o.$1),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: MjGrid.s3),
-                const _SheetNote(
-                  '自动模式：在检测档位基础上降三档（高→极低，中/低→超低），并关闭模糊、动画、柔光与按压变形以省电。'
-                  '特效自动适配会跟随降档后的画质档位再降一档，绝不会把已关闭的特效重新打开。'
-                  '需要毛玻璃与光效，请手动选择中画质或高画质，手动选择优先于自动；帧率默认 60 帧，只作用于应用内动画。',
-                ),
-                const SizedBox(height: MjGrid.s4),
-                MjPillButton(
-                  label: '自动再优化一次',
-                  expand: true,
-                  filled: false,
-                  onPressed: state.autoOptimize,
-                ),
-              ],
-            );
-          },
-        ),
-      ),
-    );
+  /// 画质面板「自动特效」一行的状态文案。
+  String _fxStatusText(PerfFlags perf, PerfTier tier, bool auto) {
+    if (kNoEffectsBuild) return '32 位无特效版 · 特效已关闭';
+    if (perf.hasAutoEffect) {
+      final effect = perf.glassFxEnabled
+          ? '特效${perf.effectTier.label}（生效 ${(perf.effectiveStrength * 100).round()}%）'
+          : '特效已关闭';
+      return '检测${perf.detectedTier!.label} → 画质${tier.label} · $effect';
+    }
+    if (auto) return '未读取到机型，按回退档位';
+    return '手动档位 ${tier.label}';
+  }
+
+  /// 画质面板「画质」小节的当前值文案。
+  String _qualityStatusText(PerfTier tier, PerfTier? detected, bool auto) {
+    if (!auto) return '当前：${tier.label}（手动）';
+    if (detected != null && detected != tier) {
+      return '当前：${tier.label}（自动，检测${detected.label} → ${tier.label}）';
+    }
+    return '当前：${tier.label}（自动）';
   }
 
   void _openGlassSheet(BuildContext context) {
@@ -924,116 +677,254 @@ class _ProfilePageState extends State<ProfilePage> {
           builder: (context, _) {
             final g = state.glass;
             final perf = state.perfFlags;
-            final effPct = (perf.effectiveStrength * 100).round();
+            final fxLevels =
+                RemoteConfigService.instance.config.glassFx.levels;
+            final effLvl = state.effectiveGlassFxLevel;
+            final recLvl = state.recommendedGlassFxLevel;
+            final autoLvl = state.autoGlassFxLevel;
+            final params = state.effectiveGlassFxParams;
+            final profile = state.profile;
             return _FullPanel(
-              title: '液态玻璃 · 外观',
+              title: '画质与特效',
               children: [
                 if (kNoEffectsBuild)
-                  const _SheetNote('当前为 32 位无特效版：液态玻璃与沉浸光感特效已在构建时固定关闭。'),
-                const _SheetNote('墨金玻璃全特效：实时模糊、镜面高光、色散描边、折射光带与底部内阴影；仅保存在本机。'),
-                Padding(
-                  padding: const EdgeInsets.only(top: MjGrid.s3),
-                  child: Row(
+                  const _SheetNote('当前为 32 位轻量版：液态玻璃与光感特效已在构建时固定关闭，以保证老机型流畅。'),
+                const _SheetNote(
+                  '画质、帧率、毛玻璃模糊与光影动效已合并为一套设置，切换档位会自动同步调整。'
+                  '推荐保持「自动（推荐）」：系统会按你的手机性能算出一档，再主动降低一档来保证流畅，并在持续掉帧时温馨提醒。',
+                ),
+                const SizedBox(height: MjGrid.s4),
+                Container(
+                  padding: const EdgeInsets.all(MjGrid.s3),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(MjRadius.inner),
+                    color: MjColors.surfaceSubtle,
+                    border: Border.all(
+                      color: MjColors.goldLine.withValues(alpha: 0.4),
+                      width: 1,
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              '自动适配特效（随画质档位降档）',
-                              style: TextStyle(
-                                fontFamily: MjFont.sans,
-                                fontSize: 13,
-                                color: MjColors.textPrimary,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              g.autoAdapt
-                                  ? (perf.hasAutoEffect
-                                        ? (perf.glassFxEnabled
-                                              ? '自动画质 · 检测${perf.detectedTier!.label} → ${perf.tier.label} · 特效${perf.effectTier.label} $effPct%'
-                                              : '自动画质 · 检测${perf.detectedTier!.label} → ${perf.tier.label} · 特效已关闭')
-                                        : '按当前档位自动决定全特效强度 · 当前生效 $effPct%')
-                                  : (perf.glassFxEnabled
-                                        ? '手动强度 · 当前生效 $effPct%'
-                                        : '低画质档已关闭特效 · 当前生效 0%'),
-                              style: TextStyle(
-                                fontFamily: MjFont.sans,
-                                fontSize: 11,
-                                height: 1.5,
-                                color: MjColors.textMuted,
-                              ),
-                            ),
-                          ],
+                      Text(
+                        '当前状态',
+                        style: TextStyle(
+                          fontFamily: MjFont.sans,
+                          fontSize: 11,
+                          color: MjColors.textMuted,
                         ),
                       ),
-                      Switch(
-                        value: g.autoAdapt,
-                        activeTrackColor: MjColors.goldLine,
-                        activeThumbColor: MjColors.inkDeepest,
-                        onChanged: (v) =>
-                            state.setGlass(g.copyWith(autoAdapt: v)),
+                      const SizedBox(height: 4),
+                      Text(
+                        state.glassFxSummaryLabel,
+                        key: const ValueKey('glass-fx-current-label'),
+                        style: TextStyle(
+                          fontFamily: MjFont.sans,
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w600,
+                          color: MjColors.goldBright,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        MjGlassFxDefaults.levelHint(effLvl),
+                        style: TextStyle(
+                          fontFamily: MjFont.sans,
+                          fontSize: 11.5,
+                          height: 1.5,
+                          color: MjColors.textSecondary,
+                        ),
                       ),
                     ],
                   ),
                 ),
-                _GlassSlider(
-                  label: '全特效强度',
-                  value: g.autoAdapt ? perf.effectiveStrength : g.strength,
-                  min: 0,
-                  max: 1,
-                  divisions: 100,
-                  text: g.autoAdapt
-                      ? (perf.hasAutoEffect
-                            ? '自动·${perf.effectTier.label} · $effPct%'
-                            : '自动 · $effPct%')
-                      : '${(g.strength * 100).round()}%',
-                  onChanged: (v) =>
-                      state.setGlass(g.copyWith(strength: v, autoAdapt: false)),
-                ),
-                _GlassSlider(
-                  label: '玻璃不透明度',
-                  value: g.opacity,
-                  min: 0.5,
-                  max: 1,
-                  divisions: 50,
-                  text: g.opacity.toStringAsFixed(2),
-                  onChanged: (v) => state.setGlass(g.copyWith(opacity: v)),
-                ),
-                _GlassSlider(
-                  label: '色散强度',
-                  value: g.dispersion,
-                  min: 0,
-                  max: 1,
-                  divisions: 100,
-                  text: g.dispersion.toStringAsFixed(2),
-                  onChanged: (v) => state.setGlass(g.copyWith(dispersion: v)),
-                ),
-                _GlassSlider(
-                  label: '弹性强度',
-                  value: g.elasticity,
-                  min: 0,
-                  max: 1,
-                  divisions: 100,
-                  text: g.elasticity.toStringAsFixed(2),
-                  onChanged: (v) => state.setGlass(g.copyWith(elasticity: v)),
-                ),
-                _GlassSlider(
-                  label: '统一圆角',
-                  value: g.radius,
-                  min: 8,
-                  max: 36,
-                  divisions: 28,
-                  text: '${g.radius.round()}px',
-                  onChanged: (v) => state.setGlass(g.copyWith(radius: v)),
-                ),
                 const SizedBox(height: MjGrid.s4),
+                Text(
+                  '选择画质与特效档位',
+                  style: TextStyle(
+                    fontFamily: MjFont.serif,
+                    fontSize: 15,
+                    color: MjColors.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: MjGrid.s2),
+                Wrap(
+                  spacing: MjGrid.s2,
+                  runSpacing: MjGrid.s2,
+                  children: [
+                    MjInkCapsule(
+                      key: const ValueKey('glass-fx-level-auto'),
+                      label: recLvl > autoLvl
+                          ? '自动（推荐 · 实用 $autoLvl%）'
+                          : '自动（推荐 · $autoLvl%）',
+                      active: !state.isGlassFxManual,
+                      onTap: () => state.setGlassFxLevel(null),
+                    ),
+                    for (final lvl in fxLevels)
+                      MjInkCapsule(
+                        key: ValueKey('glass-fx-level-$lvl'),
+                        label: lvl == 0 ? '0%（纯静态）' : '$lvl%',
+                        active: state.isGlassFxManual &&
+                            state.manualGlassFxLevel == lvl,
+                        onTap: () => state.setGlassFxLevel(lvl),
+                      ),
+                  ],
+                ),
+                if (state.isGlassFxDowngraded) ...[
+                  const SizedBox(height: MjGrid.s3),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: MjGrid.s3,
+                      vertical: MjGrid.s2,
+                    ),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(MjRadius.inner),
+                      color: MjColors.goldLine.withValues(alpha: 0.12),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '检测到画面掉帧，本次运行已临时降至 $effLvl% 以保持流畅。',
+                            style: TextStyle(
+                              fontFamily: MjFont.sans,
+                              fontSize: 11.5,
+                              color: MjColors.amber,
+                            ),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: state.resetGlassFxDowngrade,
+                          child: const Text('恢复原档位'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+                const SizedBox(height: MjGrid.s4),
+                Text(
+                  '当前同步生效的参数',
+                  style: TextStyle(
+                    fontFamily: MjFont.serif,
+                    fontSize: 14.5,
+                    color: MjColors.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: MjGrid.s2),
+                _SyncedParamRow(
+                  label: '同步画质',
+                  value: perf.tier.label,
+                ),
+                _SyncedParamRow(
+                  label: '帧率策略',
+                  value: '${fpsLabel(state.fps)} · 实时掉帧监控已开启',
+                ),
+                _SyncedParamRow(
+                  label: '毛玻璃模糊',
+                  value: params.blurSigma <= 0.1
+                      ? '已关闭（最省电）'
+                      : '模糊半径 ${params.blurSigma.toStringAsFixed(0)}',
+                ),
+                _SyncedParamRow(
+                  label: '光影与动画',
+                  value: perf.animationsEnabled ? '已开启' : '已关闭（最流畅）',
+                ),
+                if (profile != null)
+                  _SyncedParamRow(
+                    label: '本机参考',
+                    value: '${profile.line}（推荐 $recLvl%）',
+                  ),
+                const SizedBox(height: MjGrid.s3),
+                if (state.jankPromptMutedForSession) ...[
+                  MjPillButton(
+                    label: '重新开启本会话掉帧提醒',
+                    expand: true,
+                    filled: false,
+                    onPressed: state.resetJankPromptMute,
+                  ),
+                  const SizedBox(height: MjGrid.s2),
+                ],
                 MjPillButton(
-                  label: '恢复默认（自动适配 / 强度 80% / 85% / 60% / 70% / 24px）',
+                  label: '重新检测机型并恢复自动推荐',
                   expand: true,
                   filled: false,
-                  onPressed: () => state.setGlass(GlassSettings.defaults),
+                  onPressed: state.autoOptimize,
+                ),
+                const SizedBox(height: MjGrid.s4),
+                Theme(
+                  data: Theme.of(context).copyWith(
+                    dividerColor: Colors.transparent,
+                  ),
+                  child: ExpansionTile(
+                    tilePadding: EdgeInsets.zero,
+                    childrenPadding: const EdgeInsets.only(top: MjGrid.s2),
+                    title: Text(
+                      '高级外观微调（一般不用改）',
+                      style: TextStyle(
+                        fontFamily: MjFont.sans,
+                        fontSize: 13,
+                        color: MjColors.textSecondary,
+                      ),
+                    ),
+                    subtitle: Text(
+                      '手动微调毛玻璃透明度、圆角与按压弹性',
+                      style: TextStyle(
+                        fontFamily: MjFont.sans,
+                        fontSize: 11,
+                        color: MjColors.textMuted,
+                      ),
+                    ),
+                    children: [
+                      _GlassSlider(
+                        label: '玻璃不透明度',
+                        value: g.opacity,
+                        min: 0.5,
+                        max: 1,
+                        divisions: 50,
+                        text: g.opacity.toStringAsFixed(2),
+                        onChanged: (v) =>
+                            state.setGlass(g.copyWith(opacity: v)),
+                      ),
+                      _GlassSlider(
+                        label: '色散强度',
+                        value: g.dispersion,
+                        min: 0,
+                        max: 1,
+                        divisions: 100,
+                        text: g.dispersion.toStringAsFixed(2),
+                        onChanged: (v) =>
+                            state.setGlass(g.copyWith(dispersion: v)),
+                      ),
+                      _GlassSlider(
+                        label: '弹性强度',
+                        value: g.elasticity,
+                        min: 0,
+                        max: 1,
+                        divisions: 100,
+                        text: g.elasticity.toStringAsFixed(2),
+                        onChanged: (v) =>
+                            state.setGlass(g.copyWith(elasticity: v)),
+                      ),
+                      _GlassSlider(
+                        label: '统一圆角',
+                        value: g.radius,
+                        min: 8,
+                        max: 36,
+                        divisions: 28,
+                        text: '${g.radius.round()}px',
+                        onChanged: (v) =>
+                            state.setGlass(g.copyWith(radius: v)),
+                      ),
+                      const SizedBox(height: MjGrid.s2),
+                      MjPillButton(
+                        label: '恢复高级微调默认值',
+                        expand: true,
+                        filled: false,
+                        onPressed: () => state.setGlass(GlassSettings.defaults),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             );
@@ -1057,7 +948,9 @@ class _ProfilePageState extends State<ProfilePage> {
         ),
         content: SingleChildScrollView(
           child: Text(
-            terms ? kTermsOfService : kPrivacyPolicy,
+            RemoteConfigService.instance.legalText(
+              terms ? kTermsOfService : kPrivacyPolicy,
+            ),
             style: TextStyle(
               fontFamily: MjFont.sans,
               fontSize: 13,
@@ -1070,6 +963,681 @@ class _ProfilePageState extends State<ProfilePage> {
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
             child: Text('知道了', style: TextStyle(color: MjColors.goldLine)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 账户折子：头像、昵称、积分余额与签到 / 流水入口。
+class _AccountCard extends StatelessWidget {
+  const _AccountCard({
+    required this.user,
+    required this.name,
+    required this.initial,
+    required this.points,
+    required this.onOpenAccount,
+  });
+
+  final MjUser? user;
+  final String name;
+  final String initial;
+  final double points;
+  final VoidCallback onOpenAccount;
+
+  @override
+  Widget build(BuildContext context) {
+    return MjInkPaper(
+      radius: MjRadius.outer,
+      padding: const EdgeInsets.all(MjGrid.s4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: MjColors.goldLine.withValues(alpha: 0.1),
+                  border: Border.all(
+                    color: MjColors.goldLine.withValues(alpha: 0.45),
+                  ),
+                ),
+                child: Text(
+                  initial,
+                  style: TextStyle(
+                    fontFamily: MjFont.serif,
+                    fontSize: 20,
+                    color: MjColors.goldBright,
+                  ),
+                ),
+              ),
+              const SizedBox(width: MjGrid.s3),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: MjFont.serif,
+                        fontSize: 17,
+                        color: MjColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      user?.email ?? '登录后可同步积分与解读记录',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: MjFont.sans,
+                        fontSize: 10.5,
+                        color: MjColors.textMuted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: MjGrid.s2),
+              GestureDetector(
+                onTap: user == null
+                    ? () => Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => const AuthPage()),
+                      )
+                    : onOpenAccount,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 11,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(MjRadius.pill),
+                    border: Border.all(
+                      color: MjColors.goldLine.withValues(alpha: 0.45),
+                    ),
+                  ),
+                  child: Text(
+                    user == null ? '登录 / 注册' : '账户面板',
+                    style: TextStyle(
+                      fontFamily: MjFont.sans,
+                      fontSize: 10.5,
+                      color: MjColors.goldBright,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: MjGrid.s5),
+          Text(
+            user == null ? '登录可见' : fmtPoints(points),
+            style: TextStyle(
+              fontFamily: MjFont.mono,
+              fontSize: user == null ? 26 : 38,
+              height: 1.05,
+              letterSpacing: -0.5,
+              color: user == null ? MjColors.textMuted : MjColors.goldBright,
+              fontFeatures: MjFont.tabularNums,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '积分余额 / POINTS',
+            style: TextStyle(
+              fontFamily: MjFont.mono,
+              fontSize: 8.5,
+              letterSpacing: 2,
+              color: MjColors.textMuted,
+            ),
+          ),
+          const SizedBox(height: MjGrid.s3),
+          GestureDetector(
+            onTap: user == null
+                ? () => Navigator.of(context)
+                      .push(MaterialPageRoute(builder: (_) => const AuthPage()))
+                : onOpenAccount,
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(vertical: 9),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: MjColors.goldLine.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(MjRadius.inner),
+                border: Border.all(
+                  color: MjColors.goldLine.withValues(alpha: 0.28),
+                ),
+              ),
+              child: Text(
+                '每日签到 / 流水',
+                style: TextStyle(
+                  fontFamily: MjFont.sans,
+                  fontSize: 11.5,
+                  letterSpacing: 1,
+                  color: MjColors.goldLine,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 本地优先说明卡：出生资料不上传，入口直达资料总目。
+class _LocalFirstCard extends StatelessWidget {
+  const _LocalFirstCard({required this.onOpenKnowledge});
+
+  final VoidCallback? onOpenKnowledge;
+
+  @override
+  Widget build(BuildContext context) {
+    return MjInkPaper(
+      radius: MjRadius.outer,
+      padding: const EdgeInsets.all(MjGrid.s4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'LOCAL FIRST / 本地优先',
+            style: TextStyle(
+              fontFamily: MjFont.mono,
+              fontSize: 9,
+              letterSpacing: 2,
+              color: MjColors.goldLine,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            '盘在手机里算。',
+            style: TextStyle(
+              fontFamily: MjFont.serif,
+              fontSize: 19,
+              letterSpacing: 1,
+              color: MjColors.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            '出生资料不上传服务器；排盘、本地解读与人生 K 线都在设备内完成。'
+            '只有 AI 解读与资料检索需要联网。',
+            style: TextStyle(
+              fontFamily: MjFont.sans,
+              fontSize: 11.5,
+              height: 1.8,
+              color: MjColors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: MjGrid.s2),
+          GestureDetector(
+            onTap: onOpenKnowledge,
+            child: Row(
+              children: [
+                Text(
+                  '进入资料总目',
+                  style: TextStyle(
+                    fontFamily: MjFont.sans,
+                    fontSize: 11,
+                    color: MjColors.goldBright,
+                  ),
+                ),
+                Spacer(),
+                Text('→', style: TextStyle(color: MjColors.goldLine)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 设置与常用工具入口：分组清晰，每项一行大白话说明。
+class _QuickEntries extends StatelessWidget {
+  const _QuickEntries({
+    required this.onOpenUpdate,
+    required this.onOpenGlass,
+    required this.onOpenKnowledge,
+    this.glassFxLevelLabel = '自动：当前 50%',
+  });
+
+  final VoidCallback onOpenUpdate;
+  final VoidCallback onOpenGlass;
+  final VoidCallback? onOpenKnowledge;
+  final String glassFxLevelLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const _SettingGroupLabel('外观与流畅度'),
+        const SizedBox(height: MjGrid.s2),
+        _Quick(
+          key: const ValueKey('profile-glass-fx-entry'),
+          title: '画质与特效',
+          note: '$glassFxLevelLabel · 画质、帧率与毛玻璃同步调节',
+          onTap: onOpenGlass,
+        ),
+        const SizedBox(height: MjGrid.s4),
+        const _SettingGroupLabel('常用工具'),
+        const SizedBox(height: MjGrid.s2),
+        Row(
+          children: [
+            Expanded(
+              child: _Quick(
+                title: '知识库',
+                note: '查主星含义、古籍原文与术数入门资料',
+                onTap: onOpenKnowledge,
+              ),
+            ),
+            const SizedBox(width: MjGrid.s2),
+            Expanded(
+              child: _Quick(
+                title: '背景音乐',
+                note: '搜歌与在线播放，也可点右下角 ♪ 打开',
+                onTap: () => Navigator.of(context)
+                    .push(MaterialPageRoute(builder: (_) => const MusicPage())),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: MjGrid.s2),
+        Row(
+          children: [
+            Expanded(
+              child: _Quick(
+                title: 'AI 解读历史',
+                note: '随时回看之前生成过的解读全文，支持单条删除',
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const AiHistoryPage()),
+                ),
+              ),
+            ),
+            const SizedBox(width: MjGrid.s2),
+            Expanded(
+              child: _Quick(
+                title: '软件与更新',
+                note: '查看当前版本、更新日志与检查新版本',
+                onTap: onOpenUpdate,
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _SettingGroupLabel extends StatelessWidget {
+  const _SettingGroupLabel(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      text,
+      style: TextStyle(
+        fontFamily: MjFont.sans,
+        fontSize: 12,
+        fontWeight: FontWeight.w600,
+        letterSpacing: 0.6,
+        color: MjColors.textMuted,
+      ),
+    );
+  }
+}
+
+class _SyncedParamRow extends StatelessWidget {
+  const _SyncedParamRow({required this.label, required this.value});
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 84,
+            child: Text(
+              label,
+              style: TextStyle(
+                fontFamily: MjFont.sans,
+                fontSize: 12,
+                color: MjColors.textMuted,
+              ),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              value,
+              style: TextStyle(
+                fontFamily: MjFont.sans,
+                fontSize: 12,
+                color: MjColors.textPrimary,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 界面颜色风格：墨韵 / 宣纸整体切换，仅保存本机。
+class _ThemeStyleCard extends StatelessWidget {
+  const _ThemeStyleCard({required this.state});
+
+  final AppState state;
+
+  @override
+  Widget build(BuildContext context) {
+    return MjPaperCard(
+      padding: const EdgeInsets.all(MjGrid.s4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 28,
+                height: 28,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(9),
+                  color: MjColors.goldLine.withValues(alpha: 0.10),
+                  border: Border.all(
+                    color: MjColors.goldLine.withValues(alpha: 0.35),
+                  ),
+                ),
+                child: Icon(
+                  Icons.contrast_rounded,
+                  size: 15,
+                  color: MjColors.goldBright,
+                ),
+              ),
+              const SizedBox(width: 9),
+              Text(
+                '界面颜色风格',
+                style: TextStyle(
+                  fontFamily: MjFont.serif,
+                  fontSize: 16,
+                  letterSpacing: 0.8,
+                  color: MjColors.textPrimary,
+                ),
+              ),
+              const Spacer(),
+              Text(
+                '仅本机生效',
+                style: TextStyle(
+                  fontFamily: MjFont.mono,
+                  fontSize: 11,
+                  letterSpacing: 0.4,
+                  color: MjColors.textMuted,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            '切换后整个应用立即换色，并停留在「我的」；选择只保存在本机。',
+            style: TextStyle(
+              fontFamily: MjFont.sans,
+              fontSize: 11,
+              height: 1.65,
+              color: MjColors.textMuted,
+            ),
+          ),
+          const SizedBox(height: MjGrid.s3),
+          Row(
+            children: [
+              Expanded(
+                child: _ThemeStyleOption(
+                  key: const ValueKey('theme-option-ink'),
+                  style: MjThemeStyle.ink,
+                  active: state.themeStyle == MjThemeStyle.ink,
+                  onTap: () => state.setThemeStyle(MjThemeStyle.ink),
+                ),
+              ),
+              const SizedBox(width: MjGrid.s2),
+              Expanded(
+                child: _ThemeStyleOption(
+                  key: const ValueKey('theme-option-light'),
+                  style: MjThemeStyle.light,
+                  active: state.themeStyle == MjThemeStyle.light,
+                  onTap: () => state.setThemeStyle(MjThemeStyle.light),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 阅读与交互偏好：正文字号、护眼暖纸与触感反馈。
+class _ReadingPrefsCard extends StatelessWidget {
+  const _ReadingPrefsCard({required this.state});
+
+  final AppState state;
+
+  @override
+  Widget build(BuildContext context) {
+    return MjInkPaper(
+      radius: MjRadius.outer,
+      padding: const EdgeInsets.all(MjGrid.s4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 28,
+                height: 28,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(9),
+                  color: MjColors.goldLine.withValues(alpha: 0.10),
+                  border: Border.all(
+                    color: MjColors.goldLine.withValues(alpha: 0.35),
+                  ),
+                ),
+                child: Icon(
+                  Icons.menu_book_rounded,
+                  size: 15,
+                  color: MjColors.goldBright,
+                ),
+              ),
+              const SizedBox(width: 9),
+              Text(
+                '阅读与交互偏好',
+                style: TextStyle(
+                  fontFamily: MjFont.serif,
+                  fontSize: 16,
+                  letterSpacing: 0.8,
+                  color: MjColors.textPrimary,
+                ),
+              ),
+              const Spacer(),
+              Text(
+                'READING · 仅本机',
+                style: TextStyle(
+                  fontFamily: MjFont.mono,
+                  fontSize: 8,
+                  letterSpacing: 1.2,
+                  color: MjColors.textMuted,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            '字号、护眼暖纸与触感反馈会同步到解读长文、AI 历史详情与术数阅读页。',
+            style: TextStyle(
+              fontFamily: MjFont.sans,
+              fontSize: 11,
+              height: 1.65,
+              color: MjColors.textMuted,
+            ),
+          ),
+          const SizedBox(height: MjGrid.s3),
+          Text(
+            '正文字号',
+            style: TextStyle(
+              fontFamily: MjFont.sans,
+              fontSize: 12,
+              color: MjColors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final step in const [
+                (0.9, '0.9× 紧凑'),
+                (1.0, '1.0× 标准'),
+                (1.15, '1.15× 舒适'),
+                (1.3, '1.3× 大字'),
+              ])
+                GestureDetector(
+                  onTap: () => state.setReadingFontScale(step.$1),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(MjRadius.pill),
+                      color: state.readingFontScale == step.$1
+                          ? MjColors.goldBright.withValues(alpha: 0.16)
+                          : null,
+                      border: Border.all(
+                        color: state.readingFontScale == step.$1
+                            ? MjColors.goldBright
+                            : MjColors.goldLine.withValues(alpha: 0.28),
+                      ),
+                    ),
+                    child: Text(
+                      step.$2,
+                      style: TextStyle(
+                        fontFamily: MjFont.sans,
+                        fontSize: 12,
+                        color: state.readingFontScale == step.$1
+                            ? MjColors.goldBright
+                            : MjColors.textSecondary,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: MjGrid.s3),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(12),
+              color: state.eyeCareMode
+                  ? MjColors.eyeCarePaper
+                  : MjColors.goldBright.withValues(alpha: 0.05),
+              border: Border.all(
+                color: MjColors.goldLine.withValues(alpha: 0.22),
+              ),
+            ),
+            child: Text(
+              '实时预览：命宫主星与四化会按当前字号展开，方便确认阅读舒适度。',
+              style: TextStyle(
+                fontFamily: MjFont.sans,
+                fontSize: 13.5 * state.readingFontScale,
+                height: 1.7,
+                color: state.eyeCareMode
+                    ? MjColors.eyeCareInk
+                    : MjColors.textSecondary,
+              ),
+            ),
+          ),
+          const SizedBox(height: MjGrid.s3),
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '护眼暖纸阅读',
+                      style: TextStyle(
+                        fontFamily: MjFont.sans,
+                        fontSize: 13,
+                        color: MjColors.textPrimary,
+                      ),
+                    ),
+                    Text(
+                      '长文阅读改用暖纸底与墨色正文',
+                      style: TextStyle(
+                        fontFamily: MjFont.sans,
+                        fontSize: 11,
+                        color: MjColors.textMuted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Switch(
+                value: state.eyeCareMode,
+                activeTrackColor: MjColors.goldLine,
+                activeThumbColor: MjColors.inkDeepest,
+                onChanged: (v) => state.setEyeCareMode(v),
+              ),
+            ],
+          ),
+          const SizedBox(height: MjGrid.s2),
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '安卓触感反馈',
+                      style: TextStyle(
+                        fontFamily: MjFont.sans,
+                        fontSize: 13,
+                        color: MjColors.textPrimary,
+                      ),
+                    ),
+                    Text(
+                      '开关切换时可试触一次轻反馈',
+                      style: TextStyle(
+                        fontFamily: MjFont.sans,
+                        fontSize: 11,
+                        color: MjColors.textMuted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Switch(
+                value: state.hapticEnabled,
+                activeTrackColor: MjColors.goldLine,
+                activeThumbColor: MjColors.inkDeepest,
+                onChanged: (v) async {
+                  await state.setHapticEnabled(v);
+                  if (v) state.triggerHaptic();
+                },
+              ),
+            ],
           ),
         ],
       ),
@@ -1097,20 +1665,20 @@ class _ThemeStyleOption extends StatelessWidget {
   Widget build(BuildContext context) {
     final isLight = style == MjThemeStyle.light;
     final previewTop = isLight
-        ? const Color(0xFFF2F4F4)
-        : const Color(0xFF1C150E);
+        ? MjColors.previewLightTop
+        : MjColors.previewInkTop;
     final previewBottom = isLight
-        ? const Color(0xFFE2E6E7)
-        : const Color(0xFF0B0704);
+        ? MjColors.previewLightBottom
+        : MjColors.previewInkBottom;
     final previewLine = isLight
-        ? const Color(0xFF1B1F24)
-        : const Color(0xFFE4C47F);
+        ? MjColors.previewLightLine
+        : MjColors.previewInkLine;
     final previewSoft = isLight
-        ? const Color(0xFFA9B0B5)
-        : const Color(0x99F5E7C8);
+        ? MjColors.previewLightSoft
+        : MjColors.previewInkSoft;
     final previewCard = isLight
-        ? const Color(0xFFFBFCFC)
-        : const Color(0x33FFFFFF);
+        ? MjColors.previewLightCard
+        : MjColors.previewInkCard;
 
     return Semantics(
       button: true,
@@ -1150,8 +1718,8 @@ class _ThemeStyleOption extends StatelessWidget {
                   ),
                   border: Border.all(
                     color: isLight
-                        ? const Color(0x33636B73)
-                        : const Color(0x33F5E7C8),
+                        ? MjColors.previewLightLine.withValues(alpha: 0.20)
+                        : MjColors.previewInkSoft.withValues(alpha: 0.20),
                   ),
                 ),
                 padding: const EdgeInsets.all(8),
@@ -1189,8 +1757,12 @@ class _ThemeStyleOption extends StatelessWidget {
                           color: previewCard,
                           border: Border.all(
                             color: isLight
-                                ? const Color(0x29636B73)
-                                : const Color(0x26F5E7C8),
+                                ? MjColors.previewLightLine.withValues(
+                                    alpha: 0.16,
+                                  )
+                                : MjColors.previewInkSoft.withValues(
+                                    alpha: 0.16,
+                                  ),
                           ),
                         ),
                         padding: const EdgeInsets.symmetric(
@@ -1256,7 +1828,7 @@ class _ThemeStyleOption extends StatelessWidget {
                             Icons.check_rounded,
                             size: 12,
                             color: MjColors.isLight
-                                ? const Color(0xFFFFFFFF)
+                                ? MjColors.paperWhite
                                 : MjColors.textOnGold,
                           )
                         : null,
@@ -1294,7 +1866,7 @@ class _ThemeStyleOption extends StatelessWidget {
 }
 
 class _Quick extends StatelessWidget {
-  const _Quick({required this.title, required this.note, required this.onTap});
+  const _Quick({super.key, required this.title, required this.note, required this.onTap});
 
   final String title;
   final String note;
@@ -1302,8 +1874,8 @@ class _Quick extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MjGlassPanel(
-      radius: 20,
+    return MjInkPaper(
+      radius: MjRadius.inner,
       padding: const EdgeInsets.all(MjGrid.s3),
       onTap: onTap,
       child: ConstrainedBox(
@@ -1627,7 +2199,7 @@ class _AccountSheetState extends State<_AccountSheet> {
       await widget.state.refreshUser();
       if (!mounted) return;
       setState(() {
-        _notice = '签到成功，+${res.amount} 积分，当前 ${res.balance} 分。';
+        _notice = '签到成功，+${fmtPoints(res.amount)} 积分，当前 ${fmtPoints(res.balance)} 分。';
         _checkingIn = false;
       });
       await _load();
@@ -1770,9 +2342,14 @@ class _AccountSheetState extends State<_AccountSheet> {
                                   vertical: 6,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: MjColors.goldLine.withValues(alpha: 0.18),
+                                  color: MjColors.goldLine.withValues(
+                                    alpha: 0.18,
+                                  ),
                                   borderRadius: BorderRadius.circular(999),
-                                  border: Border.all(color: MjColors.goldBright, width: 0.8),
+                                  border: Border.all(
+                                    color: MjColors.goldBright,
+                                    width: 0.8,
+                                  ),
                                 ),
                                 child: Text(
                                   '邮箱验证码验证 →',
@@ -1794,7 +2371,7 @@ class _AccountSheetState extends State<_AccountSheet> {
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
                         Text(
-                          '${widget.state.points}',
+                          fmtPoints(widget.state.points),
                           style: TextStyle(
                             fontFamily: MjFont.mono,
                             fontSize: 32,
@@ -1955,7 +2532,7 @@ class _AccountSheetState extends State<_AccountSheet> {
                                           if (tx.createdAt != null)
                                             _fmtDate(tx.createdAt!),
                                           if (tx.balance != null)
-                                            '余额 ${tx.balance}',
+                                            '余额 ${fmtPoints(tx.balance)}',
                                         ].join(' · '),
                                         style: TextStyle(
                                           fontFamily: MjFont.sans,
@@ -1967,7 +2544,7 @@ class _AccountSheetState extends State<_AccountSheet> {
                                 ),
                               ),
                               Text(
-                                '${tx.amount > 0 ? '+' : ''}${tx.amount}',
+                                '${tx.amount > 0 ? '+' : ''}${fmtPoints(tx.amount)}',
                                 style: TextStyle(
                                   fontFamily: MjFont.mono,
                                   fontSize: 13,
@@ -2397,8 +2974,7 @@ class _PricingBlock extends StatelessWidget {
 
   final MjRewards rewards;
 
-  static String _n(double v) =>
-      v == v.roundToDouble() ? v.round().toString() : v.toStringAsFixed(1);
+  static String _n(double v) => v.toStringAsFixed(2);
 
   @override
   Widget build(BuildContext context) {
@@ -2419,10 +2995,7 @@ class _PricingBlock extends StatelessWidget {
       ('邮箱已验证', '${_n(r.discountRate * 10)} 折'),
       ('每日签到', '+${_n(r.checkinPoints)} 分'),
       ('邀请好友', '+${_n(r.referralBonus)} 分'),
-      (
-        '音乐下载',
-        '${_n(r.musicDownloadCost)} 分/首 ｜ 每日 ${r.musicDownloadDailyLimit} 首（今日 ${r.musicDownloadsToday}）',
-      ),
+      ('音乐搜索', '1000 分/次 ｜ 仅支持在线试听'),
     ];
     return Container(
       width: double.infinity,
@@ -2475,6 +3048,161 @@ class _PricingBlock extends StatelessWidget {
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+
+/// 「我的」页独立积分充值卡片入口（不再藏在账户面板里）。
+class _RechargeCard extends StatelessWidget {
+  const _RechargeCard();
+
+  @override
+  Widget build(BuildContext context) {
+    return MjInkPaper(
+      radius: MjRadius.outer,
+      padding: const EdgeInsets.all(MjGrid.s4),
+      child: InkWell(
+        key: const ValueKey('profile-recharge-card'),
+        borderRadius: BorderRadius.circular(MjRadius.inner),
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const PurchasePage()),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(12),
+                color: MjColors.goldLine.withValues(alpha: 0.12),
+              ),
+              child: Icon(
+                Icons.add_card_rounded,
+                size: 18,
+                color: MjColors.goldBright,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '积分充值',
+                    style: TextStyle(
+                      fontFamily: MjFont.serif,
+                      fontSize: 16,
+                      color: MjColors.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '官方直充 · 支付宝 / 微信支付 · 到账自动入账',
+                    style: TextStyle(
+                      fontFamily: MjFont.sans,
+                      fontSize: 11,
+                      color: MjColors.textMuted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              '去充值',
+              style: TextStyle(
+                fontFamily: MjFont.sans,
+                fontSize: 12,
+                color: MjColors.goldBright,
+              ),
+            ),
+            Icon(
+              Icons.chevron_right_rounded,
+              size: 18,
+              color: MjColors.goldBright,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 「我的」页模型身份群组内购入口（v2.6.2）。
+class _ModelGroupCard extends StatelessWidget {
+  const _ModelGroupCard();
+
+  @override
+  Widget build(BuildContext context) {
+    return MjInkPaper(
+      radius: MjRadius.outer,
+      padding: const EdgeInsets.all(MjGrid.s4),
+      child: InkWell(
+        key: const ValueKey('profile-model-group-card'),
+        borderRadius: BorderRadius.circular(MjRadius.inner),
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const ModelGroupPurchasePage()),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(12),
+                color: MjColors.goldLine.withValues(alpha: 0.12),
+              ),
+              child: Icon(
+                Icons.workspace_premium_rounded,
+                size: 18,
+                color: MjColors.goldBright,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '模型身份群组',
+                    style: TextStyle(
+                      fontFamily: MjFont.serif,
+                      fontSize: 16,
+                      color: MjColors.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '按需解锁 · 默认免费 DeepSeek · 支付成功自动开通',
+                    style: TextStyle(
+                      fontFamily: MjFont.sans,
+                      fontSize: 11,
+                      color: MjColors.textMuted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              '去解锁',
+              style: TextStyle(
+                fontFamily: MjFont.sans,
+                fontSize: 12,
+                color: MjColors.goldBright,
+              ),
+            ),
+            Icon(
+              Icons.chevron_right_rounded,
+              size: 18,
+              color: MjColors.goldBright,
+            ),
+          ],
+        ),
       ),
     );
   }

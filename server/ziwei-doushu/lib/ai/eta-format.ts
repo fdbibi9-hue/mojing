@@ -1,6 +1,6 @@
 /**
  * AI 解读「预计耗时」文案（纯函数，前后端共用）
- * 快速：带冗余区间，上界 ≤40 秒；完整：1分30秒–2分10秒（留约 10 秒缓冲）。
+ * 快速：不少于 1000 字（预计约 45–100 秒）；完整：不少于 5000 字（预计约 3分30秒–5分30秒）；追问：约 20–45 秒。
  */
 export function formatDurationCn(seconds: number): string {
   const s = Math.max(0, Math.round(seconds));
@@ -14,16 +14,22 @@ function round5(n: number): number {
   return Math.round(n / 5) * 5;
 }
 
-export function etaRangeText(mode: 'fast' | 'full', elapsedSeconds = 0): string {
+export function etaRangeText(mode: 'fast' | 'full' | 'followup', elapsedSeconds = 0): string {
   const elapsed = Math.max(0, elapsedSeconds);
-  if (mode === 'fast') {
-    if (elapsed >= 33) return '预计即将完成（5–10 秒内）';
-    const low = Math.max(5, round5(Math.min(25, 30 - elapsed * 0.85)));
-    const high = Math.max(low + 5, Math.min(40, round5(40 - elapsed)));
+  if (mode === 'followup') {
+    if (elapsed >= 55) return '正在生成详细回答，请稍候';
+    const low = Math.max(5, round5(22 - elapsed * 0.4));
+    const high = Math.max(low + 5, round5(45 - elapsed));
     return `预计约 ${low}–${high} 秒`;
   }
-  if (elapsed >= 118) return '正在收尾（约 5–15 秒内）';
-  const low = Math.max(15, round5(90 - elapsed));
-  const high = Math.max(low + 20, round5(130 - elapsed));
+  if (mode === 'fast') {
+    if (elapsed >= 85) return '正在续写扩充篇幅（确保不少于 1000 字）';
+    const low = Math.max(15, round5(45 - elapsed * 0.5));
+    const high = Math.max(low + 10, round5(95 - elapsed));
+    return `预计约 ${low}–${high} 秒`;
+  }
+  if (elapsed >= 300) return '长篇续写收尾中（确保不少于 5000 字）';
+  const low = Math.max(30, round5(210 - elapsed * 0.65));
+  const high = Math.max(low + 30, round5(320 - elapsed));
   return `预计约 ${formatDurationCn(low)}–${formatDurationCn(high)}`;
 }

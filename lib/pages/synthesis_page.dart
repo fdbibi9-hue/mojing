@@ -8,6 +8,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../design/tokens.dart';
 import '../engine/bazi/bazi_engine.dart';
@@ -18,6 +19,74 @@ import '../state/app_state.dart';
 import '../widgets/page_shell.dart';
 import '../widgets/states.dart';
 import '../widgets/surface.dart';
+
+String composeSynthesisText(SynthesisReport r) {
+  final buf = StringBuffer()
+    ..writeln('【人生五问 · ${r.kind.label}】')
+    ..writeln(r.title)
+    ..writeln(r.headline)
+    ..writeln()
+    ..writeln(r.summary);
+  if (r.aside != null && r.aside!.trim().isNotEmpty) {
+    buf
+      ..writeln()
+      ..writeln(r.aside);
+  }
+  if (r.facets.isNotEmpty) {
+    buf
+      ..writeln()
+      ..writeln('维度：');
+    for (final f in r.facets) {
+      buf.writeln('· ${f.label} ${f.score} · ${f.grade} — ${f.evidence}');
+    }
+  }
+  if (r.directions.isNotEmpty) {
+    buf
+      ..writeln()
+      ..writeln('方位：');
+    for (final d in r.directions) {
+      buf.writeln(
+        '· ${d.gua} ${d.dir} ${d.star} ${d.score} · ${d.auspicious ? '吉' : '慎'} — ${d.usage}',
+      );
+    }
+  }
+  if (r.chapters.isNotEmpty) {
+    buf
+      ..writeln()
+      ..writeln('阶段：');
+    for (final c in r.chapters) {
+      buf.writeln('· ${c.no} ${c.title}（${c.range}）');
+      buf.writeln(c.body);
+    }
+  }
+  if (r.blocks.isNotEmpty) {
+    buf.writeln();
+    for (final b in r.blocks) {
+      buf
+        ..writeln(b.title)
+        ..writeln(b.body)
+        ..writeln();
+    }
+  }
+  if (r.flags.isNotEmpty) {
+    buf.writeln('需要留意：');
+    for (final f in r.flags) {
+      buf.writeln('· $f');
+    }
+  }
+  if (r.basis.isNotEmpty) {
+    buf
+      ..writeln()
+      ..writeln('推导依据：');
+    for (final b in r.basis) {
+      buf.writeln('· $b');
+    }
+  }
+  buf
+    ..writeln()
+    ..writeln(r.caveat);
+  return buf.toString().trim();
+}
 
 class SynthesisPage extends StatefulWidget {
   const SynthesisPage({super.key, required this.kind, required this.birth});
@@ -33,6 +102,15 @@ class _SynthesisPageState extends State<SynthesisPage> {
   SynthesisReport? _report;
   String? _error;
   bool _ready = false;
+  final Map<String, GlobalKey> _anchors = {
+    'hero': GlobalKey(),
+    'facets': GlobalKey(),
+    'atlas': GlobalKey(),
+    'chapters': GlobalKey(),
+    'blocks': GlobalKey(),
+    'flags': GlobalKey(),
+    'basis': GlobalKey(),
+  };
 
   @override
   void didChangeDependencies() {
@@ -70,9 +148,263 @@ class _SynthesisPageState extends State<SynthesisPage> {
     }
   }
 
+  double get _scale =>
+      AppScope.maybeOf(context)?.readingFontScale ?? 1.0;
+
+  bool get _eyeCare => AppScope.maybeOf(context)?.eyeCareMode ?? false;
+
+  Color get _bodyColor =>
+      _eyeCare ? MjColors.eyeCareInk : MjColors.textSecondary;
+
+  Color get _titleColor =>
+      _eyeCare ? MjColors.eyeCareInk : MjColors.textPrimary;
+
+  void _haptic() {
+    final state = AppScope.maybeRead(context);
+    if (state != null) {
+      state.triggerHaptic();
+    } else {
+      HapticFeedback.lightImpact();
+    }
+  }
+
+  Future<void> _nudgeScale(int direction) async {
+    final state = AppScope.maybeRead(context);
+    if (state == null) return;
+    _haptic();
+    await state.nudgeReadingFontScale(direction);
+  }
+
+  Future<void> _toggleEyeCare() async {
+    final state = AppScope.maybeRead(context);
+    if (state == null) return;
+    _haptic();
+    await state.toggleEyeCareMode();
+  }
+
+  Future<void> _copyText(String text, String ok) async {
+    _haptic();
+    await Clipboard.setData(ClipboardData(text: text));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            ok,
+            style: const TextStyle(fontFamily: MjFont.sans, fontSize: 12.5),
+          ),
+          duration: const Duration(milliseconds: 1400),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+  }
+
+  Future<void> _copyThis() async {
+    final r = _report;
+    if (r == null) return;
+    await _copyText(composeSynthesisText(r), '已复制本篇结论');
+  }
+
+  Future<void> _copyAll() async {
+    final state = AppScope.read(context);
+    try {
+      final ziwei = generateChart(
+        widget.birth,
+        lunar: state.lunar,
+        now: DateTime.now(),
+        options: ChartOptions(leapMonth: state.leapPolicy),
+      );
+      BaziChart? bazi;
+      try {
+        bazi = BaziEngine.build(
+          widget.birth,
+          lunar: state.lunar,
+          now: DateTime.now(),
+        );
+      } catch (_) {
+        bazi = null;
+      }
+      final parts = <String>[];
+      for (final kind in SynthKind.values) {
+        parts.add(
+          composeSynthesisText(
+            buildSynthesis(kind: kind, ziwei: ziwei, bazi: bazi),
+          ),
+        );
+      }
+      await _copyText(parts.join('\n\n────────\n\n'), '已复制五问全部结论');
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('全部结论暂时无法整理：$e')),
+      );
+    }
+  }
+
+  void _openKind(SynthKind kind) {
+    if (kind == widget.kind) return;
+    _haptic();
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(
+        builder: (_) => SynthesisPage(kind: kind, birth: widget.birth),
+      ),
+    );
+  }
+
+  void _jump(String id) {
+    _haptic();
+    final ctx = _anchors[id]?.currentContext;
+    if (ctx == null) return;
+    Scrollable.ensureVisible(
+      ctx,
+      duration: MjMotion.panel,
+      alignment: 0.08,
+      curve: MjMotion.softOut,
+    );
+  }
+
+  Widget _anchorBar(SynthesisReport r) {
+    Widget chip(String label, VoidCallback onTap, {bool active = false}) {
+      return GestureDetector(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(MjRadius.pill),
+            border: Border.all(
+              color: active
+                  ? MjColors.goldLine.withValues(alpha: 0.55)
+                  : MjColors.goldLine.withValues(alpha: 0.2),
+            ),
+            color: active ? MjColors.goldBright.withValues(alpha: 0.14) : null,
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontFamily: MjFont.sans,
+              fontSize: 12,
+              fontWeight: active ? FontWeight.w600 : FontWeight.w400,
+              color: active ? MjColors.goldBright : MjColors.textSecondary,
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          '五问快捷切换',
+          style: TextStyle(
+            fontFamily: MjFont.sans,
+            fontSize: 12,
+            color: MjColors.textMuted,
+          ),
+        ),
+        const SizedBox(height: MjGrid.s2),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              for (final kind in SynthKind.values) ...[
+                chip(kind.label, () => _openKind(kind), active: kind == widget.kind),
+                const SizedBox(width: MjGrid.s2),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: MjGrid.s2),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              chip('总览', () => _jump('hero')),
+              const SizedBox(width: MjGrid.s2),
+              if (r.facets.isNotEmpty) ...[
+                chip('分数', () => _jump('facets')),
+                const SizedBox(width: MjGrid.s2),
+              ],
+              if (r.directions.isNotEmpty) ...[
+                chip('方位', () => _jump('atlas')),
+                const SizedBox(width: MjGrid.s2),
+              ],
+              if (r.chapters.isNotEmpty) ...[
+                chip('阶段', () => _jump('chapters')),
+                const SizedBox(width: MjGrid.s2),
+              ],
+              if (r.blocks.isNotEmpty) ...[
+                chip('段落', () => _jump('blocks')),
+                const SizedBox(width: MjGrid.s2),
+              ],
+              if (r.flags.isNotEmpty) ...[
+                chip('提醒', () => _jump('flags')),
+                const SizedBox(width: MjGrid.s2),
+              ],
+              chip('依据', () => _jump('basis')),
+            ],
+          ),
+        ),
+        const SizedBox(height: MjGrid.s3),
+        Wrap(
+          spacing: MjGrid.s2,
+          runSpacing: MjGrid.s2,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            TextButton.icon(
+              key: const ValueKey('synth-copy-this'),
+              onPressed: _copyThis,
+              icon: const Icon(Icons.copy_rounded, size: 15),
+              label: const Text('复制本篇'),
+              style: TextButton.styleFrom(foregroundColor: MjColors.goldBright),
+            ),
+            TextButton.icon(
+              key: const ValueKey('synth-copy-all'),
+              onPressed: _copyAll,
+              icon: const Icon(Icons.copy_all_rounded, size: 15),
+              label: const Text('复制全部结论'),
+              style: TextButton.styleFrom(foregroundColor: MjColors.goldBright),
+            ),
+            IconButton(
+              tooltip: '缩小字号',
+              onPressed: () => _nudgeScale(-1),
+              icon: Icon(Icons.text_decrease_rounded,
+                  size: 18, color: MjColors.textSecondary),
+            ),
+            Text(
+              '${(_scale * 100).round()}%',
+              style: TextStyle(
+                fontFamily: MjFont.sans,
+                fontSize: 11,
+                color: MjColors.textMuted,
+              ),
+            ),
+            IconButton(
+              tooltip: '放大字号',
+              onPressed: () => _nudgeScale(1),
+              icon: Icon(Icons.text_increase_rounded,
+                  size: 18, color: MjColors.textSecondary),
+            ),
+            IconButton(
+              tooltip: _eyeCare ? '关闭护眼' : '打开护眼',
+              onPressed: _toggleEyeCare,
+              icon: Icon(
+                Icons.menu_book_rounded,
+                size: 18,
+                color: _eyeCare ? MjColors.goldBright : MjColors.textSecondary,
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final r = _report;
+    final paper = _eyeCare ? MjColors.eyeCarePaper : null;
     return MjPageShell(
       title: widget.kind.label,
       subtitle: widget.kind.en,
@@ -92,37 +424,54 @@ class _SynthesisPageState extends State<SynthesisPage> {
                   ),
               ],
             )
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _hero(r),
-                const SizedBox(height: MjGrid.s6),
-                if (r.facets.isNotEmpty) ...[
-                  _facets(r.facets),
+          : ColoredBox(
+              color: paper ?? Colors.transparent,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _anchorBar(r),
+                  const SizedBox(height: MjGrid.s4),
+                  KeyedSubtree(key: _anchors['hero'], child: _hero(r)),
                   const SizedBox(height: MjGrid.s6),
-                ],
-                if (r.directions.isNotEmpty) ...[
-                  _atlasGrid(r),
+                  if (r.facets.isNotEmpty) ...[
+                    KeyedSubtree(key: _anchors['facets'], child: _facets(r.facets)),
+                    const SizedBox(height: MjGrid.s6),
+                  ],
+                  if (r.directions.isNotEmpty) ...[
+                    KeyedSubtree(key: _anchors['atlas'], child: _atlasGrid(r)),
+                    const SizedBox(height: MjGrid.s6),
+                  ],
+                  if (r.chapters.isNotEmpty) ...[
+                    KeyedSubtree(
+                      key: _anchors['chapters'],
+                      child: _chapters(r.chapters),
+                    ),
+                    const SizedBox(height: MjGrid.s6),
+                  ],
+                  if (r.blocks.isNotEmpty)
+                    KeyedSubtree(
+                      key: _anchors['blocks'],
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          for (final b in r.blocks) ...[
+                            _block(b),
+                            const SizedBox(height: MjGrid.s3),
+                          ],
+                        ],
+                      ),
+                    ),
+                  if (r.flags.isNotEmpty) ...[
+                    const SizedBox(height: MjGrid.s3),
+                    KeyedSubtree(key: _anchors['flags'], child: _flags(r.flags)),
+                  ],
                   const SizedBox(height: MjGrid.s6),
+                  KeyedSubtree(key: _anchors['basis'], child: _basis(r)),
+                  const SizedBox(height: MjGrid.s4),
+                  MjDisclaimer(r.caveat),
+                  const SizedBox(height: MjGrid.s8),
                 ],
-                if (r.chapters.isNotEmpty) ...[
-                  _chapters(r.chapters),
-                  const SizedBox(height: MjGrid.s6),
-                ],
-                for (final b in r.blocks) ...[
-                  _block(b),
-                  const SizedBox(height: MjGrid.s3),
-                ],
-                if (r.flags.isNotEmpty) ...[
-                  const SizedBox(height: MjGrid.s3),
-                  _flags(r.flags),
-                ],
-                const SizedBox(height: MjGrid.s6),
-                _basis(r),
-                const SizedBox(height: MjGrid.s4),
-                MjDisclaimer(r.caveat),
-                const SizedBox(height: MjGrid.s8),
-              ],
+              ),
             ),
     );
   }
@@ -147,9 +496,9 @@ class _SynthesisPageState extends State<SynthesisPage> {
             text: r.title,
             style: TextStyle(
               fontFamily: MjFont.serif,
-              fontSize: 30,
+              fontSize: 30 * _scale,
               height: 1.25,
-              color: MjColors.textPrimary,
+              color: _titleColor,
             ),
             children: const [],
           ),
@@ -159,7 +508,7 @@ class _SynthesisPageState extends State<SynthesisPage> {
           r.headline,
           style: TextStyle(
             fontFamily: MjFont.serif,
-            fontSize: 16,
+            fontSize: 16 * _scale,
             height: 1.5,
             color: MjColors.goldLine,
           ),
@@ -169,9 +518,9 @@ class _SynthesisPageState extends State<SynthesisPage> {
           r.summary,
           style: TextStyle(
             fontFamily: MjFont.sans,
-            fontSize: 13,
+            fontSize: 13 * _scale,
             height: 1.8,
-            color: MjColors.textSecondary,
+            color: _bodyColor,
           ),
         ),
         if (r.aside != null) ...[
@@ -191,7 +540,7 @@ class _SynthesisPageState extends State<SynthesisPage> {
               r.aside!,
               style: TextStyle(
                 fontFamily: MjFont.sans,
-                fontSize: 12,
+                fontSize: 12 * _scale,
                 height: 1.7,
                 color: MjColors.textMuted,
               ),
@@ -228,8 +577,8 @@ class _SynthesisPageState extends State<SynthesisPage> {
                         f.label,
                         style: TextStyle(
                           fontFamily: MjFont.serif,
-                          fontSize: 16,
-                          color: MjColors.textPrimary,
+                          fontSize: 16 * _scale,
+                          color: _titleColor,
                         ),
                       ),
                       const SizedBox(width: 6),
@@ -295,7 +644,7 @@ class _SynthesisPageState extends State<SynthesisPage> {
                       f.evidence,
                       style: TextStyle(
                         fontFamily: MjFont.sans,
-                        fontSize: 11,
+                        fontSize: 11 * _scale,
                         height: 1.6,
                         color: MjColors.textMuted,
                       ),
@@ -532,8 +881,8 @@ class _SynthesisPageState extends State<SynthesisPage> {
                           chapters[i].title,
                           style: TextStyle(
                             fontFamily: MjFont.serif,
-                            fontSize: 16,
-                            color: MjColors.textPrimary,
+                            fontSize: 16 * _scale,
+                            color: _titleColor,
                           ),
                         ),
                       ),
@@ -564,9 +913,9 @@ class _SynthesisPageState extends State<SynthesisPage> {
                     chapters[i].body,
                     style: TextStyle(
                       fontFamily: MjFont.sans,
-                      fontSize: 13,
+                      fontSize: 13 * _scale,
                       height: 1.85,
-                      color: MjColors.textSecondary,
+                      color: _bodyColor,
                     ),
                   ),
                   if (chapters[i].tags.isNotEmpty) ...[
@@ -619,7 +968,7 @@ class _SynthesisPageState extends State<SynthesisPage> {
             b.title,
             style: TextStyle(
               fontFamily: MjFont.serif,
-              fontSize: 14.5,
+              fontSize: 14.5 * _scale,
               color: MjColors.goldBright,
             ),
           ),
@@ -628,9 +977,9 @@ class _SynthesisPageState extends State<SynthesisPage> {
             b.body,
             style: TextStyle(
               fontFamily: MjFont.sans,
-              fontSize: 12.5,
+              fontSize: 12.5 * _scale,
               height: 1.85,
-              color: MjColors.textSecondary,
+              color: _bodyColor,
             ),
           ),
         ],
@@ -685,9 +1034,9 @@ class _SynthesisPageState extends State<SynthesisPage> {
                       f,
                       style: TextStyle(
                         fontFamily: MjFont.sans,
-                        fontSize: 12,
-                        height: 1.75,
-                        color: MjColors.textSecondary,
+                      fontSize: 12 * _scale,
+                      height: 1.75,
+                      color: _bodyColor,
                       ),
                     ),
                   ),
@@ -721,7 +1070,7 @@ class _SynthesisPageState extends State<SynthesisPage> {
               '· $b',
               style: TextStyle(
                 fontFamily: MjFont.sans,
-                fontSize: 10.5,
+                fontSize: 10.5 * _scale,
                 height: 1.7,
                 color: MjColors.textMuted,
               ),

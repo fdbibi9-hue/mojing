@@ -1,0 +1,13 @@
+[Unit]
+Description=SSH tunnel to data-node MySQL for faka-stack (172.18.0.1:13306 -> data node 127.0.0.1:3306)
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/bin/ssh -N -L 172.18.0.1:13306:127.0.0.1:3306 -i /root/.ssh/id_ed25519_data_node -o BatchMode=yes -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -o StrictHostKeyChecking=accept-new root@10.0.0.20
+Restart=always
+RestartSec=3
+MemoryMax=64M
+
+[Install]
+WantedBy=multi-user.target

@@ -17,7 +17,7 @@ const common_1 = require("@nestjs/common");
 const passport_1 = require("@nestjs/passport");
 const swagger_1 = require("@nestjs/swagger");
 const ai_interpret_dto_1 = require("./dto/ai-interpret.dto");
-const music_download_dto_1 = require("./dto/music-download.dto");
+const music_search_dto_1 = require("./dto/music-search.dto");
 const redeem_code_dto_1 = require("./dto/redeem-code.dto");
 const redemption_service_1 = require("./redemption.service");
 const invite_code_service_1 = require("./invite-code.service");
@@ -41,9 +41,12 @@ let RewardsController = class RewardsController {
         const result = await this.rewardsService.consume(Number(request.user.id), dto.mode, dto.requestId, dto.system || 'standard');
         return { ...result, authorized: true };
     }
-    async musicDownload(request, dto) {
-        const result = await this.rewardsService.consumeMusicDownload(Number(request.user.id), dto.songId, dto.songName, dto.artist, dto.requestId);
+    async musicSearch(request, dto) {
+        const result = await this.rewardsService.consumeMusicSearch(Number(request.user.id), dto?.keyword, dto?.requestId);
         return { ...result, authorized: true };
+    }
+    async musicSearchRefund(request, dto) {
+        return this.rewardsService.refundMusicSearch(Number(request.user.id), dto?.requestId, dto?.reason);
     }
     redeem(request, dto) {
         return this.redemptionService.redeem(Number(request.user.id), dto.code);
@@ -101,15 +104,23 @@ __decorate([
     __metadata("design:returntype", Promise)
 ], RewardsController.prototype, "aiInterpret", null);
 __decorate([
-    (0, common_1.Post)('music-download'),
+    (0, common_1.Post)('music-search'),
     (0, common_1.HttpCode)(common_1.HttpStatus.OK),
-    (0, swagger_1.ApiOkResponse)({ description: '100 积分下载一首歌曲，每天最多 1 首' }),
     __param(0, (0, common_1.Request)()),
     __param(1, (0, common_1.Body)()),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [Object, music_download_dto_1.MusicDownloadDto]),
+    __metadata("design:paramtypes", [Object, music_search_dto_1.MusicSearchDto]),
     __metadata("design:returntype", Promise)
-], RewardsController.prototype, "musicDownload", null);
+], RewardsController.prototype, "musicSearch", null);
+__decorate([
+    (0, common_1.Post)('music-search-refund'),
+    (0, common_1.HttpCode)(common_1.HttpStatus.OK),
+    __param(0, (0, common_1.Request)()),
+    __param(1, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, music_search_dto_1.MusicSearchDto]),
+    __metadata("design:returntype", Promise)
+], RewardsController.prototype, "musicSearchRefund", null);
 __decorate([
     (0, common_1.Post)('redeem'),
     (0, common_1.HttpCode)(common_1.HttpStatus.OK),

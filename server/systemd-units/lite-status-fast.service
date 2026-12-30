@@ -1,0 +1,17 @@
+[Unit]
+Description=Mojing read-only fast status for anonymous lite visitors
+After=network.target ziwei.service
+
+[Service]
+WorkingDirectory=/opt/ziwei/lite-status-fast
+ExecStart=/opt/node22/bin/node --max-old-space-size=64 /opt/ziwei/lite-status-fast/server.js
+Restart=always
+RestartSec=2
+MemoryMax=96M
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

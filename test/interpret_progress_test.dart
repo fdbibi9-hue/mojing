@@ -59,11 +59,12 @@ void main() {
     expect(bar.value, closeTo(0.42, 0.001));
   });
 
-  test('预计耗时区间文案：快速不超 40 秒、完整有冗余、出字后给区间', () {
-    expect(interpretEtaRangeText(full: false, etaSeconds: 40, elapsedSeconds: 0, chars: 0), '预计约 25–40 秒');
-    expect(interpretEtaRangeText(full: true, etaSeconds: 130, elapsedSeconds: 0, chars: 0), '预计约 1分30秒–2分10秒');
-    expect(interpretEtaRangeText(full: false, etaSeconds: 18, elapsedSeconds: 7, chars: 320), '预计还需约 12–24 秒');
-    expect(interpretEtaRangeText(full: false, etaSeconds: 20, elapsedSeconds: 34, chars: 200), contains('收尾'));
+  test('预计耗时区间文案：快速千字/完整五千字新口径、追问与续写阶段提示', () {
+    expect(interpretEtaRangeText(full: false, etaSeconds: 75, elapsedSeconds: 0, chars: 0), '预计约 45–95 秒');
+    expect(interpretEtaRangeText(full: true, etaSeconds: 260, elapsedSeconds: 0, chars: 0), '预计约 3分30秒–5分20秒');
+    expect(interpretEtaRangeText(full: false, etaSeconds: 75, elapsedSeconds: 0, chars: 0, followUp: true), '预计约 25–45 秒');
+    expect(interpretEtaRangeText(full: false, etaSeconds: 75, elapsedSeconds: 100, chars: 1100), contains('续写扩充篇幅'));
+    expect(interpretEtaRangeText(full: true, etaSeconds: 260, elapsedSeconds: 295, chars: 4800), contains('长篇续写收尾中'));
     expect(isRetryableAnswerText('【请稍候再试】1 分钟内使用请求已达 60 次上限，按规则进入 5 分钟保护冷却。冷却期间不会扣除任何积分，无需反复点击重试。'), isFalse);
   });
 }

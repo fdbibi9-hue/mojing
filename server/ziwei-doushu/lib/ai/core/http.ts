@@ -2,7 +2,7 @@
  * AI 解读内核 · 上游 HTTP 协议与请求构造（L0 协议层，纯函数为主）
  */
 import { ProxyAgent, fetch as proxyFetch } from 'undici';
-import { FAST_USER_DIRECTIVE, FULL_USER_DIRECTIVE } from './prompts';
+import { FAST_USER_DIRECTIVE, FULL_USER_DIRECTIVE, FOLLOWUP_USER_DIRECTIVE } from './prompts';
 import type { InterpretMode } from './config';
 
 export { proxyFetch };
@@ -68,7 +68,7 @@ function toAnthropicBody(model: string, messages: ChatMessage[], maxTokens: numb
   return { model, max_tokens: maxTokens, stream: true, messages: msgs, ...(systemText ? { system: systemText } : {}) };
 }
 
-function toGeminiBody(messages: ChatMessage[]) {
+function toGeminiBody(messages: ChatMessage[], maxTokens: number) {
   const systemText = messages
     .filter((m) => m.role === 'system')
     .map((m) => m.content)
@@ -76,7 +76,11 @@ function toGeminiBody(messages: ChatMessage[]) {
   const contents = messages
     .filter((m) => m.role !== 'system')
     .map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] }));
-  return { contents, ...(systemText ? { systemInstruction: { parts: [{ text: systemText }] } } : {}) };
+  return {
+    contents,
+    ...(systemText ? { systemInstruction: { parts: [{ text: systemText }] } } : {}),
+    generationConfig: { maxOutputTokens: maxTokens },
+  };
 }
 
 export type HttpSpec = {
@@ -100,7 +104,7 @@ export function buildUpstreamHttpSpec(
 
   const withDir: ChatMessage[] = messages.map((m) => ({ ...m }));
   if (withDirective) {
-    const directive = mode === 'fast' ? FAST_USER_DIRECTIVE : FULL_USER_DIRECTIVE;
+    const directive = mode === 'followup' ? FOLLOWUP_USER_DIRECTIVE : (mode === 'fast' ? FAST_USER_DIRECTIVE : FULL_USER_DIRECTIVE);
     let found = false;
     for (let i = withDir.length - 1; i >= 0; i--) {
       if (withDir[i].role === 'user') {
@@ -141,12 +145,12 @@ export function buildUpstreamHttpSpec(
     requestMessages = [...(sysAll[0] ? [{ role: 'system' as const, content: sysAll[0] }] : []), ...rest];
   }
 
-  const maxTokens = opts?.maxTokens ?? (mode === 'fast' ? 1400 : 8192);
+  const maxTokens = opts?.maxTokens ?? (mode === 'fast' ? 4096 : mode === 'full' ? 8192 : 4096);
   const payload: Record<string, unknown> = isGoogle
-    ? toGeminiBody(requestMessages)
+    ? toGeminiBody(requestMessages, maxTokens)
     : isAnthropic
       ? toAnthropicBody(model, requestMessages, maxTokens)
-      : { model, stream: true, ...(mode === 'fast' ? { max_tokens: maxTokens } : {}), messages: requestMessages };
+      : { model, stream: true, max_tokens: maxTokens, messages: requestMessages };
 
   return { url, headers, payload, isGoogle, isAnthropic };
 }

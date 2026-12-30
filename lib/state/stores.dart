@@ -226,6 +226,58 @@ class HistoryStore {
     final sp = await SharedPreferences.getInstance();
     await sp.remove(_keyOf(scope));
   }
+
+  /// 按 method + at 覆盖写回一条起课记录（用于置顶、改标签）。
+  static Future<void> updateEntry(
+    CastHistoryEntry entry, {
+    String scope = 'guest',
+  }) async {
+    final all = await load(scope: scope);
+    final key = entryKey(entry);
+    var found = false;
+    final next = <CastHistoryEntry>[];
+    for (final e in all) {
+      if (entryKey(e) == key) {
+        found = true;
+        next.add(entry);
+      } else {
+        next.add(e);
+      }
+    }
+    if (!found) return;
+    await _save(next, scope: scope);
+  }
+
+  /// 切换起课记录的置顶收藏。
+  static Future<void> togglePin(
+    CastHistoryEntry entry, {
+    String scope = 'guest',
+  }) async {
+    final all = await load(scope: scope);
+    final key = entryKey(entry);
+    for (final e in all) {
+      if (entryKey(e) == key) {
+        await updateEntry(e.copyWith(pinned: !e.pinned), scope: scope);
+        return;
+      }
+    }
+  }
+
+  /// 更新起课记录的自定义分组标签。
+  static Future<void> setTag(
+    CastHistoryEntry entry,
+    String tag, {
+    String scope = 'guest',
+  }) async {
+    final all = await load(scope: scope);
+    final key = entryKey(entry);
+    for (final e in all) {
+      if (entryKey(e) == key) {
+        await updateEntry(e.copyWith(tag: tag.trim()), scope: scope);
+        return;
+      }
+    }
+  }
 }
 
 /// 一条 AI 解读历史（本地保存，按账号分桶）。
@@ -238,6 +290,7 @@ class AiHistoryEntry {
     required this.text,
     required this.at,
     this.model,
+    this.pinned = false,
   });
 
   final String id;
@@ -256,6 +309,29 @@ class AiHistoryEntry {
   /// 用的模型（可选）
   final String? model;
 
+  /// 收藏星标。旧 JSON 没有该字段时视为 false。
+  final bool pinned;
+
+  AiHistoryEntry copyWith({
+    String? id,
+    String? method,
+    String? title,
+    String? mode,
+    String? text,
+    int? at,
+    String? model,
+    bool? pinned,
+  }) => AiHistoryEntry(
+    id: id ?? this.id,
+    method: method ?? this.method,
+    title: title ?? this.title,
+    mode: mode ?? this.mode,
+    text: text ?? this.text,
+    at: at ?? this.at,
+    model: model ?? this.model,
+    pinned: pinned ?? this.pinned,
+  );
+
   String get snippet {
     final t = text.replaceAll(RegExp(r'\s+'), ' ').trim();
     return t.length <= 64 ? t : '${t.substring(0, 64)}…';
@@ -269,6 +345,7 @@ class AiHistoryEntry {
     'text': text,
     'at': at,
     if (model != null) 'model': model,
+    if (pinned) 'pinned': true,
   };
 
   static AiHistoryEntry? tryParse(dynamic json) {
@@ -285,6 +362,7 @@ class AiHistoryEntry {
       text: text,
       at: (m['at'] as num?)?.toInt() ?? 0,
       model: m['model']?.toString(),
+      pinned: m['pinned'] == true,
     );
   }
 }
@@ -292,7 +370,7 @@ class AiHistoryEntry {
 /// AI 解读历史的本地仓库：跟起课历史同一个分桶口径（登录按 userId，未登录 guest）。
 class AiHistoryStore {
   static const String _key = 'mj.aiHistory';
-  static const int max = 30;
+  static const int max = 100;
   static const int _maxText = 12000;
 
   static String _keyOf(String scope) => '$_key.$scope';
@@ -356,5 +434,127 @@ class AiHistoryStore {
   static Future<void> clear({String scope = 'guest'}) async {
     final sp = await SharedPreferences.getInstance();
     await sp.remove(_keyOf(scope));
+  }
+
+  /// 切换一条解读历史的收藏星标。
+  static Future<void> togglePin(String id, {String scope = 'guest'}) async {
+    final all = await load(scope: scope);
+    var found = false;
+    final next = <AiHistoryEntry>[];
+    for (final e in all) {
+      if (e.id == id) {
+        found = true;
+        next.add(e.copyWith(pinned: !e.pinned));
+      } else {
+        next.add(e);
+      }
+    }
+    if (!found) return;
+    final sp = await SharedPreferences.getInstance();
+    await sp.setString(
+      _keyOf(scope),
+      jsonEncode([for (final x in next) x.toJson()]),
+    );
+  }
+}
+
+/// 术数目录「常用收藏」：只存本机，按收藏先后排列。
+class CatalogFavStore {
+  static const String _key = 'mj.catalogFavs';
+
+  static Future<List<String>> load() async {
+    try {
+      final sp = await SharedPreferences.getInstance();
+      return sp.getStringList(_key) ?? const [];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  static Future<List<String>> toggle(String id) async {
+    final cur = [...await load()];
+    if (!cur.remove(id)) cur.add(id);
+    try {
+      final sp = await SharedPreferences.getInstance();
+      await sp.setStringList(_key, cur);
+    } catch (_) {
+      // 测试或异常环境写不进去时仍返回内存结果，页面可继续展示
+    }
+    return cur;
+  }
+}
+
+/// 知识库最近阅读的一条。
+class KnowledgeRecentEntry {
+  const KnowledgeRecentEntry({
+    required this.id,
+    required this.kind,
+    required this.title,
+    this.subtitle = '',
+  });
+
+  /// system:<id> / dataset:<id> / book:<slug> / topic:<star>|<topicKey>
+  final String id;
+  final String kind;
+  final String title;
+  final String subtitle;
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'kind': kind,
+    'title': title,
+    if (subtitle.isNotEmpty) 'subtitle': subtitle,
+  };
+
+  static KnowledgeRecentEntry? tryParse(dynamic json) {
+    if (json is! Map) return null;
+    final id = '${json['id'] ?? ''}';
+    final title = '${json['title'] ?? ''}';
+    if (id.isEmpty || title.isEmpty) return null;
+    return KnowledgeRecentEntry(
+      id: id,
+      kind: '${json['kind'] ?? ''}',
+      title: title,
+      subtitle: '${json['subtitle'] ?? ''}',
+    );
+  }
+}
+
+/// 知识库最近阅读：最多保留 8 条，新的在前。
+class KnowledgeRecentStore {
+  static const String _key = 'mj.knowledgeRecent';
+  static const int max = 8;
+
+  static Future<List<KnowledgeRecentEntry>> load() async {
+    try {
+      final sp = await SharedPreferences.getInstance();
+      final raw = sp.getString(_key);
+      if (raw == null || raw.isEmpty) return const [];
+      final list = jsonDecode(raw);
+      if (list is! List) return const [];
+      return [
+        for (final e in list)
+          if (KnowledgeRecentEntry.tryParse(e) case final x?) x,
+      ];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  static Future<List<KnowledgeRecentEntry>> record(
+    KnowledgeRecentEntry entry,
+  ) async {
+    final cur = await load();
+    final next = [
+      entry,
+      ...cur.where((e) => e.id != entry.id),
+    ].take(max).toList();
+    try {
+      final sp = await SharedPreferences.getInstance();
+      await sp.setString(_key, jsonEncode([for (final e in next) e.toJson()]));
+    } catch (_) {
+      // 写失败不影响本次阅读
+    }
+    return next;
   }
 }

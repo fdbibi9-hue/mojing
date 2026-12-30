@@ -8,7 +8,7 @@ export {
   FULL_BUDGET_MS, FULL_FIRST_BYTE_CAP_MS, firstByteFor, firstByteMs, readList, timeoutMs, budgetProfile,
   type BudgetProfile, type InterpretMode,
 } from './core/config';
-export { FAST_MODE_NOTE, FAST_USER_DIRECTIVE, FULL_MODE_NOTE, FULL_USER_DIRECTIVE, VISION_FAST_NOTE } from './core/prompts';
+export { FAST_MODE_NOTE, FAST_USER_DIRECTIVE, FULL_MODE_NOTE, FULL_USER_DIRECTIVE, VISION_FAST_NOTE, VISION_FULL_NOTE, FOLLOWUP_MODE_NOTE, FOLLOWUP_USER_DIRECTIVE, buildContinueInstruction } from './core/prompts';
 export { RISK_RULES, createSafetyFilter, isBadUpstreamContent } from './core/safety';
 export {
   AI_PROXY_URL, MODEL_ID_SEP, aiDispatcher, enc, makeModelId, mergeSystemForCloudflare, parseModelId, proxyFetch, sse,

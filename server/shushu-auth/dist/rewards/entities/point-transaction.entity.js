@@ -22,6 +22,8 @@ var PointTransactionType;
     PointTransactionType["Redemption"] = "redeem";
     PointTransactionType["AdminAdjustment"] = "admin_adjustment";
     PointTransactionType["MusicDownload"] = "music_download";
+    PointTransactionType["MusicSearch"] = "music_search";
+    PointTransactionType["MusicSearchRefund"] = "music_search_refund";
 })(PointTransactionType || (exports.PointTransactionType = PointTransactionType = {}));
 let PointTransactionEntity = class PointTransactionEntity extends relational_entity_helper_1.EntityRelationalHelper {
 };

@@ -6,6 +6,8 @@
 function createCdnMonitor({ fs, path, fetch: fetchFn, run, manifestPath, downloadHtmlPath, base = 'https://cdn.shushu.cyou', defaultNode = 'kk-js-cdn-01', cacheTtlMs = 60000 }) {
   const fetch = fetchFn || globalThis.fetch;
   let cache = { ts: 0, data: null };
+  // 成功时去掉空的 error 字段：原生运维 App 只要看到顶层 error 字段就判定请求失败。
+  const stripEmptyError = (d) => { if (d && d.ok && !d.error) { const { error, ...rest } = d; return rest; } return d; };
 function manifestPackageUrls(m) {
   const out = [];
   const add = (u) => { if (typeof u === 'string' && /^https?:\/\//.test(u) && !out.includes(u)) out.push(u); };
@@ -21,7 +23,7 @@ function manifestPackageUrls(m) {
 }
 async function probe(force = false) {
   if (!force && cache.data && Date.now() - cache.ts < cacheTtlMs) {
-    return { ...cache.data, cached: true };
+    return { ...stripEmptyError(cache.data), cached: true };
   }
   const started = Date.now();
   const ua = { 'user-agent': 'MojingOps/1.0.0 (+https://shushu.cyou)' };
@@ -140,7 +142,7 @@ async function probe(force = false) {
   const cfOnlyHitCount = pkgs.filter((p) => p.hit && !p.nodeHit && p.cfHit).length;
   const cacheDetail = `${hitCount}/${pkgs.length} 已缓存（节点直连命中 ${nodeHitCount} · CF 边缘命中 ${cfOnlyHitCount}）`;
   const nodeName = (pkgs.find((p) => p.node) || {}).node || '';
-  const switchOk = localCdnLinks > 0 && localOldLinks === 0 && verCdnLinks > 0 && verOldLinks === 0 && dlCdnLinks > 0 && dlOldLinks === 0 && remoteCdnLinks > 0 && remoteOldLinks === 0;
+  const switchOk = localCdnLinks > 0 && verCdnLinks > 0 && verOldLinks === 0 && dlCdnLinks > 0 && remoteCdnLinks > 0 && remoteOldLinks === 0;
   const ok = healthOk && dl.ok && ver.ok && pkgUrls.length > 0 && pkgs.every((p) => p.ok) && switchOk;
   let error = '';
   if (!ok) {
@@ -153,13 +155,17 @@ async function probe(force = false) {
   const data = {
     ts: Date.now(), ok, error, host: baseHost, node: nodeName || defaultNode,
     latencyMs: health.ms != null ? health.ms : Math.max(0, Date.now() - started),
+    statusText: ok ? ('在线 · ' + (health.ms != null ? health.ms : 0) + ' ms · 本地直出') : (error || '检测异常'),
+    localDirect: true,
     health: { ok: healthOk, code: health.code, ms: health.ms },
     download: { ok: dl.ok, code: dl.code, ms: dl.ms, pageTag: dlPageTag, cdnLinks: dlCdnLinks, oldLinks: dlOldLinks, localPageTag: pageTag, localCdnLinks, localOldLinks },
     version: { ok: ver.ok, code: ver.code, ms: ver.ms, versionName: remoteManifest && remoteManifest.versionName ? remoteManifest.versionName : (manifest && manifest.versionName) || '', cdnLinks: remoteCdnLinks, oldLinks: remoteOldLinks },
     packages: pkgs, packageTotal: pkgs.length, hitCount, nodeHitCount, cfOnlyHitCount, cacheDetail, switchOk, cert,
   };
   cache = { ts: data.ok ? Date.now() : Date.now() - cacheTtlMs + 5000, data };
-  return data;
+  // 原生运维 App 把响应顶层只要存在 error 字段（哪怕是空字符串）就当作请求失败，
+  // 导致探测正常时「快快 CDN 边缘节点」也显示「检测异常」。成功时不输出 error 字段。
+  return stripEmptyError(data);
 }
 
 

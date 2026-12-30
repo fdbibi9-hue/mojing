@@ -169,7 +169,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(state.history, isEmpty);
     expect(await HistoryStore.load(scope: 'guest'), isEmpty);
-    expect(find.text('还没有排盘记录。排一张盘就会自动记在这里。'), findsOneWidget);
+    expect(find.text('还没有排盘记录'), findsOneWidget);
     expect(opened, 0);
   });
 }

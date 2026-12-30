@@ -1,8 +1,9 @@
+import { fullInterpretBlockedResponse } from '@/lib/ai/full-interpret-gate';
 /**
  * AI 解读薄控制器（分层架构 L4）
  */
 import { CITY_COORDS, parseDT, type ShushuInput } from '@/lib/shushu/core';
-import { guardAiPoints } from '@/lib/api/points-guard';
+import { withDeferredAiPoints } from '@/lib/api/points-settle';
 import { forbiddenModelResponse, isModelAllowedForGroups, resolveModelAccess } from '@/lib/ai/model-access';
 import { isTextModelAllowed } from '@/lib/ai/model-policy';
 import { errorSseStream, sanitizeMessages } from '@/lib/ai/upstream';
@@ -35,15 +36,19 @@ export async function POST(req: Request): Promise<Response> {
   if (guard) return guard;
   let body: { input?: ShushuInput; messages?: { role: string; content: string }[]; model?: string; mode?: string };
   try { body = await req.json(); } catch { return errorSseStream('请求体不是合法 JSON'); }
-  const fast = body.mode === 'fast';
+  const followUp = (body as { followUp?: boolean }).followUp === true || body.mode === 'followup';
+  const fast = !followUp && body.mode === 'fast';
   const input = body.input;
   if (!input) return errorSseStream('缺少卜卦输入');
 
   const rateBlock = aiRateGuardResponse();
   if (rateBlock) return rateBlock;
 
-  const pointsBlocked = await guardAiPoints(req, fast ? 'quick' : 'full', 'standard');
-  if (pointsBlocked) return pointsBlocked;
+  if (!fast && !followUp) {
+    const blocked = await fullInterpretBlockedResponse('buqua');
+    if (blocked) return blocked;
+  }
+  return withDeferredAiPoints(req, (fast || followUp) ? 'quick' : 'full', 'standard', async () => {
   const access = await resolveModelAccess(req);
   const groups = access.groups;
   const preferred = (body.model || '').trim();
@@ -73,9 +78,10 @@ export async function POST(req: Request): Promise<Response> {
   }
 
   return runTextInterpretation({
-    mode: fast ? 'fast' : 'full', groups, preferred, systemPrompt: PROMPT,
-    factsBlocks: [`【盘面事实】\n${result.facts}`], question: String(input.question || '').trim(), history,
+    mode: fast ? 'fast' : 'full', followUp, groups, preferred: followUp ? (isTextModelAllowed(preferred) ? preferred : '') : preferred, systemPrompt: PROMPT,
+    factsBlocks: [`【盘面事实】\n${result.facts}`], question: followUp ? '' : String(input.question || '').trim(), history,
     defaultFastQuestion: '请解这一卦的基础要点', defaultFullQuestion: '请完整解这一卦',
     metaExtra: { shushu: { method: 'ziwei-buqua', title: result.localResult.title } },
+  });
   });
 }

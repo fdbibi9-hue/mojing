@@ -1,21 +1,21 @@
-/// 底部五栏液态玻璃导航（Apple Liquid Glass 悬浮胶囊）。
+/// 底部五栏导航（悬浮胶囊）。
 ///
 /// - 固定 5 个，顺序不可变：主页 → 术数 → 知识库 → 综合 → 我的
-/// - 悬浮在页面与沉浸光场之上，背景实时模糊、折射、带焦散高光
-/// - 点击 / 按住左右拖动都跟手；拖动时水滴沿移动方向轻微拉长并压扁，
-///   松手按最近栏位立即切页，不回弹
+/// - 半透明纸面 + 细高光描边，无实时 BackdropFilter
+/// - 点击 / 按住左右拖动都跟手；松手按最近栏位立即切页，不回弹
+/// - 胶囊指示器只跟随当前栏位做轻量过渡，不依赖 PageController
 /// - 只在主界面出现；不被内容、音乐播放器或其它浮层挡住
 library;
 
 import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../app_flavor.dart';
 import '../design/tokens.dart';
-import '../state/perf.dart';
-import 'liquid_glass.dart';
+import 'page_shell.dart' show resolveEffectiveGlassFx;
 
 /// 五个主入口（顺序锁死，不要调整）。
 enum MjTab {
@@ -36,12 +36,10 @@ class MjBottomNav extends StatefulWidget {
   const MjBottomNav({
     super.key,
     required this.current,
-    required this.controller,
     required this.onSelected,
   });
 
   final int current;
-  final PageController controller;
   final ValueChanged<int> onSelected;
 
   @override
@@ -79,18 +77,32 @@ class _MjBottomNavState extends State<MjBottomNav>
   }
 
   @override
+  void didUpdateWidget(covariant MjBottomNav oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.current != widget.current && !_dragging) {
+      _animateTo(widget.current.toDouble());
+    }
+  }
+
+  @override
   void dispose() {
     _settle.dispose();
     super.dispose();
   }
 
-  double _controllerProgress() {
-    final c = widget.controller;
-    if (c.hasClients && c.position.haveDimensions) {
-      final p = c.page;
-      if (p != null) return p;
+  void _animateTo(double target) {
+    final from = _visualProgress();
+    if ((from - target).abs() < 0.01) {
+      _dragProgress = target;
+      return;
     }
-    return widget.current.toDouble();
+    setState(() {
+      _settling = true;
+      _settleFrom = from;
+      _settleTo = target;
+      _stretch = 0;
+    });
+    _settle.forward(from: 0);
   }
 
   double _visualProgress() {
@@ -99,7 +111,7 @@ class _MjBottomNavState extends State<MjBottomNav>
       final t = Curves.easeOutCubic.transform(_settle.value);
       return _settleFrom + (_settleTo - _settleFrom) * t;
     }
-    return _controllerProgress();
+    return widget.current.toDouble();
   }
 
   void _onStart(DragStartDetails d, double itemW) {
@@ -155,152 +167,163 @@ class _MjBottomNavState extends State<MjBottomNav>
     HapticFeedback.lightImpact();
     if (target != widget.current) {
       widget.onSelected(target);
-    } else {
-      // 已回到当前页，但拖动偏移需要收回当前栏位
-      if ((from - target).abs() > 0.02) {
-        widget.onSelected(target);
-      }
+    } else if ((from - target).abs() > 0.02) {
+      widget.onSelected(target);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.of(context).viewPadding.bottom;
-    final perf = MjPerfScope.of(context);
     final bottomPad = math.max(10.0, bottomInset + 4.0);
+    final light = MjColors.isLight;
 
     return Padding(
       padding: EdgeInsets.fromLTRB(12, 0, 12, bottomPad),
-      child: MjGlassPanel(
-        radius: 34,
-        padding: const EdgeInsets.all(6),
-        child: SizedBox(
-          height: 58,
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final itemW = constraints.maxWidth / MjTab.values.length;
-              return GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onHorizontalDragStart: (d) => _onStart(d, itemW),
-                onHorizontalDragUpdate: (d) => _onUpdate(d, itemW),
-                onHorizontalDragEnd: _onEnd,
-                child: AnimatedBuilder(
-                  animation: widget.controller,
-                  builder: (context, _) {
-                    final progress = _visualProgress().clamp(0.0, 4.0);
-                    final stretch = _dragging ? _stretch : 0.0;
-                    final pillW = itemW - 4 + 7 * stretch;
-                    final pillL = progress * itemW + 2 - 3.5 * stretch;
-                    final pillT = 2 + 1.2 * stretch;
-                    final pillB = 2 + 1.2 * stretch;
-                    return Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        Positioned(
-                          left: pillL,
-                          top: pillT,
-                          bottom: pillB,
-                          width: pillW,
-                          child: _ActivePill(
-                            strength: perf.glassFxEnabled
-                                ? (0.55 + 0.45 * perf.effectiveStrength)
-                                : 0.35,
-                            live: perf.animationsEnabled,
+      child: Builder(
+        builder: (context) {
+          final fx = resolveEffectiveGlassFx(context);
+          final gColors = MjGlassFxThemeColors.of(MjColors.style);
+          final fxOff = fx.blurSigma <= 0.5 && fx.highlight <= 0.01;
+          final blur = fxOff ? 0.0 : (fx.blurSigma * 0.85).clamp(0.0, fx.blurSigma);
+          final shadowAlpha = fxOff
+              ? 0.0
+              : (fx.floatShadow * (light ? 0.22 : 0.42)).clamp(0.0, 0.42);
+          final borderAlpha = fxOff
+              ? 0.18
+              : (0.16 + fx.highlight * 0.34).clamp(0.10, 0.55);
+
+          final inner = AnimatedContainer(
+            duration: MjMotion.panel,
+            curve: MjMotion.appleEase,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(34),
+              color: gColors.surfaceBase.withValues(
+                alpha: fxOff ? fx.bgOpacity : (fx.bgOpacity + 0.08).clamp(0.42, 0.96),
+              ),
+              border: Border.all(
+                color: gColors.edgeHighlight.withValues(alpha: borderAlpha),
+                width: 0.9,
+              ),
+            ),
+            child: Padding(
+          padding: const EdgeInsets.all(6),
+          child: SizedBox(
+            height: 58,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final itemW = constraints.maxWidth / MjTab.values.length;
+                return GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onHorizontalDragStart: (d) => _onStart(d, itemW),
+                  onHorizontalDragUpdate: (d) => _onUpdate(d, itemW),
+                  onHorizontalDragEnd: _onEnd,
+                  child: Builder(
+                    builder: (context) {
+                      final progress = _visualProgress().clamp(0.0, 4.0);
+                      final stretch = _dragging ? _stretch : 0.0;
+                      final pillW = itemW - 4 + 7 * stretch;
+                      final pillL = progress * itemW + 2 - 3.5 * stretch;
+                      final pillT = 2 + 1.2 * stretch;
+                      final pillB = 2 + 1.2 * stretch;
+                      return Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          Positioned(
+                            left: pillL,
+                            top: pillT,
+                            bottom: pillB,
+                            width: pillW,
+                            child: const _ActivePill(),
                           ),
-                        ),
-                        Row(
-                          children: [
-                            for (var i = 0; i < MjTab.values.length; i++)
-                              Expanded(
-                                child: _NavItem(
-                                  tab: MjTab.values[i],
-                                  activeT:
-                                      (1.0 - (progress - i).abs()).clamp(0.0, 1.0),
-                                  selected: widget.current == i && !_dragging,
-                                  onTap: () {
-                                    HapticFeedback.selectionClick();
-                                    widget.onSelected(i);
-                                  },
+                          Row(
+                            children: [
+                              for (var i = 0; i < MjTab.values.length; i++)
+                                Expanded(
+                                  child: _NavItem(
+                                    tab: MjTab.values[i],
+                                    activeT: (1.0 - (progress - i).abs())
+                                        .clamp(0.0, 1.0),
+                                    selected:
+                                        widget.current == i && !_dragging,
+                                    onTap: () {
+                                      HapticFeedback.selectionClick();
+                                      widget.onSelected(i);
+                                    },
+                                  ),
                                 ),
-                              ),
-                          ],
-                        ),
-                      ],
-                    );
-                  },
-                ),
-              );
-            },
+                            ],
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+                );
+              },
+            ),
           ),
         ),
+          );
+
+          return RepaintBoundary(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(34),
+                boxShadow: (kNoEffectsBuild || shadowAlpha <= 0.005)
+                    ? null
+                    : [
+                        BoxShadow(
+                          color: gColors.shadow.withValues(alpha: shadowAlpha),
+                          blurRadius: 18,
+                          offset: const Offset(0, 8),
+                          spreadRadius: -6,
+                        ),
+                      ],
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(34),
+                child: (!kNoEffectsBuild && blur > 0.5)
+                    ? BackdropFilter(
+                        filter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
+                        child: inner,
+                      )
+                    : inner,
+              ),
+            ),
+          );
+        },
       ),
     );
   }
 }
 
 class _ActivePill extends StatelessWidget {
-  const _ActivePill({required this.strength, required this.live});
-
-  final double strength;
-  final bool live;
+  const _ActivePill();
 
   @override
   Widget build(BuildContext context) {
-    return ClipPath(
-      clipper: ShapeBorderClipper(
-        shape: RoundedSuperellipseBorder(
-          borderRadius: BorderRadius.circular(29),
+    final light = MjColors.isLight;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(29),
+        color: light
+            ? MjColors.goldBright.withValues(alpha: 0.10)
+            : MjColors.goldBright.withValues(alpha: 0.16),
+        border: Border.all(
+          color: MjColors.goldBright.withValues(alpha: light ? 0.28 : 0.42),
+          width: 0.8,
         ),
-        textDirection: TextDirection.ltr,
-      ),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: MjColors.isLight
-                ? const [
-                    Color(0xFFFFFFFF),
-                    Color(0xFFF8F9F9),
-                    Color(0xFFEEF1F2),
-                  ]
-                : const [
-                    Color(0x38FFF5E0),
-                    Color(0x1FE4C47F),
-                    Color(0x0CFFFFFF),
-                  ],
-            stops: const [0.0, 0.45, 1.0],
-          ),
-          boxShadow: kNoEffectsBuild
-              ? null
-              : [
-                  BoxShadow(
-                    color: MjColors.isLight
-                        ? const Color(0x1A000000)
-                        : const Color(0x33E4C47F),
-                    blurRadius: 18,
-                    offset: const Offset(0, 4),
-                  ),
-                  BoxShadow(
-                    color: MjColors.isLight
-                        ? const Color(0x10000000)
-                        : const Color(0x22000000),
-                    blurRadius: 10,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
-        ),
-        child: CustomPaint(
-          painter: MjGlassSpecularPainter(
-            radius: 29,
-            strength: 0.82 * strength,
-            dispersion: 0.55,
-            tint: MjColors.goldBright,
-            live: live,
-            repaint: MjLiquidClock.frame,
-          ),
-          child: const SizedBox.expand(),
-        ),
+        boxShadow: kNoEffectsBuild
+            ? null
+            : [
+                BoxShadow(
+                  color: light
+                      ? Colors.black.withValues(alpha: 0.08)
+                      : MjColors.goldBright.withValues(alpha: 0.18),
+                  blurRadius: 12,
+                  offset: const Offset(0, 3),
+                ),
+              ],
       ),
     );
   }

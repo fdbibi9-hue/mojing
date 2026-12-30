@@ -36,8 +36,8 @@ Future<void> _pump(WidgetTester tester, Widget page) async {
 void main() {
   testWidgets('知识库总入口：390 宽不溢出', (tester) async {
     await _pump(tester, const KnowledgePage());
-    expect(find.text('术数总库。'), findsOneWidget);
-    expect(find.text('紫微专题'), findsWidgets);
+    expect(find.text('知识库'), findsOneWidget);
+    expect(find.text('紫微星曜'), findsWidgets);
   });
 
   testWidgets('紫微专题详情：原文对照与内链', (tester) async {
@@ -112,5 +112,12 @@ void main() {
     );
     expect(find.text('紫微斗数命盘'), findsOneWidget);
     expect(find.text('本命'), findsOneWidget);
+    expect(find.text('复制盘面'), findsOneWidget);
+
+    await tester.tap(find.text('命宫').first);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.byKey(const ValueKey('ziwei-palace-insight')), findsOneWidget);
+    expect(find.text('三方四正'), findsOneWidget);
   });
 }

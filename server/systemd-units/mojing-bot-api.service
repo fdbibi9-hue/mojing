@@ -1,0 +1,15 @@
+[Unit]
+Description=Mojing QQ Bot API (internal)
+After=network.target shushu-db-tunnel.service
+Wants=shushu-db-tunnel.service
+
+[Service]
+Type=simple
+EnvironmentFile=/etc/mojing-bot.env
+ExecStart=/opt/node22/bin/node /opt/mojing-bot/server.js
+Restart=always
+RestartSec=3
+User=root
+
+[Install]
+WantedBy=multi-user.target

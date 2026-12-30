@@ -341,7 +341,7 @@ export default function ReadingChat({
     let watchdog: number | null = null;
     const armWatchdog = () => {
       if (watchdog) window.clearTimeout(watchdog);
-      watchdog = window.setTimeout(() => { timedOut = true; ctrl.abort(); }, mode === 'fast' ? 70000 : 240000);
+      watchdog = window.setTimeout(() => { timedOut = true; ctrl.abort(); }, mode === 'fast' ? 170000 : 580000);
     };
     armWatchdog();
 
@@ -349,7 +349,7 @@ export default function ReadingChat({
       const res = await fetch(api, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...(await authHeadersAsync()) },
-        body: JSON.stringify({ input, messages: nextMsgs, model, mode, refsText }),
+        body: JSON.stringify({ input, messages: nextMsgs, model, mode, refsText, followUp: nextMsgs.some((m) => m.role === 'assistant' && m.content.trim().length > 0) }),
         signal: ctrl.signal,
       });
       if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
@@ -626,7 +626,7 @@ export default function ReadingChat({
         {msgs.length === 0 && !text && (
           <div style={{ fontSize: 12.5, color: 'var(--tx-3)', lineHeight: 1.9 }}>
             盘已排好。可以直接问一个具体问题，也可以让我做一次解读。
-            <span style={{ color: 'var(--tx-2)' }}>快速只讲基础要点、约 20–40 秒；{allowFull ? '完整结合古籍与资料、约 1.5～2 分钟' : '该盘暂无数据参考，完整解读未开放'}；本地规则断网也能出结果。</span>
+            <span style={{ color: 'var(--tx-2)' }}>快速不少于 1000 字、约 1～1.5 分钟；{allowFull ? '完整不少于 5000 字、约 4～6 分钟（不足自动续写）' : '该盘暂无数据参考，完整解读未开放'}；支持输出完成后继续在下方追问。</span>
             {quick.length > 0 && (
               <div className="ds-press flex flex-wrap gap-2 mt-3">
                 {quick.map((k, i) => quickChip(k, i))}

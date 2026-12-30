@@ -2,7 +2,7 @@
 
 /**
  * 积分扣费客户端：
- * - 联网：直接走认证服务，服务端按当前设置计价（紫微基础价上浮 30%、合盘基础价上浮 95%、邮箱验证 9 折）。
+ * - 联网：直接走认证服务，服务端按当前设置计价（含术数倍数与邮箱验证折扣）。
  * - 离线：先扣本地缓存余额，并把 requestId / mode / system 排进队列；
  *   恢复联网后由 AuthProvider 自动补扣，服务端用同一个 requestId 幂等。
  * - 本地排盘 / 本地解读 / AI 快速 / AI 完整共用同一套入口。
@@ -25,20 +25,20 @@ import {
 export const REWARDS_CACHE_KEY = 'zwRewardsSummary';
 export const PENDING_PREFIX = 'zwPendingCharges:';
 
-const BASE_DEFAULT: RewardPricing = { chart: 5, local: 1, quick: 10, full: 30 };
+const BASE_DEFAULT: RewardPricing = { chart: 0, local: 0, quick: 10, full: 30 };
 const SUMMARY_DEFAULT: RewardsSummary = {
   balance: 0,
   todayCheckedIn: false,
   pricing: BASE_DEFAULT,
-  ziweiPricing: { chart: 6.5, local: 1.3, quick: 13, full: 39 },
-  hemingPricing: { chart: 9.75, local: 1.95, quick: 19.5, full: 58.5 },
+  ziweiPricing: BASE_DEFAULT,
+  hemingPricing: BASE_DEFAULT,
   basePricing: BASE_DEFAULT,
   discountRate: 0.9,
-  ziweiSurcharge: 1.3,
-  hemingSurcharge: 1.95,
+  ziweiSurcharge: 1,
+  hemingSurcharge: 1,
   emailVerified: false,
-  checkinPoints: 50,
-  referralBonus: 100,
+  checkinPoints: 10,
+  referralBonus: 10,
 };
 
 function canStore(): boolean {
@@ -206,7 +206,7 @@ export async function chargePoints(
     const list = pendingCharges();
     list.push({ requestId, mode, system, localCost: cost, createdAt: Date.now() });
     saveQueue(list);
-    toast(`离线已扣 ${formatPoints(cost)} 分，联网后自动同步。`, 'info');
+    if (cost > 0) toast(`离线已扣 ${formatPoints(cost)} 分，联网后自动同步。`, 'info');
     return { ok: true, offline: true, cost, balance: next };
   }
 
@@ -244,7 +244,7 @@ export async function chargePoints(
     const list = pendingCharges();
     list.push({ requestId, mode, system, localCost: cost, createdAt: Date.now() });
     saveQueue(list);
-    toast(`网络不稳定，已先扣 ${formatPoints(cost)} 分，恢复后自动同步。`, 'info');
+    if (cost > 0) toast(`网络不稳定，已先扣 ${formatPoints(cost)} 分，恢复后自动同步。`, 'info');
     return { ok: true, offline: true, cost, balance: next };
   }
 }

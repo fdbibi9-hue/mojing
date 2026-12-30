@@ -9,6 +9,7 @@
 library;
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import '../music/player_controller.dart';
@@ -16,6 +17,8 @@ import '../music/player_controller.dart';
 import '../design/tokens.dart';
 import '../core/api_config.dart';
 import '../remote/music_api.dart';
+import '../state/remote_config.dart';
+import '../widgets/remote_announcements.dart';
 import '../state/app_state.dart';
 import '../widgets/page_shell.dart';
 import '../widgets/states.dart';
@@ -38,6 +41,8 @@ class _MusicPageState extends State<MusicPage> {
   bool _searching = false;
   bool _loading = false;
   String? _error;
+
+  MusicSong? get _nowPlaying => _player.current ?? _current;
 
   void _seekStart(double v) {
     _player.previewPosition(Duration(milliseconds: v.round()));
@@ -65,31 +70,84 @@ class _MusicPageState extends State<MusicPage> {
   void initState() {
     super.initState();
     _player.addListener(_onPlayerChanged);
+    RemoteConfigService.instance.addListener(_onPlayerChanged);
   }
 
   @override
   void dispose() {
     _player.removeListener(_onPlayerChanged);
+    RemoteConfigService.instance.removeListener(_onPlayerChanged);
     _kw.dispose();
     super.dispose();
+  }
+
+  String _apiMessage(MjApiException e, String fallback) {
+    try {
+      final decoded = jsonDecode(e.body);
+      if (decoded is Map) {
+        final msg = decoded['message'] ?? decoded['error'];
+        if (msg != null && '$msg'.trim().isNotEmpty) return '$msg';
+      }
+    } catch (_) {}
+    return fallback;
+  }
+
+  Future<void> _syncBalance(num? balance) async {
+    final state = AppScope.maybeRead(context);
+    if (state == null) return;
+    if (balance != null) {
+      await state.applyPointsBalance(balance.toDouble());
+    }
+    unawaited(state.refreshUser());
   }
 
   Future<void> _search() async {
     final q = _kw.text.trim();
     if (q.isEmpty) return;
+    final state = AppScope.maybeRead(context);
+    if (state == null || !state.isLoggedIn) {
+      setState(() {
+        _error = "请先登录后再搜索音乐（每次搜索消耗 ${RemoteConfigService.instance.config.musicSearchPoints} 积分）";
+      });
+      return;
+    }
     setState(() {
       _searching = true;
       _error = null;
     });
     try {
-      final list = await _api.search(q);
+      final result = await _api.searchWithMeta(q);
+      if (!mounted) return;
+      await _syncBalance(result.balance);
+      if (!mounted) return;
       setState(() {
-        _results = list;
+        _results = result.songs;
+        _searching = false;
+      });
+    } on MjApiException catch (e) {
+      if (!mounted) return;
+      if (e.statusCode == 402) {
+        try {
+          final decoded = jsonDecode(e.body);
+          if (decoded is Map && decoded['balance'] is num) {
+            await _syncBalance((decoded['balance'] as num).toDouble());
+          }
+        } catch (_) {}
+      }
+      if (!mounted) return;
+      setState(() {
+        _error = switch (e.statusCode) {
+          401 => "请先登录后再搜索音乐（每次搜索消耗 ${RemoteConfigService.instance.config.musicSearchPoints} 积分）",
+          402 => "积分不足，搜索音乐需消耗 ${RemoteConfigService.instance.config.musicSearchPoints} 积分",
+          502 => '搜索暂时不可用，请稍后重试',
+          _ => _apiMessage(e, '搜索失败，请稍后重试'),
+        };
         _searching = false;
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() {
-        _error = '搜索失败：$e';
+        _error = '搜索失败，请稍后重试';
         _searching = false;
       });
     }
@@ -130,27 +188,29 @@ class _MusicPageState extends State<MusicPage> {
   Widget build(BuildContext context) {
     return MjPageShell(
       title: '音乐',
-      subtitle: '服务器流式 · 不占包体',
-      bottom: _current == null ? null : _playerBar(),
+      subtitle: '在线试听 · 不占包体',
+      bottom: _nowPlaying == null ? null : _playerBar(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (_error != null) MjNotice(text: _error!, tone: MjNoticeTone.warn),
 
-          // 积分说明：在线搜索与试听免费；下载按首计费（价格取服务端规则）
-          Builder(builder: (ctx) {
-            final r = AppScope.of(ctx).rewards;
-            final cost = r == null
-                ? '100'
-                : r.musicDownloadCost.round().toString();
-            final limit = r?.musicDownloadDailyLimit ?? 1;
-            final today = r?.musicDownloadsToday ?? 0;
-            return MjNotice(
-              text: '在线搜索与播放不消耗积分；下载音乐 $cost 积分/首'
-                  '（每日最多 $limit 首，今日已下载 $today 首）。',
-              tone: MjNoticeTone.info,
-            );
-          }),
+          const MjRemoteAnnouncements(placement: 'music'),
+          _defaultTrackCard(),
+          const SizedBox(height: MjGrid.s4),
+
+          ListenableBuilder(
+            listenable: RemoteConfigService.instance,
+            builder: (context, _) {
+              final cfg = RemoteConfigService.instance.config;
+              return MjReminderBanner(
+                title: cfg.musicReminderTitle,
+                text: cfg.musicReminderText,
+                icon: Icons.music_note_rounded,
+              );
+            },
+          ),
+          const SizedBox(height: MjGrid.s4),
 
           // 搜索
           Row(
@@ -196,7 +256,7 @@ class _MusicPageState extends State<MusicPage> {
           else if (_results.isEmpty)
             const MjEmptyView(
               message: '搜一首听听',
-              hint: '音乐由服务器代理播放，不随安装包分发',
+              hint: '登录后可搜索并在线试听，音乐不随安装包分发',
             )
           else
             for (final s in _results)
@@ -262,7 +322,7 @@ class _MusicPageState extends State<MusicPage> {
 
           const SizedBox(height: MjGrid.s6),
           const MjDisclaimer(
-            '音频经服务器代理转发（320k mp3），不在安装包内。'
+            '音频在线试听（320k mp3），不在安装包内。'
             '播放地址为短时签名地址，过期需重新获取。',
           ),
           const SizedBox(height: MjGrid.s8),
@@ -271,8 +331,73 @@ class _MusicPageState extends State<MusicPage> {
     );
   }
 
+  Widget _defaultTrackCard() {
+    final playingDefault = _player.isDefaultTrack && _player.playing;
+    final pausedDefault = _player.isDefaultTrack && !_player.playing;
+    final status = _player.loading && (_player.current == null || _player.isDefaultTrack)
+        ? '正在准备默认背景曲'
+        : playingDefault
+            ? '正在播放'
+            : pausedDefault
+                ? (_player.userPaused ? '已按你的选择暂停' : '已暂停')
+                : _player.current == null
+                    ? '开屏后自动播放，不消耗搜索积分'
+                    : '当前在播其他曲目，默认曲可随时切回';
+    return MjPaperCard(
+      padding: const EdgeInsets.all(MjGrid.s4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '默认背景曲',
+            style: TextStyle(
+              fontFamily: MjFont.sans,
+              fontSize: MjFont.tiny,
+              letterSpacing: 1.6,
+              color: MjColors.goldBright.withValues(alpha: 0.78),
+            ),
+          ),
+          const SizedBox(height: MjGrid.s1),
+          Text(
+            RemoteConfigService.instance.config.defaultTrackName,
+            style: TextStyle(
+              fontFamily: MjFont.serif,
+              fontSize: 22,
+              color: MjColors.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            status,
+            style: TextStyle(
+              fontFamily: MjFont.sans,
+              fontSize: MjFont.caption,
+              color: MjColors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: MjGrid.s3),
+          Row(
+            children: [
+              MjPillButton(
+                label: playingDefault ? '暂停' : '播放默认曲',
+                onPressed: () async {
+                  if (_player.isDefaultTrack) {
+                    await _player.toggle();
+                  } else {
+                    await _player.playDefaultTrack();
+                  }
+                  if (mounted) setState(() {});
+                },
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _playerBar() {
-    final song = _current!;
+    final song = _nowPlaying!;
     final maxValue = _dur.inMilliseconds <= 0
         ? 1.0
         : _dur.inMilliseconds.toDouble();

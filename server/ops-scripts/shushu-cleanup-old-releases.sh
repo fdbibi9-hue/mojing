@@ -56,14 +56,17 @@ if [ "${#KEEP[@]}" -eq 0 ]; then
   exit 1
 fi
 
-# 当前版本至少要在 public 或 download/files 中存在一份，否则不执行删除
+# 当前版本至少要有一份可用：本地 public / download/files，或 CDN 节点（三机分流后当前包只存于快快云）
 for name in "${KEEP[@]}"; do
   found=0
   for dir in "$PUB" "$DL"; do
     [ -f "$dir/$name" ] && found=1
   done
+  if [ "$found" -eq 0 ] && curl -fsSI -m 15 --retry 2 "https://cdn.shushu.cyou/files/$name" >/dev/null 2>&1; then
+    found=1
+  fi
   if [ "$found" -eq 0 ]; then
-    log "ERROR: current package missing: $name; abort"
+    log "ERROR: current package missing: $name (local and cdn); abort"
     exit 1
   fi
 done

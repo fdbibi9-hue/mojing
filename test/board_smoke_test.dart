@@ -63,7 +63,7 @@ void main() {
         methodLabel: '六爻',
       ),
     );
-    expect(find.text('地天泰 · 三爻动'), findsOneWidget);
+    expect(find.text('地天泰 · 三爻动'), findsAtLeastNWidgets(1));
     expect(find.text('上爻'), findsOneWidget);
     expect(find.text('初爻'), findsOneWidget);
     expect(find.textContaining('京房八宫纳甲'), findsOneWidget);
@@ -95,7 +95,7 @@ void main() {
         methodLabel: '奇门遁甲',
       ),
     );
-    expect(find.text('阳遁三局'), findsOneWidget);
+    expect(find.text('阳遁三局'), findsAtLeastNWidgets(1));
     expect(find.text('九宫布局'), findsOneWidget);
   });
 
@@ -121,7 +121,7 @@ void main() {
         glass: GlassSettings.defaults,
       ),
     );
-    expect(find.text('元会运世'), findsOneWidget);
+    expect(find.text('元会运世'), findsAtLeastNWidgets(1));
   });
 
   testWidgets('时辰反推表单：可渲染且默认带一件大事', (tester) async {

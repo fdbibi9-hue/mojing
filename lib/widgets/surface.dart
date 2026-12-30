@@ -1,24 +1,18 @@
-/// 墨荆基础组件：沉浸光场 / 液态玻璃卡片 / 液态胶囊按钮。
+/// 墨荆核心共享组件：沉浸光场 / 纸面卡片 / 胶囊按钮 / 节标题 / 提醒条。
 ///
-/// 视觉底层委派给 `liquid_glass.dart`，本文件只保留全应用统一的组件 API。
-/// - 卡片：超椭圆圆角、实时背景模糊、暖墨玻璃、水滴镜面高光、色散棱边与焦散
-/// - 按钮：液态金玻璃主按钮 / 透明玻璃次按钮，按压回弹 + 震动 + 手指光斑
-/// - 光场：深墨底 + 五层游动柔光 + 手指触发的暖金光晕
+/// 全部色彩统一引用 `MjColors`，严格零硬编码色值与零实时 BackdropFilter。
 library;
-
-import 'dart:math' as math;
-import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../app_flavor.dart';
 import '../design/tokens.dart';
 import '../state/perf.dart';
+import 'ink_paper.dart';
 import 'liquid_glass.dart';
 
 /// 页面底层沉浸光场（全应用统一入口）。
-///
-/// [glass] 为 true 时在光场之上再铺一层全页毛玻璃底膜（二级页面统一使用）。
 class MjAmbientBackdrop extends StatelessWidget {
   const MjAmbientBackdrop({
     super.key,
@@ -44,12 +38,12 @@ class MjAmbientBackdrop extends StatelessWidget {
   }
 }
 
-/// 玻璃卡片（清透款）：80% 页面内容使用，克制无色、只留光影。
+/// 内容卡片：温润宣纸 / 深墨浮纸面 + 1px 发丝线边框，零模糊开销。
 class MjPaperCard extends StatelessWidget {
   const MjPaperCard({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.all(MjGrid.s6),
+    this.padding = const EdgeInsets.all(MjGrid.s5),
     this.onTap,
     this.radius = MjRadius.outer,
   });
@@ -60,20 +54,20 @@ class MjPaperCard extends StatelessWidget {
   final double radius;
 
   @override
-  Widget build(BuildContext context) => MjGlassPanel(
+  Widget build(BuildContext context) => MjInkPaper(
         padding: padding,
-        radius: radius,
         onTap: onTap,
+        radius: radius,
         child: child,
       );
 }
 
-/// 液态玻璃核心数据卡（20% 重点卡）：内部叠一层淡彩光晕。
+/// 重点卡片：同心外圆角 24 + 柔和阴影 + 可选色韵提示，零 BackdropFilter。
 class MjGlassCard extends StatelessWidget {
-  MjGlassCard({
+  const MjGlassCard({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.all(MjGrid.s6),
+    this.padding = const EdgeInsets.all(MjGrid.s5),
     this.onTap,
     this.radius = MjRadius.outer,
     this.tint,
@@ -86,17 +80,20 @@ class MjGlassCard extends StatelessWidget {
   final Color? tint;
 
   @override
-  Widget build(BuildContext context) => MjGlassPanel(
-        padding: padding,
-        radius: radius,
-        onTap: onTap,
-        tint: tint ?? MjColors.glowGold,
-        tinted: true,
-        child: child,
-      );
+  Widget build(BuildContext context) {
+    return MjGlassPanel(
+      padding: padding,
+      onTap: onTap,
+      radius: radius,
+      tint: tint,
+      tinted: tint != null,
+      blur: false,
+      child: child,
+    );
+  }
 }
 
-/// 液态胶囊按钮：主按钮为金色液态玻璃，次按钮为清透玻璃。
+/// 简约大气的胶囊按钮：主按钮（鎏金/徽墨实心）与次按钮（素纸细边）。
 class MjPillButton extends StatelessWidget {
   const MjPillButton({
     super.key,
@@ -109,20 +106,20 @@ class MjPillButton extends StatelessWidget {
 
   final String label;
   final VoidCallback? onPressed;
-
-  /// true = 金色液态玻璃主按钮；false = 清透玻璃次按钮
   final bool filled;
   final IconData? icon;
   final bool expand;
 
   @override
-  Widget build(BuildContext context) => _MjLiquidButton(
-        label: label,
-        onPressed: onPressed,
-        filled: filled,
-        icon: icon,
-        expand: expand,
-      );
+  Widget build(BuildContext context) {
+    return _MjLiquidButton(
+      label: label,
+      onPressed: onPressed,
+      filled: filled,
+      icon: icon,
+      expand: expand,
+    );
+  }
 }
 
 class _MjLiquidButton extends StatefulWidget {
@@ -146,40 +143,6 @@ class _MjLiquidButton extends StatefulWidget {
 
 class _MjLiquidButtonState extends State<_MjLiquidButton> {
   bool _pressed = false;
-  final ValueNotifier<Offset?> _pointer = ValueNotifier<Offset?>(null);
-  late final Listenable _repaint =
-      Listenable.merge([MjLiquidClock.frame, _pointer]);
-
-  @override
-  void dispose() {
-    _pointer.dispose();
-    super.dispose();
-  }
-
-  void _point(Offset global) {
-    final box = context.findRenderObject() as RenderBox?;
-    if (box == null || !box.hasSize || box.size.width <= 0) return;
-    final l = box.globalToLocal(global);
-    _pointer.value = Offset(
-      (l.dx / box.size.width).clamp(0.0, 1.0),
-      (l.dy / box.size.height).clamp(0.0, 1.0),
-    );
-  }
-
-  void _down(PointerDownEvent e) {
-    if (widget.onPressed == null) return;
-    _point(e.position);
-    setState(() => _pressed = true);
-  }
-
-  void _move(PointerMoveEvent e) {
-    if (!_pressed) return;
-    _point(e.position);
-  }
-
-  void _up(PointerEvent e) {
-    if (_pressed) setState(() => _pressed = false);
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -187,66 +150,56 @@ class _MjLiquidButtonState extends State<_MjLiquidButton> {
     final enabled = widget.onPressed != null;
     final primary = widget.filled;
     final light = MjColors.isLight;
-    final fx = perf.glassFxEnabled ? perf.effectiveStrength : 0.0;
-    final faceAlpha = perf.glassFaceAlpha;
 
     final Color fg;
     if (!enabled) {
       fg = primary
-          ? MjColors.textOnGold.withValues(alpha: 0.42)
-          : MjColors.textMuted.withValues(alpha: 0.65);
+          ? MjColors.textOnGold.withValues(alpha: 0.45)
+          : MjColors.textMuted.withValues(alpha: 0.6);
     } else {
       fg = primary ? MjColors.textOnGold : MjColors.goldBright;
     }
 
-    final LinearGradient gradient;
+    final BoxDecoration deco;
     if (primary) {
-      gradient = LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: light
-            ? (enabled
-                ? const [
-                    Color(0xFF30363D),
-                    Color(0xFF1B1F24),
-                    Color(0xFF101316),
-                  ]
-                : const [
-                    Color(0x999DA3A9),
-                    Color(0x99838990),
-                  ])
-            : (enabled
-                ? const [
-                    Color(0xEFFFF3D8),
-                    Color(0xEBF0D296),
-                    Color(0xD9C79750),
-                  ]
-                : const [
-                    Color(0x6688775A),
-                    Color(0x66705E44),
-                  ]),
-        stops: enabled ? const [0.0, 0.48, 1.0] : null,
+      deco = BoxDecoration(
+        borderRadius: BorderRadius.circular(MjRadius.pill),
+        gradient: enabled
+            ? LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  MjColors.btnPrimaryTop,
+                  MjColors.btnPrimaryMid,
+                  MjColors.btnPrimaryBottom,
+                ],
+                stops: const [0.0, 0.5, 1.0],
+              )
+            : null,
+        color: enabled ? null : MjColors.goldLine.withValues(alpha: 0.35),
+        boxShadow: enabled && perf.shadowsEnabled && !kNoEffectsBuild
+            ? [
+                BoxShadow(
+                  color: light
+                      ? MjColors.cardShadow
+                      : MjColors.goldBright.withValues(alpha: 0.16),
+                  blurRadius: 16,
+                  offset: const Offset(0, 6),
+                  spreadRadius: -4,
+                ),
+              ]
+            : null,
       );
     } else {
-      gradient = LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: light
-            ? [
-                const Color(0xFFFDFEFE).withValues(alpha: enabled ? 0.98 : 0.58),
-                const Color(0xFFF7F9F9).withValues(alpha: enabled ? 0.94 : 0.55),
-                const Color(0xFFEDF0F1).withValues(alpha: enabled ? 0.90 : 0.52),
-              ]
-            : [
-                Colors.white.withValues(alpha: enabled ? 0.12 : 0.04),
-                const Color(0xFF17110C).withValues(
-                  alpha: (faceAlpha - 0.10).clamp(0.20, 0.70),
-                ),
-                const Color(0xFF0A0705).withValues(
-                  alpha: (faceAlpha + 0.08).clamp(0.25, 0.82),
-                ),
-              ],
-        stops: const [0.0, 0.42, 1.0],
+      deco = BoxDecoration(
+        borderRadius: BorderRadius.circular(MjRadius.pill),
+        color: enabled
+            ? MjColors.btnSecondaryFace
+            : MjColors.surfaceSubtle.withValues(alpha: 0.6),
+        border: Border.all(
+          color: enabled ? MjColors.hairlineStrong : MjColors.hairline,
+          width: 1,
+        ),
       );
     }
 
@@ -260,7 +213,7 @@ class _MjLiquidButtonState extends State<_MjLiquidButton> {
         fontSize: MjFont.body,
         height: 1.2,
         fontWeight: FontWeight.w600,
-        letterSpacing: 0.5,
+        letterSpacing: 0.4,
         color: fg,
       ),
     );
@@ -270,7 +223,7 @@ class _MjLiquidButtonState extends State<_MjLiquidButton> {
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         if (widget.icon != null) ...[
-          Icon(widget.icon, size: 18, color: fg),
+          Icon(widget.icon, size: 17, color: fg),
           const SizedBox(width: MjGrid.s2),
         ],
         if (widget.expand)
@@ -280,209 +233,122 @@ class _MjLiquidButtonState extends State<_MjLiquidButton> {
       ],
     );
 
-    final face = Stack(
-      alignment: Alignment.center,
-      children: [
-        Positioned.fill(
-          child: DecoratedBox(
-            decoration: ShapeDecoration(
-              shape: const StadiumBorder(),
-              gradient: gradient,
-            ),
-          ),
-        ),
-        if (primary && enabled)
-          Positioned.fill(
-            child: DecoratedBox(
-              decoration: ShapeDecoration(
-                shape: const StadiumBorder(),
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    Colors.white.withValues(alpha: light ? 0.16 : 0.20),
-                    Colors.transparent,
-                    light
-                        ? Colors.white.withValues(alpha: 0.05)
-                        : const Color(0x33FFF3D8),
-                  ],
-                  stops: const [0.0, 0.42, 1.0],
-                ),
-              ),
-            ),
-          ),
-        Positioned.fill(
-          child: IgnorePointer(
-            child: CustomPaint(
-              painter: MjGlassSpecularPainter(
-                radius: 25,
-                strength: primary ? math.max(fx, 0.68) : fx,
-                dispersion: perf.glass.dispersion,
-                tint: primary
-                    ? (light ? const Color(0xFF1B1F24) : const Color(0xFFE4C47F))
-                    : MjColors.goldLine,
-                live: perf.animationsEnabled,
-                pointer: _pointer,
-                press: _pressed ? 1.0 : 0.0,
-                repaint: _repaint,
-              ),
-              child: const SizedBox.expand(),
-            ),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              minHeight: 30,
-              maxWidth: widget.expand
-                  ? double.infinity
-                  : (MediaQuery.sizeOf(context).width - 96).clamp(100.0, 520.0),
-            ),
-            child: row,
-          ),
-        ),
-      ],
-    );
-
-    Widget clipped = ClipPath(
-      clipper: ShapeBorderClipper(
-        shape: const StadiumBorder(),
-        textDirection: TextDirection.ltr,
-      ),
-      child: perf.blurEnabled
-          ? BackdropFilter(
-              filter: ui.ImageFilter.blur(
-                sigmaX: perf.blurSigma * 0.85,
-                sigmaY: perf.blurSigma * 0.85,
-              ),
-              child: face,
-            )
-          : face,
-    );
-
-    final shadows = perf.shadowsEnabled
-        ? (light
-            ? [
-                BoxShadow(
-                  color: Colors.black.withValues(
-                    alpha: primary ? (enabled ? 0.16 : 0.06) : 0.10,
-                  ),
-                  blurRadius: primary ? 18 : 14,
-                  offset: const Offset(0, 6),
-                  spreadRadius: primary ? -4 : -3,
-                ),
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.08),
-                  blurRadius: 10,
-                  offset: const Offset(0, 3),
-                ),
-              ]
-            : [
-                BoxShadow(
-                  color: primary
-                      ? const Color(0xFFE4C47F)
-                          .withValues(alpha: enabled ? 0.24 : 0.08)
-                      : Colors.black.withValues(alpha: 0.34),
-                  blurRadius: primary ? 24 : 18,
-                  offset: const Offset(0, 9),
-                  spreadRadius: primary ? -4 : -3,
-                ),
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.26),
-                  blurRadius: 14,
-                  offset: const Offset(0, 4),
-                ),
-              ])
-        : null;
-
-    Widget button = DecoratedBox(
-      decoration: ShapeDecoration(
-        shape: const StadiumBorder(),
-        shadows: shadows,
-      ),
-      child: clipped,
-    );
-
-    if (perf.pressScaleEnabled && perf.animationsEnabled) {
-      button = AnimatedScale(
-        scale: _pressed ? perf.pressScale : 1.0,
-        duration: const Duration(milliseconds: 130),
-        curve: Curves.easeOutBack,
-        child: button,
-      );
-    }
-
-    return Semantics(
-      button: true,
-      enabled: enabled,
-      label: widget.label,
-      child: Listener(
-        behavior: HitTestBehavior.deferToChild,
-        onPointerDown: _down,
-        onPointerMove: _move,
-        onPointerUp: _up,
-        onPointerCancel: _up,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
+    Widget btn = DecoratedBox(
+      decoration: deco,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(MjRadius.pill),
+          splashColor: (primary ? MjColors.textOnGold : MjColors.goldBright)
+              .withValues(alpha: 0.12),
+          highlightColor: Colors.transparent,
+          onHighlightChanged: (h) {
+            if (_pressed != h) setState(() => _pressed = h);
+          },
           onTap: enabled
               ? () {
                   HapticFeedback.lightImpact();
                   widget.onPressed?.call();
                 }
               : null,
-          child: widget.expand
-              ? SizedBox(width: double.infinity, child: button)
-              : button,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: MjGrid.s6,
+                vertical: 12,
+              ),
+              child: row,
+            ),
+          ),
+        ),
+      ),
+    );
+
+    if (perf.pressScaleEnabled && perf.animationsEnabled) {
+      btn = AnimatedScale(
+        scale: _pressed ? MjMotion.pressScale : 1.0,
+        duration: MjMotion.micro,
+        curve: MjMotion.softOut,
+        child: btn,
+      );
+    }
+
+    if (widget.expand) {
+      return SizedBox(width: double.infinity, child: btn);
+    }
+    return btn;
+  }
+}
+
+/// 复制 / 轻操作胶囊。
+class MjCopyCapsule extends StatelessWidget {
+  const MjCopyCapsule({
+    super.key,
+    required this.label,
+    required this.onTap,
+  });
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return MjPressable(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(MjRadius.pill),
+          color: MjColors.surfaceSubtle,
+          border: Border.all(color: MjColors.hairline, width: 1),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.copy_rounded, size: 13, color: MjColors.goldBright),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: TextStyle(
+                fontFamily: MjFont.sans,
+                fontSize: MjFont.caption - 1,
+                fontWeight: FontWeight.w500,
+                color: MjColors.textPrimary,
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-/// 发丝分隔线：暖金渐隐，像纸面上一根被光扫过的细线。
+/// 1px 东方发丝分隔线。
 class MjHairLine extends StatelessWidget {
-  const MjHairLine({super.key, this.vertical = false, this.opacity = 0.2});
+  const MjHairLine({super.key, this.vertical = false, this.opacity = 0.24});
 
   final bool vertical;
   final double opacity;
 
   @override
   Widget build(BuildContext context) {
-    final a = opacity.clamp(0.0, 1.0);
+    final c = MjColors.goldLine.withValues(alpha: opacity);
     if (vertical) {
-      return Container(
+      return SizedBox(
         width: 1,
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              MjColors.goldLine.withValues(alpha: a * 0.2),
-              MjColors.goldLine.withValues(alpha: a),
-              MjColors.goldLine.withValues(alpha: a * 0.2),
-            ],
-          ),
-        ),
+        child: DecoratedBox(decoration: BoxDecoration(color: c)),
       );
     }
-    return Container(
+    return SizedBox(
       height: 1,
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            MjColors.goldLine.withValues(alpha: a * 0.7),
-            MjColors.goldLine.withValues(alpha: a * 0.25),
-            MjColors.goldLine.withValues(alpha: 0.0),
-          ],
-          stops: const [0.0, 0.45, 1.0],
-        ),
-      ),
+      width: double.infinity,
+      child: DecoratedBox(decoration: BoxDecoration(color: c)),
     );
   }
 }
 
-/// 区块标题：编号（小玻璃胶囊） + 衬线标题 + 延伸发丝线。
+/// 简约大气的章节标题行（序号 + 衬线主标题 + 细金线留白 + 可选右侧操作）。
 class MjSectionTitle extends StatelessWidget {
   const MjSectionTitle({
     super.key,
@@ -497,59 +363,138 @@ class MjSectionTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final bounded = constraints.hasBoundedWidth;
-        return Row(
-          mainAxisSize: bounded ? MainAxisSize.max : MainAxisSize.min,
-          children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(MjRadius.pill),
-                color: MjColors.isLight
-                    ? MjColors.goldLine.withValues(alpha: 0.10)
-                    : const Color(0x14FFF1D9),
-                border: Border.all(
-                  color: MjColors.isLight
-                      ? MjColors.goldLine.withValues(alpha: 0.35)
-                      : const Color(0x40F5E7C8),
-                  width: 0.8,
-                ),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: MjGrid.s3),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(MjRadius.pill),
+              color: MjColors.goldBright.withValues(
+                alpha: MjColors.isLight ? 0.08 : 0.14,
               ),
-              child: Text(
-                index,
-                style: TextStyle(
-                  fontFamily: MjFont.sans,
-                  fontSize: MjFont.tiny,
-                  color: MjColors.goldBright,
-                  letterSpacing: 1.2,
-                  fontFeatures: MjFont.tabularNums,
-                ),
+              border: Border.all(
+                color: MjColors.goldLine.withValues(alpha: 0.35),
+                width: 0.8,
               ),
             ),
-            const SizedBox(width: MjGrid.s3),
-            Text(
+            child: Text(
+              index,
+              style: TextStyle(
+                fontFamily: MjFont.mono,
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 0.8,
+                color: MjColors.goldBright,
+                fontFeatures: MjFont.tabularNums,
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Flexible(
+            child: Text(
               title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontFamily: MjFont.serif,
-                fontSize: MjFont.h,
+                fontSize: 20,
+                height: 1.25,
+                letterSpacing: 0.5,
+                fontWeight: FontWeight.w500,
                 color: MjColors.textPrimary,
-                height: MjFont.lineTitle,
               ),
             ),
-            if (bounded) ...[
-              const SizedBox(width: MjGrid.s4),
-              const Expanded(child: MjHairLine()),
-            ],
-            if (trailing != null) ...[
-              if (!bounded) const SizedBox(width: MjGrid.s3),
-              if (bounded) const SizedBox(width: MjGrid.s3),
-              trailing!,
-            ],
+          ),
+          if (trailing != null) ...[
+            const SizedBox(width: MjGrid.s2),
+            trailing!,
           ],
-        );
-      },
+        ],
+      ),
+    );
+  }
+}
+
+/// 统一必要提醒横幅：不打扰但清晰醒目（积分消耗、免责参考、登录引导、风险警示）。
+class MjReminderBanner extends StatelessWidget {
+  const MjReminderBanner({
+    super.key,
+    required this.text,
+    this.title,
+    this.icon = Icons.info_outline_rounded,
+    this.tone,
+    this.actionLabel,
+    this.onAction,
+  });
+
+  final String text;
+  final String? title;
+  final IconData icon;
+  final Color? tone;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = tone ?? MjColors.amber;
+    return MjInkPaper(
+      radius: MjRadius.inner,
+      tint: accent,
+      highlight: false,
+      padding: const EdgeInsets.symmetric(
+        horizontal: MjGrid.s4,
+        vertical: MjGrid.s3,
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Icon(icon, size: 16, color: accent),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (title != null) ...[
+                  Text(
+                    title!,
+                    style: TextStyle(
+                      fontFamily: MjFont.sans,
+                      fontSize: MjFont.caption,
+                      fontWeight: FontWeight.w600,
+                      color: MjColors.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                ],
+                Text(
+                  text,
+                  style: TextStyle(
+                    fontFamily: MjFont.sans,
+                    fontSize: MjFont.caption,
+                    height: 1.55,
+                    color: MjColors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (actionLabel != null && onAction != null) ...[
+            const SizedBox(width: MjGrid.s2),
+            MjInkCapsule(
+              label: actionLabel!,
+              active: true,
+              onTap: onAction,
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

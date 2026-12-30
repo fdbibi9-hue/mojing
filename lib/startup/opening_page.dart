@@ -234,16 +234,16 @@ class _OpeningPageState extends State<OpeningPage>
                                 begin: Alignment.topLeft,
                                 end: Alignment.bottomRight,
                                 colors: MjColors.isLight
-                                    ? const [
-                                        Color(0xFF111316),
-                                        Color(0xFF2A3036),
-                                        Color(0xFF4D545C),
-                                        Color(0xFF111316),
+                                    ? [
+                                        MjColors.textPrimary,
+                                        MjColors.textSecondary,
+                                        MjColors.amber,
+                                        MjColors.textPrimary,
                                       ]
                                     : [
                                         MjColors.liquidPearl,
                                         MjColors.goldBright,
-                                        const Color(0xFFC79E58),
+                                        MjColors.goldLine,
                                         MjColors.liquidPearl,
                                       ],
                                 stops: [0.0, 0.36, 0.68, 1.0],

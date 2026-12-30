@@ -45,8 +45,8 @@ void main() {
     expect((await AiHistoryStore.load(scope: 'u1')).length, 1);
   });
 
-  test('AI 历史：最多 30 条，超出丢最老的', () async {
-    for (var i = 0; i < 35; i++) {
+  test('AI 历史：最多 100 条，超出丢最老的', () async {
+    for (var i = 0; i < 105; i++) {
       await AiHistoryStore.add(
         method: 'ziwei', title: '第 $i 条', mode: 'quick', text: '正文 $i', scope: 'cap');
     }

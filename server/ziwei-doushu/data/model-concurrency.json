@@ -1,0 +1,8 @@
+{
+  "enabled": true,
+  "maxConcurrentPerModel": 1,
+  "waitTimeoutMs": 90000,
+  "leaseTtlMs": 720000,
+  "skipCooledManual": true,
+  "waivePaidOnCooledFallback": true
+}

@@ -32,7 +32,7 @@ const PORT = Number(process.env.OPS_PORT || (CFG && CFG.port) || 32190);
 // 运维后台：服务只绑定内网 IP（config.json bindHost），由 nginx 映射域名 https://shushu.cyou/ops/ 反代。
 const HOST = String(process.env.OPS_BIND_HOST || (CFG && CFG.bindHost) || '127.0.0.1');
 const SITE_PORT = Number((CFG && CFG.sitePort) || 3000);
-const PUBLIC_IP = String((CFG && CFG.publicIp) || '118.31.4.13');
+const PUBLIC_IP = String((CFG && CFG.publicIp) || '127.0.0.1');
 const DASH = path.join(__dirname, 'dashboard.html');
 
 // 发卡数据库已迁到内网数据节点，通过 SSH 隧道 172.18.0.1:13307 访问。
@@ -117,8 +117,23 @@ function roCached(key, ttlMs, fn) {
 const apiOverviewC = () => roCached('overview', 15000, apiOverview);
 const apiBaotaC = () => roCached('baota', 120000, apiBaota);
 const apiPublicCheckC = () => roCached('public-check', 120000, apiPublicCheck);
-const apiReleaseC = () => roCached('release', 120000, apiRelease);
-const apiReleaseCheckC = () => roCached('release-check', 120000, apiReleaseCheck);
+// 发布清单改为「清单文件 mtime/size 变化即失效」：原先 SWR 只在有请求时才后台刷新，
+// 发布新版本后第一次打开运维 App 仍会拿到启动预热时缓存的旧版本（如 v2.4.5）。
+const RELEASE_MANIFEST_PATH = '/opt/ziwei/ziwei-doushu/public/app-version.json';
+let releaseManifestSig = null;
+async function releaseManifestChanged() {
+  let sig = 'missing';
+  try { const st = await fs.promises.stat(RELEASE_MANIFEST_PATH); sig = `${st.mtimeMs}:${st.size}:${st.ino}`; } catch { /* ignore */ }
+  try {
+    const st2 = await fs.promises.stat(path.join('/opt/ziwei/ziwei-doushu/public', 'download', 'files', 'app-version.json'));
+    sig += `|${st2.mtimeMs}:${st2.size}`;
+  } catch { /* ignore */ }
+  if (releaseManifestSig === null) { releaseManifestSig = sig; return false; }
+  if (sig !== releaseManifestSig) { releaseManifestSig = sig; return true; }
+  return false;
+}
+const apiReleaseC = async () => { if (await releaseManifestChanged()) { RO_CACHE.delete('release'); RO_CACHE.delete('release-check'); } return roCached('release', 120000, apiRelease); };
+const apiReleaseCheckC = async () => { if (await releaseManifestChanged()) { RO_CACHE.delete('release'); RO_CACHE.delete('release-check'); } return roCached('release-check', 120000, apiReleaseCheck); };
 const apiTimersC = () => roCached('timers', 120000, apiTimers);
 const apiBackupsC = () => roCached('backups', 300000, apiBackups);
 const apiNetInfoC = () => roCached('net-info', 120000, apiNetInfo);
@@ -348,6 +363,10 @@ setTimeout(() => { void autoPayTick(); }, 4000);
 setInterval(() => { void autoPayTick(); }, 10000);
 
 // ── 发卡优惠券：直接读写信箱库 acg_coupon ──
+const createOpsV110Ext = require('./lib/ops_v110_ext');
+const createOpsV111Cluster = require('./lib/ops_v111_cluster');
+const createOpsV132Remote = require('./lib/ops_v132_remote');
+const getOpsV132Remote = () => (global.__opsV132Remote || (global.__opsV132Remote = createOpsV132Remote({ run, writeFileAtomic, configSnapshot, apiBlocklist })));
 const fakaCoupons = require('./faka_coupons')({ run });
 
 // 登录失败限速
@@ -428,10 +447,10 @@ function aiKey() {
   return aiKeyCache;
 }
 
-// ── 零测活承诺（2026-12-24 分层重构）────────────────────────────────
-// 本面板已彻底删除所有向模型上游发送 ping / chat 测试请求的旧探测函数。
-// 面板只读取主站本机回环 /api/runtime-health 暴露的进程内存快照（临时冷却层、60次/分钟限流计数），
-// 该接口只读内存，绝不触发任何模型推理请求。
+// ── 测活策略（2026-12-27 v2.7.0）────────────────────────────────
+// 后台与启动流程仍然零测活：绝不自动、批量或定时向上游发送探测。
+// 仅当运维在面板点击「测活」时，POST /api/model-pool/probe 才对指定模型做一次轻量探测。
+// 面板日常仍读取主站本机回环 /api/runtime-health 的进程内存快照（冷却层、限流计数）。
 // ── 二级入口：所有 API 清单（名字 + 来源 + 模型，不含 key）────────
 function readAllSources() {
   const txt = readEnvText();
@@ -450,13 +469,16 @@ const MODEL_SCORES_FILE = '/opt/ziwei/ziwei-doushu/data/model-scores.json';
 const TEXT_ORDER = [
   { no: '00', ids: [], dynamic: true },
   { no: '01', ids: ['kimi-k3.1-pro|antdigital', 'qwen4-max|antdigital', 'minimax-m4|antdigital', 'glm-5.4|antdigital'] },
-  { no: '02', ids: ['claude-opus-4-5|speed4', 'claude-sonnet-4-5|speed4', 'claude-haiku-5-5|xxs'] },
-  { no: '03', ids: ['抗截断-gemini-4-neon|77625', 'gemini-3.8-flash|gemini', 'gemini-3.6-flash|gemini', 'gemini-3.5-flash-lite|gemini'] },
+  { no: '02', ids: ['claude-opus-4-5|speed4', 'claude-sonnet-4-5|speed4', 'claude-haiku-5-5|xxs', 'deepseek-v4.1-flash|speed4', 'gemini-3-flash|speed4', 'gemini-2.5-pro|speed4', 'gemini-3.1-pro|speed4', 'deepseek-v4.1-flash-1214|xxs', 'glm-5.3-flash|xxs', 'gpt-6-luna|xxs', 'gpt-6.1-sol|xxs', 'gpt-6.2-sol|xxs', 'gpt-6.3-astra|xxs', 'minimax-m3.1-flash|xxs', 'qwen4-35b|xxs', 'step-5-preview|xxs'] },
+  { no: '03', ids: ['抗截断-gemini-4-neon|77625', 'gemini-3.8-flash|gemini', 'gemini-3.6-flash|gemini', 'gemini-3.5-flash-lite|gemini', '0z-deepseek-v4.1-flash|77625', 'gemini-3-flash|77625', 'gemini-3.1-flash|77625', 'gemini-3.1-flash-lite|77625', 'gemini-3.1-pro|77625', 'gemini-3.5-flash-lite|77625', 'gemini-3.6-flash|77625', 'gemini-3.8-flash|77625', 'gemini-4-h|77625', 'gemini-4-neon|77625', 'gemini-helium|77625', 'x-deepseek-v4.1-flash|77625', '抗截断-gemini-3-flash|77625', '抗截断-gemini-3.1-pro|77625', '抗截断-gemini-3.8-flash|77625', '抗截断-gemini-4-h|77625', '抗截断-gemini-helium|77625'] },
   { no: '04', ids: ['deepseek-v4-1-flash-1017|coarena', 'deepseek-flash|sensenova'] },
   { no: '05', ids: ['glm-5.3|sensenova', 'kimi-k3|sensenova'] },
-  { no: '06', ids: ['opencode-zen-free/deepseek-v4.1-flash-free|opencode', 'opencode-zen-free/mimo-v2.6-flash-free|opencode', 'opencode-zen-free/hy4-flash-free|opencode'] },
+  { no: '06', ids: ['freecode/free|freecode', 'milionseek/deepseek-v4.1-flash-free|milionseek', 'opencode-zen-free/deepseek-v4.1-flash-free|opencode', 'opencode-zen-free/mimo-v2.6-flash-free|opencode', 'opencode-zen-free/hy4-flash-free|opencode'] },
   { no: '07', ids: ['gpt-6.1-sol|arcabox', 'gpt-6.2-sol|arcabox', 'gpt-6.3-astra|arcabox'] },
   { no: '08', ids: ['@cf/qwen/qwen3.8-27b|cloudflare'] },
+  { no: '09', ids: ['DeepSeek-V4.1-Flash|amd_radeon', 'DeepSeek-V4-Flash|amd_radeon', 'Gemma-4-31B-IT|amd_radeon', 'GLM-5.3-Flash|amd_radeon', 'Hy4.1-flash|amd_radeon', 'MiMo-V2.6-Flash|amd_radeon', 'Qwen3.8-27B|amd_radeon', 'Qwen3.8-Flash-Next|amd_radeon', 'Qwen4-35B-A3B|amd_radeon'] },
+  { no: '10', ids: ['gpt-6.1-sol|xingchi', 'gpt-6.3-astra|xingchi'] },
+  { no: '11', ids: ['claude-haiku-4-5|turborouter', 'claude-sonnet-5-5|turborouter', 'claude-opus-5|turborouter', 'gpt-6-sol|turborouter', 'gpt-6-astra|turborouter', 'claude-opus-4-8|turborouter', 'gpt-6-1-terra|turborouter', 'gpt-6-luna|turborouter', 'claude-fable-5|turborouter', 'gpt-6.2-sol|turborouter', 'gpt-6.2-astra|turborouter', 'gpt-6.3-astra|turborouter', 'claude-opus-5-5|turborouter', 'claude-fable-5-2|turborouter', 'gpt-6-1-sol|turborouter', 'claude-fable-5-1|turborouter', 'claude-sonnet-4-6|turborouter', 'claude-opus-4-7|turborouter', 'claude-haiku-5-5|turborouter', 'deepseek-v4.1-flash|turborouter', 'claude-opus-4-6|turborouter', 'gpt-5.6-terra|turborouter', 'gpt-5.6-luna|turborouter', 'claude-sonnet-5|turborouter', 'gpt-5.6-sol|turborouter'] },
 ];
 const VISION_ORDER_OPS = [
   { no: '01', ids: ['opencode-zen-free/deepseek-v4.1-flash-free|opencode', 'opencode-zen-free/mimo-v2.6-flash-free|opencode', 'opencode-zen-free/hy4-flash-free|opencode', 'glm-4.6v-flash|zhipu-free'] },
@@ -470,6 +492,23 @@ function cleanIdList(arr) {
   return arr.map((v) => String(v == null ? '' : v).trim()).filter(Boolean);
 }
 
+function flattenIdList(arr) {
+  if (typeof arr === 'string' && arr.trim()) return [arr.trim()];
+  if (!Array.isArray(arr)) return [];
+  const out = [];
+  for (const v of arr) {
+    if (Array.isArray(v)) out.push(...flattenIdList(v));
+    else if (typeof v === 'string' && v.trim()) out.push(v.trim());
+  }
+  return out;
+}
+
+function toIds(x) {
+  return Array.isArray(x)
+    ? x.filter((s) => typeof s === 'string' && s.trim()).map((s) => s.trim())
+    : (typeof x === 'string' && x.trim() ? [x.trim()] : []);
+}
+
 /** 读取运维可编辑的模型池。文件存在时严格按文件（允许「智能选择」为空 = 已清空）。 */
 function readModelPool() {
   let raw = null;
@@ -479,8 +518,8 @@ function readModelPool() {
     ? raw.text.map(cleanIdList).filter((g) => g.length)
     : [];
   const text = textRaw.length ? textRaw : DEFAULT_TEXT_GROUPS;
-  const visionRaw = Array.isArray(raw && raw.vision) ? cleanIdList(raw.vision) : [];
-  const vision = visionRaw.length ? visionRaw : DEFAULT_VISION_ORDER;
+  const visionRaw = flattenIdList(raw && raw.vision);
+  const vision = visionRaw.length ? visionRaw : flattenIdList(DEFAULT_VISION_ORDER);
   const dynamicSources = Array.isArray(raw && raw.dynamicSources)
     ? cleanIdList(raw.dynamicSources)
     : DEFAULT_DYNAMIC_SOURCES;
@@ -515,21 +554,27 @@ function apiList() {
   const bySource = new Map();
   for (const s of srcs) {
     bySource.set(s.id, s);
-    for (const model of (s.models || [])) byKey.set(model + '|' + s.id, { src: s, model });
+    for (const model of flattenIdList(s.models)) byKey.set(model + '|' + s.id, { src: s, model });
   }
   const catalogText = [...TEXT_ORDER.filter((g) => !g.dynamic).flatMap((g) => g.ids)];
-  const extraText = pool.text.flat().filter((id) => !catalogText.includes(id));
+  const extraText = flattenIdList(pool.text).filter((id) => !catalogText.includes(id));
   const textIds = [...catalogText, ...extraText];
   const textGroups = (pool.text.length ? pool.text : [TEXT_ORDER.filter((g) => !g.dynamic).flatMap((g) => g.ids)])
-    .map((ids, i) => ({ no: String(i + 1).padStart(2, '0'), ids }));
-  const visionIds = pool.vision.length ? pool.vision : DEFAULT_VISION_ORDER.flat();
-  const visionGroups = (pool.vision.length ? pool.vision : [visionIds])
-    .map((ids, i) => ({ no: String(i + 1).padStart(2, '0'), ids }));
+    .map((ids, i) => ({ no: String(i + 1).padStart(2, '0'), ids: toIds(ids) }));
+  const visionIds = flattenIdList(pool.vision).length ? flattenIdList(pool.vision) : flattenIdList(DEFAULT_VISION_ORDER);
+  const visionGroupSrc = Array.isArray(pool.vision) && pool.vision.length
+    ? (pool.vision.every((x) => typeof x === 'string') ? [pool.vision] : pool.vision)
+    : [visionIds];
+  const visionGroups = visionGroupSrc
+    .map((ids, i) => ({ no: String(i + 1).padStart(2, '0'), ids: toIds(ids).length ? toIds(ids) : flattenIdList(ids) }));
   const list = [];
   const seen = new Set();
   const push = (id, no, group, role, labelHint) => {
-    if (!id || seen.has(id)) return;
-    seen.add(id);
+    if (typeof id !== 'string') return;
+    id = id.trim();
+    const seenKey = `${group}::${id}`;
+    if (!id || seen.has(seenKey)) return;
+    seen.add(seenKey);
     const cut = id.lastIndexOf('|');
     const model = cut >= 0 ? id.slice(0, cut) : id;
     const source = cut >= 0 ? id.slice(cut + 1) : '';
@@ -537,6 +582,7 @@ function apiList() {
     const src = hit ? hit.src : bySource.get(source);
     list.push({
       id, model, source,
+      displayName: modelDisplayName(model, source),
       label: labelHint || (src && src.label) || source,
       kind: (src && src.kind) || 'openai',
       order: no, group, role,
@@ -578,9 +624,109 @@ function readModelScores() {
 }
 
 /** 文字智能队列：固定目录 + 已配置模型去重后按评分降序（每次刷新实时重算，旧手动分组已废弃）。 */
+const APP_REMOTE_CONFIG_FILE = '/opt/ziwei/ziwei-doushu/data/app-remote-config.json';
+
+const OPS_PANEL_COPY_FILE = '/opt/ziwei-ops/data/ops-panel-copy.json';
+const DEFAULT_OPS_PANEL_COPY = {"modelPoolBanner":"按评分自动选模型 · 改评分马上生效，不用重启主站","securityBanner":"自动拦攻击已开启 · 可以查看各条规则拦了多少人","hotConfigNotice":"模型名单、群组、显示名、渠道名、评分规则和安全说明都由云端下发，改完不用重装运维 App","overviewTitle":"现在整体顺不顺","metricNodes":"三台服务器","metricNodesHintOk":"都正常，不用管","metricNodesHintBad":"有机器异常，点下面查看","metricServices":"关键服务","metricServicesHint":"主站、登录、网站网关","metricAlerts":"需要留意的告警","metricAlertsHintOk":"没有问题","metricAlertsHintBad":"有告警，点这里看","metricBan":"自动拦住的攻击","metricBanHint":"一共拦过 {total} 次，数字大通常是好事","releaseBadge":"用户安装包现在是 v{version}（{size}）","releaseBadgeLoading":"正在读取安装包版本…","quickTitle":"常用操作","quickSubtitle":"常用功能一键直达；会改线上内容的操作，执行前都会再问你一遍","quickInspect":"一键巡检","quickFx":"画质与提示","quickModels":"模型评分","quickSyncCdn":"同步下载站","quickSyncCdnBusy":"同步中…","quickPromo":"发码发券","quickTunnel":"加密连线","syncCdnTitle":"把官网和安装包同步到下载站","syncCdnMessage":"把最新官网页面、下载页和安装包推到下载站，大约 3~15 秒。确认现在就做？","nodesTitle":"三台服务器状态","nodesSubtitle":"主服跑业务 · 数据服存账号和日志 · 下载站负责官网和安装包","nodesAllOk":"全部正常","nodesHasIssue":"有异常","nodeMain":"主服务器","nodeMainRole":"负责网站、AI 解读和这个运维后台","nodeData":"数据服务器","nodeDataRole":"负责账号、积分和每天的日志归档","nodeCdn":"下载站节点","nodeCdnRole":"用户下载官网页面和安装包走这里","nodeOkLatency":"连得上 · 响应 {ms}","nodeOk":"连线正常","nodeBad":"连不上，需要检查加密连线","nodeCdnOk":"在线 · 响应 {ms}","nodeCdnBad":"异常了，点下面去检查","archiveLogs":"马上打包日志","archiveLogsBusy":"归档中…","archiveLogsTitle":"立即归档三机日志","archiveLogsMessage":"把三台机器的日志马上打包存到数据服务器。确认现在做？","goServerManage":"去服务器管理页","siteTitle":"官网 · 知识库 · 安装包版本","siteSubtitle":"看官网能不能打开、知识库有多少内容、用户装的是哪个版本","siteAllOk":"都能打开","sitePending":"还在核对","siteEmpty":"还没拿到官网和知识库状态","siteEmptyHint":"往下拉一下就能重新检测","siteOkBadge":"正常 · {ms} 毫秒","siteBadBadge":"打不开（代码 {code}）","kbCats":"知识库大类","kbItems":"知识库条目","kbItemsHint":"扩充知识库后这里会自动变多","kbReadFail":"读取失败","releaseLine":"用户现在能下到的版本：v{version}（{size}）","releaseHint":"配套资源 {resource} · 点这里看更新说明","hardwareTitle":"主服务器占用情况","hardwareSubtitle":"超过 80% 就偏高了，建议看看是不是内存太满，或者清一下日志缓存","memLabel":"内存占用","swapLabel":"备用内存 (Swap)","diskLabel":"系统磁盘","businessTitle":"用户概况与对外访问检测","businessSubtitle":"看注册和活跃情况；也可以手动再测一遍官网能不能打开","probeBusy":"检测中…","probeAction":"再测一遍","usersTotal":"一共注册了多少人","usersToday":"今天有多少人在用 / 签到","gradeOk":"健康","gradeWarn":"需关注","tunnelOnline":"连线正常","tunnelReconnecting":"重连中","tunnelOffline":"连线断开","tunnelDirect":"直连","tunnelBanner":"加密连线断了，点右侧立刻重连","reconnect":"一键重连","reconnecting":"重连中…","fxPageTitle":"画质特效与新手提示","fxSectionTitle":"画质与特效强度","fxSectionSubtitle":"管 App 画面好看程度；改完立刻生效，不用重新发安装包","hintsSectionTitle":"给新手看的提示文案","hintsSectionSubtitle":"写给新用户看的说明；不填也不会影响别的设置","saveAction":"检查并保存","reloadAction":"重新加载","infraFxTab":"画质与提示","infraServerTab":"服务器","infraSecurityTab":"安全防护","infraFxHint":"改 App 的画面特效和提示文案，保存后立刻生效，不用重新发安装包","infraServerHint":"看服务器跑得顺不顺、查日志、做备份；重启之类的危险操作会先问你一遍","infraSecurityHint":"自动拦住乱撞的攻击 IP、黑名单和告警记录；数字变大通常说明拦截在起作用"};
+
+function loadOpsPanelCopy() {
+  const out = Object.assign({}, DEFAULT_OPS_PANEL_COPY);
+  try {
+    const raw = JSON.parse(fs.readFileSync(OPS_PANEL_COPY_FILE, 'utf8'));
+    const src = (raw && typeof raw === 'object' && raw.panelCopy && typeof raw.panelCopy === 'object')
+      ? raw.panelCopy
+      : (raw && typeof raw === 'object' ? raw : null);
+    if (src) {
+      for (const [k, v] of Object.entries(src)) {
+        if (typeof v === 'string' && v.trim()) out[String(k)] = v.trim();
+      }
+    }
+  } catch {}
+  return out;
+}
+
+function saveOpsPanelCopy(body) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) throw new Error('请求体无效');
+  const incoming = (body.panelCopy && typeof body.panelCopy === 'object') ? body.panelCopy : body;
+  const merged = loadOpsPanelCopy();
+  for (const [k, v] of Object.entries(incoming)) {
+    const key = String(k || '').trim();
+    if (!key || key.length > 80) continue;
+    if (v === null) { delete merged[key]; continue; }
+    const text = String(v).trim();
+    if (text.length > 600) throw new Error('文案「' + key + '」超过 600 字');
+    if (text) merged[key] = text;
+  }
+  const doc = {
+    version: 1,
+    note: '墨荆运维 App 界面文案热更新。改这里后，运维 App 下次同步云端配置即可生效，不用重新发安装包。',
+    updatedAt: new Date().toISOString(),
+    panelCopy: merged,
+  };
+  try { if (typeof configSnapshot === 'function') configSnapshot('运维 App 界面文案热更新'); } catch {}
+  writeFileAtomic(OPS_PANEL_COPY_FILE, JSON.stringify(doc, null, 2) + String.fromCharCode(10), 0o644);
+  return { ok: true, updatedAt: doc.updatedAt, panelCopy: merged };
+}
+const FAIL2BAN_JAIL_LABELS = {
+  sshd: 'SSH 防暴力破解',
+  'nginx-scanner': 'Web 漏洞扫描拦截',
+  recidive: '累犯长效封禁',
+  'nginx-http-auth': 'HTTP 认证防爆破',
+  'nginx-limit-req': '请求频率拦截',
+};
+
+function saveModelScores(body) {
+  if (!body || typeof body !== 'object') throw new Error('请求体无效');
+  const updates = {};
+  if (body.scores && typeof body.scores === 'object' && !Array.isArray(body.scores)) {
+    for (const [k, v] of Object.entries(body.scores)) {
+      const id = String(k || '').trim();
+      const num = Number(v);
+      if (!id || id.length > 180) continue;
+      if (!Number.isFinite(num) || num < 0 || num > 200) throw new Error('模型评分须在 0~200 之间');
+      updates[id] = Math.round(num * 10) / 10;
+    }
+  } else if (body.id != null && body.score != null) {
+    const id = String(body.id || '').trim();
+    const num = Number(body.score);
+    if (!id || id.length > 180) throw new Error('模型 ID 不合法');
+    if (!Number.isFinite(num) || num < 0 || num > 200) throw new Error('评分须在 0~200 之间');
+    updates[id] = Math.round(num * 10) / 10;
+  }
+  const keys = Object.keys(updates);
+  if (!keys.length) throw new Error('未提供有效的评分更新项');
+  let doc = { version: 1, updatedAt: new Date().toISOString(), note: '智能文字队列按 score 降序；每次刷新实时读取本文件（mtime 热更新，无需重启）。不测活；失败直接换下一个。', scores: {} };
+  try {
+    const raw = JSON.parse(fs.readFileSync(MODEL_SCORES_FILE, 'utf8'));
+    if (raw && typeof raw === 'object') doc = raw;
+    if (!doc.scores || typeof doc.scores !== 'object') doc.scores = {};
+  } catch {}
+  for (const k of keys) doc.scores[k] = updates[k];
+  doc.updatedAt = new Date().toISOString();
+  writeFileAtomic(MODEL_SCORES_FILE, JSON.stringify(doc, null, 2) + String.fromCharCode(10), 0o644);
+  return { ok: true, updatedCount: keys.length, updatedAt: doc.updatedAt, scores: updates };
+}
+
+function apiOpsRemoteConfig() {
+  let smartSelect = null;
+  try {
+    const rc = JSON.parse(fs.readFileSync(APP_REMOTE_CONFIG_FILE, 'utf8'));
+    if (rc && typeof rc === 'object' && rc.smartSelect && typeof rc.smartSelect === 'object') smartSelect = rc.smartSelect;
+  } catch {}
+  return {
+    ok: true,
+    version: '1.3.2',
+    updatedAt: new Date().toISOString(),
+    ...dynamicLabelMeta(),
+    smartSelect: smartSelect || { enabled: true, cooldownMinutes: 5, backupPenalty: 4, defaultBaseScore: 62 },
+    fail2banJailLabels: FAIL2BAN_JAIL_LABELS,
+    panelCopy: loadOpsPanelCopy(),
+    features: { modelProbeEnabled: false, pureScoreMode: true, hotCopyEnabled: true },
+  };
+}
 function autoScoreTextQueue(pool = readModelPool()) {
   const catalog = TEXT_ORDER.filter((g) => !g.dynamic).flatMap((g) => g.ids);
-  const all = [...new Set([...catalog, ...pool.text.flat()])];
+  const all = [...new Set([...catalog, ...flattenIdList(pool.text)])];
   const scores = readModelScores();
   const scoreOf = (id) => {
     const n = Number(scores[id]);
@@ -605,7 +751,7 @@ function publicModelPool() {
   const scores = readModelScores();
   return {
     text: ranked.length ? [ranked] : [],
-    vision: pool.vision,
+    vision: flattenIdList(pool.vision),
     dynamicSources: pool.dynamicSources,
     dynamicPicks: readDynamicPicks(pool.dynamicSources),
     autoScore: true,
@@ -615,6 +761,7 @@ function publicModelPool() {
     updatedAt: pool.updatedAt,
     configured: pool.configured,
     sources,
+    ...dynamicLabelMeta(),
   };
 }
 
@@ -753,6 +900,206 @@ async function saveModelPool(body) {
 
 
 // ── AI 模型群组（11 组：DeepSeek 为默认用户组，其余按需授权）──
+// 模型标准展示名（与主站 lib/ai/model-display-labels.ts 保持一致；只影响展示，不改上游真实 model ID）
+const MODEL_DISPLAY_LABELS = {
+  "deepseek-v4-1-flash-1017": "DeepSeek V4.1 Flash 1017",
+  "deepseek-flash": "DeepSeek V4.1 Flash 0731",
+  "opencode-zen-free/deepseek-v4.1-flash-free": "DeepSeek V4.1 Flash 1214",
+  "freecode/free": "DeepSeek V4.1 Flash 0731（备用）",
+  "milionseek/deepseek-v4.1-flash-free": "DeepSeek v4.1 1017（备用）",
+  "claude-opus-4-5": "Claude Opus 4.5",
+  "claude-sonnet-4-5": "Claude Sonnet 4.5",
+  "claude-haiku-5-5": "Claude Haiku 5.5",
+  "抗截断-gemini-4-neon": "Gemini 4 Neon",
+  "gemini-3.8-flash": "Gemini 3.8 Flash",
+  "gemini-3.6-flash": "Gemini 3.6 Flash",
+  "gemini-3.5-flash-lite": "Gemini 3.5 Flash Lite",
+  "gpt-6.1-sol": "GPT-6.1 Sol",
+  "gpt-6.2-sol": "GPT-6.2 Sol",
+  "gpt-6.3-astra": "GPT-6.3 Astra",
+  "qwen4-max": "Qwen 4 Max",
+  "@cf/qwen/qwen3.8-27b": "Qwen 3.8 27B",
+  "kimi-k3.1-pro": "Kimi K3.1 Pro",
+  "kimi-k3": "Kimi K3",
+  "glm-5.4": "GLM-5.4",
+  "glm-5.3": "GLM-5.3",
+  "glm-4.6v-flash": "GLM-4.6V Flash",
+  "minimax-m4": "MiniMax M4",
+  "opencode-zen-free/mimo-v2.6-flash-free": "MiMo V2.6 Flash",
+  "opencode-zen-free/hy4-flash-free": "HY-4 Flash",
+  "opencode-zen-free/big-pickle": "Big Pickle",
+  "opencode-zen-free/iceman-free": "Iceman",
+  "opencode-zen-free/nemotron-3.5-super-vl-free": "Nemotron 3.5 Super VL",
+  "opencode-zen-free/nemotron-3.5-lightning-free": "Nemotron 3.5 Lightning",
+  "opencode-zen-free/flint-v1.1-free": "Flint V1.1",
+  "DeepSeek-V4.1-Flash": "DeepSeek V4.1 Flash 1214（备用）",
+  "DeepSeek-V4-Flash": "DeepSeek V4 Flash",
+  "Gemma-4-31B-IT": "Gemma 4 31B",
+  "GLM-5.3-Flash": "GLM-5.3 Flash",
+  "Hy4.1-flash": "HY-4.1 Flash",
+  "MiMo-V2.6-Flash": "MiMo V2.6 Flash（备用）",
+  "MiniCPM5-2B": "MiniCPM 5 2B",
+  "MiniCPM-V-4.7-1B": "MiniCPM-V 4.7 1B",
+  "MiniCPM-V-4.7-35B-A3B": "MiniCPM-V 4.7 35B A3B",
+  "Muse-Glimmer-1.5-30B": "Muse Glimmer 1.5 30B",
+  "Qwen3.8-27B": "Qwen 3.8 27B（备用）",
+  "Qwen3.8-Flash-Next": "Qwen 3.8 Flash Next",
+  "Qwen4-35B-A3B": "Qwen 4 35B A3B",
+  "ROCm-Handbook-27B": "ROCm Handbook 27B",
+  "gpt-6.1-sol|xingchi": "GPT-6.1 Sol（备用）",
+  "gpt-6.3-astra|xingchi": "GPT-6.3 Astra（备用）",
+  "claude-haiku-4-5": "Claude Haiku 4.5",
+  "claude-sonnet-5-5": "Claude Sonnet 5.5",
+  "claude-opus-5": "Claude Opus 5",
+  "gpt-6-sol": "GPT-6 Sol",
+  "gpt-6-astra": "GPT-6 Astra",
+  "claude-opus-4-8": "Claude Opus 4.8",
+  "gpt-6-1-terra": "GPT-6.1 Terra",
+  "gpt-6-luna": "GPT-6 Luna",
+  "claude-fable-5": "Claude Fable 5",
+  "gpt-6.2-sol|turborouter": "GPT-6.2 Sol（备用）",
+  "gpt-6.2-astra": "GPT-6.2 Astra",
+  "gpt-6.3-astra|turborouter": "GPT-6.3 Astra（备用2）",
+  "claude-opus-5-5": "Claude Opus 5.5",
+  "claude-fable-5-2": "Claude Fable 5.2",
+  "gpt-6-1-sol": "GPT-6.1 Sol（备用2）",
+  "claude-fable-5-1": "Claude Fable 5.1",
+  "claude-sonnet-4-6": "Claude Sonnet 4.6",
+  "claude-opus-4-7": "Claude Opus 4.7",
+  "claude-haiku-5-5|turborouter": "Claude Haiku 5.5（备用）",
+  "deepseek-v4.1-flash|turborouter": "DeepSeek V4.1 Flash",
+  "claude-opus-4-6": "Claude Opus 4.6",
+  "gpt-5.6-terra": "GPT-5.6 Terra",
+  "gpt-5.6-luna": "GPT-5.6 Luna",
+  "claude-sonnet-5": "Claude Sonnet 5",
+  "gpt-5.6-sol": "GPT-5.6 Sol",
+  "0z-deepseek-v4.1-flash|77625": "DeepSeek V4.1 Flash（备用）",
+  "77625|77625": "77625",
+  "gemini-3-flash|77625": "Gemini 3 Flash",
+  "gemini-3.1-flash|77625": "Gemini 3.1 Flash",
+  "gemini-3.1-flash-lite|77625": "Gemini 3.1 Flash Lite",
+  "gemini-3.1-pro|77625": "Gemini 3.1 Pro",
+  "gemini-3.5-flash-lite|77625": "Gemini 3.5 Flash Lite（备用）",
+  "gemini-3.6-flash|77625": "Gemini 3.6 Flash（备用）",
+  "gemini-3.8-flash|77625": "Gemini 3.8 Flash（备用）",
+  "gemini-4-h|77625": "Gemini 4 H",
+  "gemini-4-neon|77625": "Gemini 4 Neon（备用）",
+  "gemini-helium|77625": "Gemini Helium",
+  "sensenova-6.9-flash|77625": "SenseNova 6.9 Flash",
+  "x-deepseek-v4.1-flash|77625": "X DeepSeek V4.1 Flash",
+  "抗截断-gemini-3-flash|77625": "Gemini 3 Flash（备用2）",
+  "抗截断-gemini-3.1-pro|77625": "Gemini 3.1 Pro（备用2）",
+  "抗截断-gemini-3.8-flash|77625": "Gemini 3.8 Flash（备用2）",
+  "抗截断-gemini-4-h|77625": "Gemini 4 H（备用）",
+  "抗截断-gemini-helium|77625": "Gemini Helium（备用）",
+  "入梦 Flash|speed4": "入梦 Flash",
+  "deepseek-v4.1-flash|speed4": "DeepSeek V4.1 Flash（备用2）",
+  "gemini-3-flash|speed4": "Gemini 3 Flash（备用）",
+  "gemini-2.5-pro|speed4": "Gemini 2.5 Pro",
+  "gemini-3.1-pro|speed4": "Gemini 3.1 Pro（备用）",
+  "agnes-3-flash|xxs": "Agnes 3 Flash",
+  "deepseek-v4.1-flash-1214|xxs": "DeepSeek V4.1 Flash 1214（备用2）",
+  "glm-5.3-flash|xxs": "GLM-5.3 Flash（备用）",
+  "gpt-6-luna|xxs": "GPT-6 Luna（备用）",
+  "gpt-6.1-sol|xxs": "GPT-6.1 Sol（备用3）",
+  "gpt-6.2-sol|xxs": "GPT-6.2 Sol（备用2）",
+  "gpt-6.3-astra|xxs": "GPT-6.3 Astra（备用3）",
+  "minimax-m3.1-flash|xxs": "MiniMax M3.1 Flash",
+  "qwen4-35b|xxs": "Qwen 4 35B",
+  "step-5-preview|xxs": "Step 5 Preview",
+  "subq-savant-1.4|xxs": "SubQ Savant 1.4",
+};
+
+// ── T-32：展示名动态下发 ──
+// 模型展示名以主站 lib/ai/model-display-labels.ts 为准（按 mtime 缓存），读取失败时回退本文件 MODEL_DISPLAY_LABELS。
+// 群组名以 data/model-groups.json 的 groups[] 为准；免费群组以主站 lib/ai/model-access.ts 的 FREE_MODEL_GROUPS 为准。
+const MAIN_DISPLAY_LABELS_FILE = '/opt/ziwei/ziwei-doushu/lib/ai/model-display-labels.ts';
+const MAIN_MODEL_ACCESS_FILE = '/opt/ziwei/ziwei-doushu/lib/ai/model-access.ts';
+const _labelFileCache = new Map();
+function readTextCached(file) {
+  let mtime = -1;
+  try { mtime = fs.statSync(file).mtimeMs; } catch { return null; }
+  const hit = _labelFileCache.get(file);
+  if (hit && hit.mtime === mtime) return hit.txt;
+  try {
+    const txt = fs.readFileSync(file, 'utf8');
+    _labelFileCache.set(file, { mtime, txt });
+    return txt;
+  } catch { return null; }
+}
+function liveModelDisplayLabels() {
+  const txt = readTextCached(MAIN_DISPLAY_LABELS_FILE);
+  const out = {};
+  if (txt) {
+    const start = txt.indexOf('MODEL_DISPLAY_LABELS');
+    const open = start >= 0 ? txt.indexOf('{', start) : -1;
+    const close = open >= 0 ? txt.indexOf('\n};', open) : -1;
+    if (open >= 0 && close > open) {
+      const body = txt.slice(open + 1, close);
+      const re = /^\s*(['"])((?:\\.|(?!\1).)+)\1\s*:\s*(['"])((?:\\.|(?!\3).)*)\3\s*,?\s*$/gm;
+      let m;
+      while ((m = re.exec(body))) {
+        const k = m[2].replace(/\\(['"\\])/g, '$1').trim();
+        const v = m[4].replace(/\\(['"\\])/g, '$1').trim();
+        if (k && v) out[k] = v;
+      }
+    }
+  }
+  return Object.keys(out).length ? out : { ...MODEL_DISPLAY_LABELS };
+}
+function liveModelGroupDefs() {
+  const raw = readModelGroupsFile();
+  if (Array.isArray(raw.groups)) {
+    const defs = raw.groups
+      .filter((g) => g && typeof g === 'object' && typeof g.id === 'string' && g.id.trim())
+      .map((g) => ({ id: g.id.trim(), name: String(g.name || g.id).trim() || g.id.trim() }));
+    if (defs.length) return defs;
+  }
+  return MODEL_GROUP_DEFS;
+}
+function liveFreeModelGroups() {
+  const txt = readTextCached(MAIN_MODEL_ACCESS_FILE);
+  if (txt) {
+    const m = /FREE_MODEL_GROUPS[^=]*=\s*\[([^\]]*)\]/.exec(txt);
+    if (m) {
+      const ids = [...m[1].matchAll(/['"]([^'"]+)['"]/g)].map((x) => x[1].trim()).filter(Boolean);
+      if (ids.length) return ids;
+    }
+  }
+  return ['deepseek', 'other_cn'];
+}
+function liveSourceLabels() {
+  const out = {};
+  for (const s of readAllSources()) {
+    const id = String((s && s.id) || '').trim();
+    if (id) out[id] = String((s && s.label) || id).trim() || id;
+  }
+  return out;
+}
+function dynamicLabelMeta() {
+  const groups = liveModelGroupDefs();
+  return {
+    modelDisplayLabels: liveModelDisplayLabels(),
+    sourceLabels: liveSourceLabels(),
+    groupLabels: Object.fromEntries(groups.map((g) => [g.id, g.name])),
+    groupOrder: groups.map((g) => g.id),
+    freeGroups: liveFreeModelGroups(),
+  };
+}
+
+function modelDisplayName(model, source) {
+  const raw = String(model || '').trim();
+  const cut = raw.indexOf('|');
+  const bare = cut >= 0 ? raw.slice(0, cut) : raw;
+  const src = cut >= 0 ? raw.slice(cut + 1) : String(source || '').trim();
+  const live = liveModelDisplayLabels();
+  if (src) {
+    const composite = `${bare}|${src}`;
+    if (live[composite] || MODEL_DISPLAY_LABELS[composite]) return live[composite] || MODEL_DISPLAY_LABELS[composite];
+  }
+  return live[bare] || MODEL_DISPLAY_LABELS[bare] || bare;
+}
+
 const MODEL_GROUPS_FILE = '/opt/ziwei/ziwei-doushu/data/model-groups.json';
 const MODEL_GROUP_DEFS = [
   { id: 'chatgpt', name: 'ChatGPT' },
@@ -765,7 +1112,8 @@ const MODEL_GROUP_DEFS = [
   { id: 'kimi', name: 'Kimi' },
   { id: 'mimo', name: 'Mimo' },
   { id: 'minimax', name: 'MiniMax' },
-  { id: 'other_cn', name: '其他国模' },
+  { id: 'stepfun', name: '阶跃星辰' },
+  { id: 'other_cn', name: '其他模型' },
 ];
 const MODEL_GROUP_IDS = MODEL_GROUP_DEFS.map((g) => g.id);
 function heuristicGroup(id) {
@@ -804,7 +1152,7 @@ function modelGroupLabel(id) {
   return (MODEL_GROUP_DEFS.find((g) => g.id === id) || { name: id }).name;
 }
 async function runPsql(sql) {
-  return await run('sudo', ['-u', 'postgres', 'psql', '-d', 'shushu_auth', '-v', 'ON_ERROR_STOP=1', '-tAc', sql], { timeout: 15000 });
+  const pgHost = process.env.AUTH_DB_HOST || '127.0.0.1'; const pgPort = String(process.env.AUTH_DB_PORT || '15432'); const pgUser = process.env.AUTH_DB_USERNAME || 'shushu_auth'; const pgDb = process.env.AUTH_DB_NAME || 'shushu_auth'; return await run('psql', ['-h', pgHost, '-p', pgPort, '-U', pgUser, '-d', pgDb, '-v', 'ON_ERROR_STOP=1', '-tAc', sql], { timeout: 15000, env: { ...process.env, PGPASSWORD: process.env.AUTH_DB_PASSWORD || '' } });
 }
 async function userGroupsFromDb() {
   const sql = "SELECT COALESCE(json_agg(json_build_object('id', id, 'username', COALESCE(username,''), 'email', COALESCE(email,''), 'groups', \"modelGroups\", 'banned', (\"bannedAt\" IS NOT NULL), 'status', COALESCE(\"reviewStatus\",''), 'createdAt', \"createdAt\") ORDER BY id), '[]'::json) FROM public.\"user\" WHERE \"deletedAt\" IS NULL";
@@ -835,24 +1183,27 @@ async function publicModelGroups() {
   const models = [];
   const seen = new Set();
   const add = (id, kind) => {
+    if (typeof id !== 'string') return;
+    id = id.trim();
     if (!id || seen.has(id)) return;
     seen.add(id);
     const cut = id.lastIndexOf('|');
     const model = cut >= 0 ? id.slice(0, cut) : id;
     const source = cut >= 0 ? id.slice(cut + 1) : '';
-    models.push({ id, model, source, kind, group: modelGroupOf(id, map) });
+    models.push({ id, model, source, kind, group: modelGroupOf(id, map), displayName: modelDisplayName(model, source) });
   };
   const pool = readModelPool();
   const catalogText = TEXT_ORDER.filter((g) => !g.dynamic).flatMap((g) => g.ids);
   for (const id of catalogText) add(id, '文字');
-  for (const id of pool.text.flat()) add(id, '文字');
-  for (const id of (pool.vision.length ? pool.vision : DEFAULT_VISION_ORDER.flat())) add(id, '图像');
+  for (const id of flattenIdList(pool.text)) add(id, '文字');
+  for (const id of (flattenIdList(pool.vision).length ? flattenIdList(pool.vision) : flattenIdList(DEFAULT_VISION_ORDER))) add(id, '图像');
   for (const p of readDynamicPicks(pool.dynamicSources)) add(p.id + '|' + p.source, '动态 00');
   const users = await userGroupsFromDb();
   const ranked = autoScoreTextQueue(pool);
-  const smart = { text: ranked.length ? [ranked] : [], vision: pool.vision, cleared: false, autoScore: true };
+  const smart = { text: ranked.length ? [ranked] : [], vision: flattenIdList(pool.vision), cleared: false, autoScore: true };
   return {
-    groups: MODEL_GROUP_DEFS,
+    groups: liveModelGroupDefs(),
+    ...dynamicLabelMeta(),
     modelGroups: Object.fromEntries(models.map((m) => [m.id, m.group])),
     models,
     smart,
@@ -893,8 +1244,7 @@ async function setUserModelGroups(body) {
   const uniq = [...new Set(groups)];
   if (!uniq.length) throw new Error('至少选择一个模型群组');
   const arrLit = 'ARRAY[' + uniq.map((g) => `'${g}'`).join(',') + ']::text[]';
-  const r = await run('sudo', ['-u', 'postgres', 'psql', '-d', 'shushu_auth', '-v', 'ON_ERROR_STOP=1', '-c',
-    `UPDATE public.\"user\" SET \"modelGroups\" = ${arrLit} WHERE id = ${userId}`], { timeout: 15000 });
+  const r = await runPsql(`UPDATE public.\"user\" SET \"modelGroups\" = ${arrLit} WHERE id = ${userId}`);
   if (r.err) throw new Error('保存用户群组失败：' + String(r.errOut || r.err.message || '').slice(0, 160));
   return { ok: true, userId, groups: uniq };
 }
@@ -1052,6 +1402,218 @@ async function apiBalances() {
   return { ts: Date.now(), items: out };
 }
 
+function decorateRewards(data) {
+  const out = data && typeof data === 'object' && !Array.isArray(data) ? { ...data } : {};
+  if (out.musicSearchCost == null || out.musicSearchCost === '') out.musicSearchCost = 300;
+  else {
+    const n = Number(out.musicSearchCost);
+    out.musicSearchCost = Number.isFinite(n) ? n : 300;
+  }
+  return out;
+}
+
+function probeJoin(base, suffix) {
+  return String(base || '').replace(/\/+$/, '') + suffix;
+}
+
+function probeChatUrls(base) {
+  const b = String(base || '').replace(/\/+$/, '');
+  if (/\/v1$/i.test(b)) return [probeJoin(b, '/chat/completions')];
+  return [probeJoin(b, '/chat/completions'), probeJoin(b, '/v1/chat/completions')];
+}
+
+function probeModelsUrls(base) {
+  const b = String(base || '').replace(/\/+$/, '');
+  if (/\/v1$/i.test(b)) return [probeJoin(b, '/models')];
+  return [probeJoin(b, '/models'), probeJoin(b, '/v1/models')];
+}
+
+function isGoogleSource(src) {
+  const kind = String((src && src.kind) || '').toLowerCase();
+  const base = String((src && src.base) || '');
+  return kind === 'google' || /generativelanguage\.googleapis\.com/i.test(base);
+}
+
+function googleProbePlan(src, model) {
+  const raw = String((src && src.base) || 'https://generativelanguage.googleapis.com/v1beta').replace(/\/+$/, '');
+  const openaiBase = /\/openai$/i.test(raw) ? raw : ( /\/v1beta$/i.test(raw) || /\/v1$/i.test(raw) ? probeJoin(raw, '/openai') : probeJoin(raw, '/v1beta/openai') );
+  const nativeBase = raw.replace(/\/openai$/i, '');
+  const nativeRoot = /\/v1beta$/i.test(nativeBase) || /\/v1$/i.test(nativeBase)
+    ? nativeBase
+    : probeJoin(nativeBase, '/v1beta');
+  return {
+    chatUrl: probeJoin(openaiBase, '/chat/completions'),
+    modelsUrl: probeJoin(openaiBase, '/models'),
+    generateUrl: probeJoin(nativeRoot, '/models/' + encodeURIComponent(model) + ':generateContent'),
+    nativeModelsUrl: probeJoin(nativeRoot, '/models'),
+  };
+}
+
+function sanitizeProbeMessage(text) {
+  return String(text || '')
+    .replace(/Bearer\s+\S+/gi, 'Bearer ***')
+    .replace(/(api[_-]?key|authorization|token|secret|password)\s*[:=]\s*\S+/gi, '$1=***')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 180);
+}
+
+function resolveProbeTarget(body) {
+  const srcs = readAllSources();
+  const rawId = String((body && body.id) || '').trim();
+  let provider = String((body && body.provider) || '').trim();
+  let model = String((body && body.model) || '').trim();
+  if (rawId) {
+    const cut = rawId.lastIndexOf('|');
+    if (cut >= 0) {
+      if (!model) model = rawId.slice(0, cut);
+      if (!provider) provider = rawId.slice(cut + 1);
+    } else if (!model) {
+      model = rawId;
+    }
+  }
+  if (!provider || !model) throw new Error('请提供模型池 id，或 provider + model');
+  if (model.length > 180 || /[\r\n]/.test(model)) throw new Error('模型 ID 不合法');
+  if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$/.test(provider)) throw new Error('渠道 ID 不合法');
+  const src = srcs.find((s) => String(s.id) === provider);
+  if (!src) throw new Error('未找到对应上游渠道');
+  if (!src.base) throw new Error('该渠道未配置 Base URL');
+  if (!src.key) throw new Error('该渠道未配置密钥');
+  return { src, provider, model, id: model + '|' + provider };
+}
+
+async function probeFetch(url, opts) {
+  const started = Date.now();
+  try {
+    const r = await fetch(url, { ...opts, signal: AbortSignal.timeout(10000) });
+    const text = await r.text();
+    return { status: r.status, ok: r.ok, text, latencyMs: Date.now() - started, error: '' };
+  } catch (e) {
+    return { status: 0, ok: false, text: '', latencyMs: Date.now() - started, error: String((e && e.message) || e) };
+  }
+}
+
+async function probeViaCurl(url, method, headers, body) {
+  const started = Date.now();
+  const args = ['-sS', '--max-time', '10', '-x', 'http://127.0.0.1:7890', '-o', '-', '-w', '\n%{http_code}', '-X', method];
+  for (const [k, v] of Object.entries(headers || {})) args.push('-H', `${k}: ${v}`);
+  if (body) args.push('-d', body);
+  args.push(url);
+  const r = await run('curl', args, { timeout: 12000 });
+  const raw = String(r.out || '');
+  const nl = raw.lastIndexOf('\n');
+  const text = nl >= 0 ? raw.slice(0, nl) : raw;
+  const status = nl >= 0 ? Number(raw.slice(nl + 1)) || 0 : 0;
+  return {
+    status,
+    ok: status >= 200 && status < 300,
+    text,
+    latencyMs: Date.now() - started,
+    error: r.err ? String(r.errOut || r.err.message || 'curl failed').slice(0, 160) : '',
+  };
+}
+
+async function probeRequest(url, method, headers, body) {
+  const first = await probeFetch(url, {
+    method,
+    headers,
+    body: body || undefined,
+  });
+  if (first.status) return first;
+  return probeViaCurl(url, method, headers, body);
+}
+
+function probeResult(ok, last, model, provider, message, checkedAt) {
+  return {
+    ok: !!ok,
+    status: (last && last.status) || 0,
+    latencyMs: (last && last.latencyMs) || 0,
+    model,
+    provider,
+    message: message || (ok ? '正常' : '探测失败'),
+    checkedAt,
+  };
+}
+
+async function probeGoogleModel(src, provider, model, checkedAt) {
+  const key = String(src.key || '');
+  const plan = googleProbePlan(src, model);
+  const openaiHeaders = {
+    'Content-Type': 'application/json',
+    Authorization: 'Bearer ' + key,
+    'x-goog-api-key': key,
+  };
+  const googleHeaders = {
+    'Content-Type': 'application/json',
+    'x-goog-api-key': key,
+  };
+  const chatPayload = JSON.stringify({
+    model,
+    messages: [{ role: 'user', content: 'ping' }],
+    max_tokens: 1,
+    stream: false,
+  });
+  let last = await probeRequest(plan.chatUrl, 'POST', openaiHeaders, chatPayload);
+  if (last.ok) return probeResult(true, last, model, provider, '正常', checkedAt);
+
+  const genPayload = JSON.stringify({
+    contents: [{ role: 'user', parts: [{ text: 'ping' }] }],
+    generationConfig: { maxOutputTokens: 1 },
+  });
+  last = await probeRequest(plan.generateUrl, 'POST', googleHeaders, genPayload);
+  if (last.ok) return probeResult(true, last, model, provider, '正常', checkedAt);
+
+  last = await probeRequest(plan.modelsUrl, 'GET', { Authorization: 'Bearer ' + key, 'x-goog-api-key': key }, '');
+  if (last.ok) {
+    const listed = String(last.text || '').includes(model);
+    return probeResult(true, last, model, provider, listed ? '正常（models 列表可达）' : '渠道可达（models 列表未精确匹配该模型）', checkedAt);
+  }
+
+  last = await probeRequest(plan.nativeModelsUrl, 'GET', { 'x-goog-api-key': key }, '');
+  if (last.ok) {
+    const listed = String(last.text || '').includes(model);
+    return probeResult(true, last, model, provider, listed ? '正常（models 列表可达）' : '渠道可达（models 列表未精确匹配该模型）', checkedAt);
+  }
+
+  const detail = sanitizeProbeMessage(last.error || last.text || '探测失败');
+  return probeResult(false, last, model, provider, detail || '探测失败', checkedAt);
+}
+
+async function probeModelPool(body) {
+  const { src, provider, model } = resolveProbeTarget(body || {});
+  const checkedAt = new Date().toISOString();
+  if (isGoogleSource(src)) return probeGoogleModel(src, provider, model, checkedAt);
+  const headers = {
+    'Content-Type': 'application/json',
+    Authorization: 'Bearer ' + String(src.key || ''),
+  };
+  const payload = JSON.stringify({
+    model,
+    messages: [{ role: 'user', content: 'ping' }],
+    max_tokens: 1,
+    stream: false,
+  });
+  let last = { status: 0, ok: false, text: '', latencyMs: 0, error: '' };
+  for (const url of probeChatUrls(src.base)) {
+    last = await probeRequest(url, 'POST', headers, payload);
+    if (last.ok) return probeResult(true, last, model, provider, '正常', checkedAt);
+    if (last.status && last.status !== 404 && last.status !== 405) break;
+  }
+  if (!last.ok) {
+    for (const url of probeModelsUrls(src.base)) {
+      const fb = await probeRequest(url, 'GET', { Authorization: headers.Authorization }, '');
+      last = fb;
+      if (fb.ok) {
+        const listed = String(fb.text || '').includes(model);
+        return probeResult(true, fb, model, provider, listed ? '正常（models 列表可达）' : '渠道可达（models 列表未精确匹配该模型）', checkedAt);
+      }
+      if (fb.status && fb.status !== 404 && fb.status !== 405) break;
+    }
+  }
+  const detail = sanitizeProbeMessage(last.error || last.text || '探测失败');
+  return probeResult(false, last, model, provider, detail || '探测失败', checkedAt);
+}
+
 // ── 归属地（服务器 / 内网数据节点）──────────────────────────
 // 只查 IP 归属，缓存 6 小时；查不到时保留 null，前端不显示错误。
 const GEO_TTL_MS = 6 * 60 * 60 * 1000;
@@ -1191,14 +1753,22 @@ async function apiPublicCheck() {
     if (opts.head) args.push('-I');
     if (opts.insecure) args.push('-k');
     args.push(url);
-    try {
-      const r = await run('curl', args, { timeout: (opts.maxTime || 7) * 1000 + 2500 });
-      const [code, sec] = String(r.out || '').trim().split(/\s+/);
-      const c = code || '000';
-      return { url, code: c, ms: sec ? Math.round(Number(sec) * 1000) : null, expect: expected.join('/'), ok: expected.includes(c) };
-    } catch {
-      return { url, code: '000', ms: null, expect: expected.join('/'), ok: false };
-    }
+    const attempt = async () => {
+      try {
+        const r = await run('curl', args, { timeout: (opts.maxTime || 7) * 1000 + 2500 });
+        const [code, sec] = String(r.out || '').trim().split(/\s+/);
+        const c = code || '000';
+        return { url, code: c, ms: sec ? Math.round(Number(sec) * 1000) : null, expect: expected.join('/'), ok: expected.includes(c) };
+      } catch {
+        return { url, code: '000', ms: null, expect: expected.join('/'), ok: false };
+      }
+    };
+    const first = await attempt();
+    if (first.ok) return first;
+    // 墨荆补丁：偶发网络抖动/Cloudflare 瞬时错误时重试一次，避免探针误报失败
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    const second = await attempt();
+    return second.ok ? second : { ...second, ms: second.ms ?? first.ms };
   };
 
   let manifest = null;
@@ -1224,8 +1794,9 @@ async function apiPublicCheck() {
     { id: 'cdn-download', group: 'CDN', label: 'CDN 下载页 cdn.shushu.cyou/download.html', url: 'https://cdn.shushu.cyou/download.html', expect: '200' },
     { id: 'cdn-version', group: 'CDN', label: 'CDN 版本清单 cdn.shushu.cyou/app-version.json', url: 'https://cdn.shushu.cyou/app-version.json', expect: '200' },
     { id: 'data-node', group: '数据', label: '数据节点 10.0.0.20:8088', url: 'http://10.0.0.20:8088/status.json', expect: '200' },
-    { id: 'ops-panel', group: '运维', label: `运维面板（内网监听 ${HOST}:${PORT}）`, url: `http://${HOST}:${PORT}/`, expect: '200' },
-    { id: 'ops-domain', group: '运维', label: '运维域名入口 https://shushu.cyou/ops/', url: 'https://shushu.cyou/ops/', expect: '200' },
+    { id: 'lite', group: '网页', label: '线上简易版 shushu.cyou/lite', url: `${webBase}/lite`, expect: '200' },
+    { id: 'ops-panel', group: '运维', label: `运维内网监听 ${HOST}:${PORT}（网页前端已下线，应为 404）`, url: `http://${HOST}:${PORT}/`, expect: '404' },
+    { id: 'ops-domain', group: '运维', label: '公网运维入口 https://shushu.cyou/ops/（已关闭，应为 404）', url: 'https://shushu.cyou/ops/', expect: '404' },
   ];
 
   const entries = (await Promise.all(defs.map(async (d) => ({ ...d, ...(await check(d.url, d.expect, d)) }))));
@@ -1274,9 +1845,20 @@ async function apiRelease() {
     versionName: opsManifest.versionName,
     deprecated: !!opsManifest.deprecated,
   } : null;
+  const apkInfo = manifest ? await fileInfo(manifest.apkUrl) : null;
+  if (apkInfo && !apkInfo.exists && manifest && manifest.apkUrl) {
+    try {
+      const hr = await fetch(String(manifest.apkUrl), { method: 'HEAD', redirect: 'follow', signal: AbortSignal.timeout(8000) });
+      if (hr.ok) { apkInfo.exists = true; apkInfo.bytes = Number(hr.headers.get('content-length') || 0) || Number(manifest.apkBytes || 0); apkInfo.servedBy = '快快本地直出'; }
+    } catch { /* ignore */ }
+  }
   return {
+    latestVersion: manifest && manifest.versionName ? String(manifest.versionName) : '',
+    versionCode: manifest && manifest.versionCode ? Number(manifest.versionCode) : 0,
+    apkSize: manifest && manifest.apkSize ? String(manifest.apkSize) : '',
+    publishedAt: manifest && manifest.publishedAt ? String(manifest.publishedAt) : '',
     manifest,
-    apk: manifest ? await fileInfo(manifest.apkUrl) : null,
+    apk: apkInfo,
     ops: opsFile ? {
       ...opsFile,
       apkUrl: opsManifest.apkUrl,
@@ -1860,6 +2442,10 @@ function downloadLogs(res, query) {
 async function apiRestart(body) {
   const service = String((body && body.service) || '');
   if (!SERVICES.includes(service)) return { error: 'unknown service' };
+  if (service === 'ziwei-ops') {
+    setTimeout(() => { run('systemctl', ['restart', 'ziwei-ops'], { timeout: 15000 }).catch(() => {}); }, 800);
+    return { ok: true, scheduled: true, message: 'ziwei-ops 将在 1 秒内异步重启' };
+  }
   if (!RESTARTABLE.has(service)) return { error: '该服务为只读状态，不支持从面板重启' };
   const r = await run('systemctl', ['restart', service], { timeout: 30000 });
   if (r.err) return { error: String(r.err.message || r.errOut).slice(0, 200), ok: false };
@@ -2271,19 +2857,43 @@ function savePortBaseline(ports) {
 async function apiBlocklist() {
   const ur = await run('ufw', ['status'], { timeout: 6000 });
   const ufwMap = new Map();
-  for (const raw of String(ur.out || '').split('\n')) {
+  for (const raw of String(ur.out || '').split(String.fromCharCode(10))) {
     const m = /^(.+?)\s+DENY\s+(?:IN\s+)?([0-9a-fA-F:.]+)(?:\s+#\s*(.*))?$/.exec(raw.trim());
     if (!m) continue;
     const ip = m[2];
     if (!net.isIP(ip)) continue;
     if (!ufwMap.has(ip)) ufwMap.set(ip, { ip, comment: (m[3] || '').trim() });
   }
-  const fr = await run('fail2ban-client', ['status', 'sshd'], { timeout: 6000 });
-  const ftxt = String(fr.out || '');
-  const mBan = /Banned IP list:\s*(.*)/.exec(ftxt);
-  const f2b = mBan ? mBan[1].trim().split(/\s+/).filter((ip) => net.isIP(ip)) : [];
+  const jails = [];
+  const f2bSet = new Set();
+  let fail2banActive = false;
+  let fail2banTotalBanned = 0;
+  try {
+    const st = await run('fail2ban-client', ['status'], { timeout: 6000 });
+    const stOut = String(st.out || '');
+    const mList = /Jail list:\s*(.*)/.exec(stOut);
+    if (!st.err && mList) {
+      fail2banActive = true;
+      const jailNames = mList[1].split(',').map((s) => s.trim()).filter(Boolean);
+      for (const jName of jailNames) {
+        const jr = await run('fail2ban-client', ['status', jName], { timeout: 5000 });
+        const jtxt = String(jr.out || '');
+        const parseNum = (re) => { const m = re.exec(jtxt); return m ? (Number(m[1]) || 0) : 0; };
+        const currentlyFailed = parseNum(/Currently failed:\s*(\d+)/);
+        const totalFailed = parseNum(/Total failed:\s*(\d+)/);
+        const currentlyBanned = parseNum(/Currently banned:\s*(\d+)/);
+        const totalBanned = parseNum(/Total banned:\s*(\d+)/);
+        const mBan = /Banned IP list:\s*(.*)/.exec(jtxt);
+        const bannedIps = mBan ? mBan[1].trim().split(/\s+/).filter((ip) => net.isIP(ip)) : [];
+        for (const ip of bannedIps) f2bSet.add(ip);
+        fail2banTotalBanned += totalBanned;
+        jails.push({ name: jName, label: FAIL2BAN_JAIL_LABELS[jName] || jName, currentlyFailed, totalFailed, currentlyBanned, totalBanned, bannedIps });
+      }
+    }
+  } catch {}
   const ufw = [...ufwMap.values()].sort((a, b) => a.ip.localeCompare(b.ip));
-  return { ts: Date.now(), ufw, fail2ban: [...new Set(f2b)], total: ufw.length + new Set(f2b).size };
+  const f2b = [...f2bSet];
+  return { ts: Date.now(), ufw, fail2ban: f2b, fail2banActive, fail2banCurrentBanned: f2b.length, fail2banTotalBanned, jails, fail2banJailLabels: FAIL2BAN_JAIL_LABELS, total: ufw.length + f2b.length };
 }
 async function addBlockIp(body) {
   const ip = String((body && body.ip) || '').trim();
@@ -2307,7 +2917,7 @@ async function removeBlockIp(body) {
     steps.push({ type: 'ufw', ok: !r.err, detail: r.err ? String(r.errOut || r.err.message || '').slice(0, 160) : '已从 UFW 黑名单移除' });
   }
   if (inF2b) {
-    const r = await run('fail2ban-client', ['set', 'sshd', 'unbanip', ip], { timeout: 8000 });
+    const matchingJails = (Array.isArray(cur.jails) ? cur.jails.filter((j) => Array.isArray(j.bannedIps) && j.bannedIps.includes(ip)).map((j) => j.name) : []); const targetJails = matchingJails.length ? matchingJails : ['sshd']; let lastR = { err: null, errOut: '' }; for (const jn of targetJails) { lastR = await run('fail2ban-client', ['set', jn, 'unbanip', ip], { timeout: 8000 }); } const r = lastR;
     steps.push({ type: 'fail2ban', ok: !r.err, detail: r.err ? String(r.errOut || r.err.message || '').slice(0, 160) : '已从 Fail2ban 解封' });
   }
   if (!inUfw && !inF2b) throw new Error('黑名单中没有这个 IP');
@@ -2607,15 +3217,10 @@ const server = http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x');
   const p = u.pathname;
 
-  if (p === '/' || p === '/dashboard.html') {
-    // 内网网页版：普通浏览器直接打开，不再限定 WebView UA。
-    try {
-      const html = fs.readFileSync(DASH);
-      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', ...SECURITY_HEADERS });
-      res.end(html);
-    } catch {
-      res.writeHead(500); res.end('dashboard.html missing');
-    }
+  if (p === '/' || p === '/dashboard.html' || p === '/index.html') {
+    // 网页前端已下线，仅保留 /api/* 供纯原生客户端使用
+    res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', ...SECURITY_HEADERS });
+    res.end('not found');
     return;
   }
 
@@ -2685,7 +3290,7 @@ const server = http.createServer(async (req, res) => {
     '/api/materials', '/api/web-info', '/api/cdn', '/api/request-logs', '/api/v4-info', '/api/logs', '/api/logs/download',
     '/api/points-orders', '/api/faka/coupons', '/api/faka/commodities', '/api/admin/stats', '/api/admin/users', '/api/model-pool', '/api/model-groups',
     '/api/security', '/api/domain', '/api/storage', '/api/health', '/api/containers',
-    '/api/alerts', '/api/metrics-history', '/api/blocklist', '/api/config-history', '/api/ai-runtime', '/api/cloud-security', '/api/auth-policy',
+    '/api/alerts', '/api/metrics-history', '/api/blocklist', '/api/config-history', '/api/ai-runtime', '/api/cloud-security', '/api/auth-policy', '/api/ops-remote-config', '/api/ops-panel-copy', '/api/app-remote-config', '/api/mojing-status',
   ]);
   if (READONLY_PATHS.has(p) && !['GET', 'HEAD'].includes(String(req.method || '').toUpperCase())) {
     return json(res, 405, { error: 'method not allowed' });
@@ -2694,7 +3299,11 @@ const server = http.createServer(async (req, res) => {
   try {
     if (p === '/api/overview') return json(res, 200, await apiOverviewC());
     if (p === '/api/baota') return json(res, 200, await apiBaotaC());
-    if (p === '/api/public-check') return json(res, 200, await apiPublicCheckC());
+    if (p === '/api/public-check') {
+      // 墨荆补丁：?refresh=1 绕过 120 秒缓存，运维 App「立即探测」实时重探
+      const refresh = u.searchParams.get('refresh') === '1';
+      return json(res, 200, refresh ? await apiPublicCheck() : await apiPublicCheckC());
+    }
     if (p === '/api/runtime-health') return json(res, 200, await apiRuntimeHealth());
     if (p === '/api/runtime-health/clear' && req.method === 'POST') return json(res, 200, await apiRuntimeClear(u.searchParams.get('scope') || 'models'));
     if (p === '/api/ai-runtime') return json(res, 200, await aiRuntimeMonitor.read(u.searchParams.get('refresh') === '1'));
@@ -2738,7 +3347,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/log-stats') return json(res, 200, await apiLogStatsC());
 
     // 二级入口：所有 API 清单 + 探测全部
-    if (p === '/api/apis') return json(res, 200, { apis: apiList() });
+    if (p === '/api/apis') return json(res, 200, { apis: apiList(), ...dynamicLabelMeta() });
     // 模型池编辑：读取（不含 key）与保存（写 env + pool 文件并重启站点）
     if (p === '/api/model-groups' && req.method === 'GET') return json(res, 200, await publicModelGroupsC());
     if (p === '/api/model-groups/save' && req.method === 'POST') {
@@ -2759,7 +3368,52 @@ const server = http.createServer(async (req, res) => {
       try { return json(res, 200, await batchSetUserModelGroups(body)); }
       catch (e) { return json(res, 400, { error: String((e && e.message) || e).slice(0, 300) }); }
     }
+    if (p === '/api/ops-remote-config' && req.method === 'GET') return json(res, 200, apiOpsRemoteConfig());
+    if (p === '/api/ops-panel-copy' && req.method === 'GET') return json(res, 200, { ok: true, panelCopy: loadOpsPanelCopy() });
+    if (p === '/api/ops-panel-copy/save' && req.method === 'POST') {
+      const body = await readJsonBody(req, 256 * 1024);
+      if (!body) return json(res, 413, { error: '请求体无效或过大' });
+      try { return json(res, 200, saveOpsPanelCopy(body)); }
+      catch (e) { return json(res, 400, { ok: false, error: String((e && e.message) || e).slice(0, 240) }); }
+    }
+    if (p === '/api/app-remote-config' && req.method === 'GET') {
+      try { return json(res, 200, getOpsV132Remote().readAppRemoteConfig()); }
+      catch (e) { return json(res, 500, { ok: false, error: String((e && e.message) || e).slice(0, 240) }); }
+    }
+    if (p === '/api/app-remote-config/save' && req.method === 'POST') {
+      const body = await readJsonBody(req, 256 * 1024);
+      if (!body) return json(res, 413, { error: '请求体无效或过大' });
+      try { return json(res, 200, getOpsV132Remote().saveAppRemoteConfig(body)); }
+      catch (e) { return json(res, 400, { ok: false, error: String((e && e.message) || e).slice(0, 240) }); }
+    }
+    if (p === '/api/mojing-status' && req.method === 'GET') {
+      try { return json(res, 200, await getOpsV132Remote().getMojingStatus(u.searchParams.get('refresh') === '1')); }
+      catch (e) { return json(res, 500, { ok: false, error: String((e && e.message) || e).slice(0, 240) }); }
+    }
     if (p === '/api/model-pool' && req.method === 'GET') return json(res, 200, publicModelPool());
+    if (p === '/api/model-pool/scores' && req.method === 'POST') {
+      const body = await readJsonBody(req, 64 * 1024);
+      if (!body) return json(res, 413, { error: '请求体无效或过大' });
+      try { return json(res, 200, saveModelScores(body)); }
+      catch (e) { return json(res, 400, { error: String((e && e.message) || e).slice(0, 300) }); }
+    }
+    if (p === '/api/model-pool/probe' && req.method === 'POST') {
+      const body = await readJsonBody(req, 16 * 1024);
+      if (!body) return json(res, 413, { error: '请求体无效或过大' });
+      try {
+        return json(res, 200, await probeModelPool(body));
+      } catch (e) {
+        return json(res, 400, {
+          ok: false,
+          status: 400,
+          latencyMs: 0,
+          model: String((body && body.model) || ''),
+          provider: String((body && body.provider) || ''),
+          message: String((e && e.message) || e).slice(0, 200),
+          checkedAt: new Date().toISOString(),
+        });
+      }
+    }
     if (p === '/api/port-baseline' && req.method === 'POST') {
       const body = await readJsonBody(req, 16 * 1024);
       if (!body) return json(res, 413, { error: '请求体无效或过大' });
@@ -2814,7 +3468,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/request-logs') {
       const rlKey = 'request-logs:' + String(u.search || '').slice(0, 120);
       if (RO_CACHE.size > 200 && !RO_CACHE.has(rlKey)) RO_CACHE.delete(RO_CACHE.keys().next().value);
-      return json(res, 200, await roCached(rlKey, 60000, () => apiRequestLogs(u.searchParams)));
+      return json(res, 200, { ...(await roCached(rlKey, 60000, () => apiRequestLogs(u.searchParams))), ...dynamicLabelMeta() });
     }
     if (p === '/api/v4-info') return json(res, 200, await apiV4Info());
     if (p === '/api/logs') return json(res, 200, await apiLogs(u.searchParams));
@@ -3036,13 +3690,20 @@ const server = http.createServer(async (req, res) => {
       return json(res, r.status, r.data);
     }
     if (p === '/api/admin/settings/rewards' && req.method === 'GET') {
-      const r = await proxyAdmin('/admin/settings/rewards'); return json(res, r.status, r.data);
+      const r = await proxyAdmin('/admin/settings/rewards');
+      return json(res, r.status, r.status >= 200 && r.status < 300 ? decorateRewards(r.data) : r.data);
     }
     if (p === '/api/admin/settings/rewards' && req.method === 'PATCH') {
       const body = await readJsonBody(req);
       if (!body) return json(res, 400, { error: 'bad json' });
-      const r = await proxyAdmin('/admin/settings/rewards', 'PATCH', body);
-      return json(res, r.status, r.data);
+      const payload = { ...body };
+      if (Object.prototype.hasOwnProperty.call(body, 'musicSearchCost')) {
+        const n = Number(body.musicSearchCost);
+        if (!Number.isFinite(n) || n < 0) return json(res, 400, { error: 'musicSearchCost 需为非负数字' });
+        payload.musicSearchCost = n;
+      }
+      const r = await proxyAdmin('/admin/settings/rewards', 'PATCH', payload);
+      return json(res, r.status, r.status >= 200 && r.status < 300 ? decorateRewards(r.data) : r.data);
     }
     if (p === '/api/admin/redemption-codes' && req.method === 'GET') {
       const q = new URLSearchParams();
@@ -3066,6 +3727,30 @@ const server = http.createServer(async (req, res) => {
       const r = await proxyAdmin(`/admin/redemption-codes/${codeMatch[1]}`, 'DELETE');
       return json(res, r.status, r.data);
     }
+
+    // v1.1.0 扩展运维接口（发码发券 / 系统详情 / 公告 / 备份 / 全量测速）
+    if (!global.__opsV110Ext) {
+      global.__opsV110Ext = createOpsV110Ext({
+        dataDir: path.join(__dirname, 'data'),
+        run,
+        proxyAdmin,
+        fakaCoupons,
+        apiDataNode,
+        apiModelProbe: (b) => probeModelPool(b),
+        publicModelPool,
+        apiList,
+        json,
+        readJsonBody,
+        currentSession,
+      });
+    }
+    if (!global.__opsV111Cluster) {
+      global.__opsV111Cluster = createOpsV111Cluster({ run, json, apiDataNode });
+    }
+    const v111Handled = await global.__opsV111Cluster.handle(req, res, p, u);
+    if (v111Handled !== null) return;
+    const v110Handled = await global.__opsV110Ext.handle(req, res, p, u);
+    if (v110Handled !== null) return;
 
     json(res, 404, { error: 'unknown api' });
   } catch (e) {

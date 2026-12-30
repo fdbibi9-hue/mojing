@@ -8,8 +8,10 @@
  *   - 下方只保留一行当前模式的短说明，不再堆三行小字。
  */
 import { useEffect, useState, type CSSProperties } from 'react';
-import { formatPoints, rewards, type RewardPricing } from '@/lib/client/auth';
-import { cacheRewardsSummary } from '@/lib/client/points';
+import { formatPoints, getAccessToken, rewards, type RewardPricing, type RewardsSummary } from '@/lib/client/auth';
+import { cacheRewardsSummary, getCachedRewardsSummary } from '@/lib/client/points';
+import { fetchPointRules } from '@/lib/client/pricing';
+import { pointCost } from '@/lib/purchase/shared';
 
 export type InterpretMode = 'local' | 'fast' | 'full';
 
@@ -29,14 +31,14 @@ const OPTIONS: Option[] = [
     label: '本地',
     hint: '即时',
     short: '只走站内模板：不调用模型、不带数据参考/古籍，毫秒出结果。',
-    desc: '本地：只走站内模板，不请求模型；按本地解读档计价，深度有限。',
+    desc: '本地：只走站内模板，不请求模型；深度有限。',
   },
   {
     key: 'fast',
     icon: '⚡',
     label: '快速',
     hint: '约20–40秒',
-    short: '本次消耗 5 积分。只讲基础盘面要点：不注入数据参考/古籍，约 350～480 字，预计 20～40 秒内完成。',
+    short: '只讲基础盘面要点：不注入数据参考/古籍，约 350～480 字，预计 20～40 秒内完成。',
     desc: '快速：只依据基础盘面事实给核心结论与 3 条短要点，不注入数据参考/古籍、不带历史对话；目标 30 秒内、最慢不超过约 40 秒。',
   },
   {
@@ -44,7 +46,7 @@ const OPTIONS: Option[] = [
     icon: '◉',
     label: '完整',
     hint: '约1.5–2分',
-    short: '本次消耗 10 积分。全量注入：数据参考 13 维 + 全部古籍/倪师资料，预计约 1 分半～2 分钟。',
+    short: '全量注入：数据参考 13 维 + 全部古籍/倪师资料，预计约 1 分半～2 分钟。',
     desc: '完整：注入数据参考全部 13 维 + 全部古籍/倪师资料做系统细读，深度最高，预计约 1.5～2 分钟。',
   },
 ];
@@ -69,32 +71,52 @@ export default function InterpretModeSwitch({
   style?: CSSProperties;
   /** 父级已拿到定价时直接传入；不传则组件自己拉一次 /rewards。 */
   pricing?: Partial<RewardPricing>;
-  /** 传 ziwei 用紫微价，传 heming 用紫微合盘价（合盘在紫微价基础上再涨 50%）。 */
+  /** 传 ziwei 或 heming 时按服务器设置的倍数计算。 */
   system?: 'standard' | 'ziwei' | 'heming';
 }) {
-  const fallback: RewardPricing = system === 'ziwei'
-    ? { chart: 6.5, local: 1.3, quick: 13, full: 39 }
-    : system === 'heming'
-      ? { chart: 9.75, local: 1.95, quick: 19.5, full: 58.5 }
-      : { chart: 5, local: 1, quick: 10, full: 30 };
   const [remotePricing, setRemotePricing] = useState<RewardPricing | null>(null);
 
   useEffect(() => {
     if (pricingProp) return;
     let alive = true;
-    const apply = (s: { pricing: RewardPricing; ziweiPricing: RewardPricing; hemingPricing?: RewardPricing }) => {
-      if (!alive) return;
-      setRemotePricing(system === 'ziwei' ? s.ziweiPricing : system === 'heming' ? (s.hemingPricing || s.pricing) : s.pricing);
+    let fromAccount = false;
+    const build = (base: RewardPricing, surcharge: number, discount: number): RewardPricing => ({
+      chart: pointCost(Number(base.chart) || 0, surcharge, discount),
+      local: pointCost(Number(base.local) || 0, surcharge, discount),
+      quick: pointCost(Number(base.quick) || 0, surcharge, discount),
+      full: pointCost(Number(base.full) || 0, surcharge, discount),
+    });
+    // /rewards 返回的是未打折的价格，这里按实际扣费方式算上邮箱验证折扣。
+    const apply = (s: RewardsSummary) => {
+      const base = s?.basePricing || s?.pricing;
+      if (!alive || !base) return;
+      fromAccount = true;
+      const surcharge = system === 'ziwei' ? Number(s.ziweiSurcharge) || 1 : system === 'heming' ? Number(s.hemingSurcharge) || 1 : 1;
+      setRemotePricing(build(base, surcharge, s.emailVerified ? Number(s.discountRate) || 1 : 1));
     };
-    rewards()
-      .then((s) => {
-        if (!alive) return;
-        cacheRewardsSummary(s);
-        apply(s);
-      })
-      .catch(() => undefined);
+    const loadPublic = () => fetchPointRules().then((r) => {
+      if (!alive || fromAccount) return;
+      if (r) {
+        const surcharge = system === 'ziwei' ? r.ziweiSurcharge : system === 'heming' ? r.hemingSurcharge : 1;
+        setRemotePricing(build(r, surcharge, 1));
+      } else if (getAccessToken()) {
+        const cached = getCachedRewardsSummary();
+        if (cached) apply(cached);
+      }
+    });
+    if (getAccessToken()) {
+      rewards()
+        .then((s) => {
+          if (!alive) return;
+          cacheRewardsSummary(s);
+          apply(s);
+        })
+        .catch(() => loadPublic());
+    } else {
+      void loadPublic();
+    }
     const onRewards = (event: Event) => {
-      const detail = (event as CustomEvent<{ pricing: RewardPricing; ziweiPricing: RewardPricing; hemingPricing?: RewardPricing }>).detail;
+      const detail = (event as CustomEvent<RewardsSummary>).detail;
       if (detail) apply(detail);
     };
     window.addEventListener('zw:rewards-updated', onRewards as EventListener);
@@ -104,21 +126,29 @@ export default function InterpretModeSwitch({
     };
   }, [pricingProp, system]);
 
-  const priceOf = (key: InterpretMode): number => {
+  // 没拿到服务器价格前不显示具体数字。
+  const priceOf = (key: InterpretMode): number | null => {
     const priceKey = key === 'fast' ? 'quick' : key;
-    const value = pricingProp?.[priceKey] ?? remotePricing?.[priceKey] ?? fallback[priceKey];
-    return Number(value);
+    const raw = pricingProp?.[priceKey] ?? remotePricing?.[priceKey];
+    if (raw === undefined || raw === null) return null;
+    const n = Number(raw);
+    return Number.isFinite(n) ? n : null;
   };
 
   const options = OPTIONS
     .filter(o => (allowLocal || o.key !== 'local') && (allowFull || o.key !== 'full'))
-    .map((o) => ({
-    ...o,
-    points: priceOf(o.key),
-    baseHint: o.hint,
-    hint: `${formatPoints(priceOf(o.key))} 分 · ${o.hint}`,
-    short: `本次消耗 ${formatPoints(priceOf(o.key))} 积分。${o.short.replace(/^本次消耗\s*[\d.]+\s*积分。/, '')}`,
-  }));
+    .map((o) => {
+      const points = priceOf(o.key);
+      const cost = points === null ? '' : points > 0 ? `本次消耗 ${formatPoints(points)} 积分` : '本次免费';
+      const tag = points === null ? '' : points > 0 ? `${formatPoints(points)} 分` : '免费';
+      return {
+        ...o,
+        cost,
+        baseHint: o.hint,
+        hint: tag ? `${tag} · ${o.hint}` : o.hint,
+        short: cost ? `${cost}。${o.short}` : o.short,
+      };
+    });
   const current = options.find(o => o.key === value) ?? options[0];
 
   return (
@@ -126,7 +156,7 @@ export default function InterpretModeSwitch({
       <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 10, marginBottom: 7 }}>
         <span style={{ fontSize: 10.5, letterSpacing: '0.18em', color: 'var(--tx-3)' }}>解读方式</span>
         <span style={{ fontSize: 10.5, letterSpacing: '0.04em', color: 'var(--ac)' }}>
-          {current.label} · 本次消耗 {formatPoints(current.points)} 积分 · {current.baseHint}
+          {[current.label, current.cost, current.baseHint].filter(Boolean).join(' · ')}
         </span>
       </div>
 
@@ -143,7 +173,7 @@ export default function InterpretModeSwitch({
               type="button"
               role="tab"
               aria-selected={on}
-              aria-label={`${o.label}解读，消耗 ${formatPoints(o.points)} 积分`}
+              aria-label={o.cost ? `${o.label}解读，${o.cost}` : `${o.label}解读`}
               title={o.desc}
               disabled={disabled}
               onClick={() => onChange(o.key)}

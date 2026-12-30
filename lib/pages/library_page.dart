@@ -51,7 +51,7 @@ class _LibraryPageState extends State<LibraryPage> {
   Widget build(BuildContext context) {
     return MjPageShell(
       title: '古籍原典库',
-      subtitle: 'CLASSICS · 全文检索',
+      subtitle: '古籍原典 · 全文检索',
       child: FutureBuilder<List<MjBook>>(
         future: _future,
         builder: (context, snap) {

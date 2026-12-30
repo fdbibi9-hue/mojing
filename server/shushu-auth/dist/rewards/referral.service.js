@@ -38,9 +38,7 @@ let ReferralService = ReferralService_1 = class ReferralService {
                 this.logger.warn(`Referral skipped: inviter ${invitee.referredByUserId} no longer exists`);
                 return { rewarded: false };
             }
-            const bonus = this.configService.getOrThrow('rewards.referralBonus', {
-                infer: true,
-            });
+            const bonus = this.rewardsService.settings().referralBonus;
             await this.rewardsService.applyChange(manager, inviter, bonus, {
                 type: point_transaction_entity_1.PointTransactionType.ReferralBonus,
                 reference: `referral:inviter:${invitee.id}`,

@@ -46,7 +46,7 @@ export default function ChatPanel({ chart }: ChatPanelProps) {
       const res = await fetch('/api/interpret', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...(await authHeadersAsync()) },
-        body: JSON.stringify({ chart, messages: [...messages, userMsg] }),
+        body: JSON.stringify({ chart, messages: [...messages, userMsg], mode: 'fast', followUp: true }),
       });
 
       if (res.status === 404) throw new Error('api-missing');

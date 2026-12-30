@@ -16,20 +16,33 @@ import '../state/app_state.dart';
 import '../state/stores.dart';
 import '../widgets/method_intro.dart';
 import '../widgets/chart_board.dart';
+import 'chart_cross_nav.dart';
 import '../widgets/forms.dart';
-import '../widgets/interpret_mode_bar.dart';
-import '../widgets/model_picker.dart';
 import '../widgets/interpret_result.dart';
+import '../widgets/interpret_session.dart';
+import '../widgets/followup_panel.dart';
 import '../widgets/page_shell.dart';
 import '../widgets/school_chips.dart';
 import '../widgets/states.dart';
-import '../widgets/surface.dart';
 import 'auth_page.dart';
+import 'knowledge_star_page.dart';
+import '../engine/local_conclusion.dart';
+import '../widgets/local_conclusion_card.dart';
+import '../widgets/chart_guide.dart';
 
 class ChartPage extends StatefulWidget {
-  const ChartPage({super.key, this.initial});
+  const ChartPage({
+    super.key,
+    this.initial,
+    this.initialAsk,
+    this.autoCast = false,
+  });
 
   final BirthInfo? initial;
+  final bool autoCast;
+
+  /// 从综合页带入的合参问题。只预填提示，绝不自动发起解读。
+  final String? initialAsk;
 
   @override
   State<ChartPage> createState() => _ChartPageState();
@@ -49,12 +62,115 @@ class _ChartPageState extends State<ChartPage> {
   /// 解读档位（本地 / 快速 / 完整）
   InterpretMode _mode = InterpretMode.quick;
 
+  final GlobalKey _followAnchor = GlobalKey();
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.autoCast && widget.initial != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _chart != null) return;
+        _cast(widget.initial!);
+      });
+    }
+  }
+  String? _followPrefill;
+  int _followNonce = 0;
+
+  static const List<String> _ziweiSuggestions = [
+    '命宫及相关宫位的整体格局怎样？请结合主星与四化用大白话说明',
+    '当前大限与今年流年四化重点是什么？',
+    '事业官禄与财帛宫怎么看？',
+    '夫妻宫感情与相处有何提示？',
+  ];
+
+  static const Map<String, List<String>> _ziweiCategories = {
+    '命宫格局': [
+      '命宫三方四正格局如何？请结合主星与四化说明',
+      '命宫空宫或借星时该怎么理解？',
+    ],
+    '岁运四化': [
+      '当前大限与今年流年四化重点是什么？',
+      '下一限与明年流年有哪些转折要提前准备？',
+    ],
+    '事业财帛': [
+      '事业官禄与财帛宫怎么看？',
+      '近期求财与职业选择要注意哪些宫位联动？',
+    ],
+    '感情相处': [
+      '夫妻宫感情与相处有何提示？',
+      '人际仆役与迁移宫对我外出合作有何影响？',
+    ],
+  };
+
+  static const List<String> _ziweiExtra = [
+    '福德宫与精神状态有什么提示？',
+    '疾厄宫健康方面需要注意什么？',
+    '田宅与家庭资产如何经营？',
+    '把上面的建议整理成具体行动清单',
+  ];
+
+  bool get _canFollowUp {
+    final aiText = _interp.textFor(_mode);
+    return !_interp.isBusy(_mode) &&
+        aiText != null &&
+        aiText.trim().isNotEmpty &&
+        _mode != InterpretMode.local &&
+        _chart != null;
+  }
+
+  void _openStarKnowledge(String star, String topicKey) {
+    AppScope.read(context).triggerHaptic();
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => KnowledgeStarPage(star: star, topicKey: topicKey),
+      ),
+    );
+  }
+
+  void _askPalace(Palace palace) {
+    final chart = _chart;
+    if (chart == null) return;
+    AppScope.read(context).triggerHaptic();
+    if (!_canFollowUp) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text(
+              '请先完成快速或完整 AI 解读，再针对此宫位追问',
+              style: TextStyle(fontFamily: MjFont.sans, fontSize: 12.5),
+            ),
+            duration: Duration(milliseconds: 1800),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      return;
+    }
+    setState(() {
+      _followPrefill = composePalaceFollowUpDraft(chart, palace);
+      _followNonce++;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final ctx = _followAnchor.currentContext;
+      if (ctx == null) return;
+      Scrollable.ensureVisible(
+        ctx,
+        duration: MjMotion.panel,
+        curve: MjMotion.softOut,
+        alignment: 0.08,
+      );
+    });
+  }
+
   void _cast(BirthInfo birth) {
     final state = AppScope.read(context);
     setState(() {
       _busy = true;
       _error = null;
       _interp.clear();
+      _followPrefill = null;
+      _followNonce = 0;
     });
     try {
       final chart = generateChart(
@@ -63,7 +179,7 @@ class _ChartPageState extends State<ChartPage> {
         now: DateTime.now(),
         options: ChartOptions(leapMonth: state.leapPolicy),
       );
-      state.rememberBirth(birth);
+      state.rememberBirth(birth, kind: 'ziwei');
       setState(() {
         _chart = chart;
         _busy = false;
@@ -188,22 +304,10 @@ class _ChartPageState extends State<ChartPage> {
     return j;
   }
 
-  /// 切换解读档位：优先显示该档已有结果；没有才请求，切回不会重复扣费。
+  /// 切换解读档位：只切换展示，已有结果直接显示；绝不自动发起解读。
   void _switchMode(InterpretMode m) {
-    if (_mode == m) {
-      if (_interp.textFor(m) == null &&
-          _interp.errorFor(m) == null &&
-          !_interp.isBusy(m)) {
-        _interpret(mode: m);
-      }
-      return;
-    }
+    if (_mode == m) return;
     setState(() => _mode = m);
-    if (_interp.textFor(m) == null &&
-        _interp.errorFor(m) == null &&
-        !_interp.isBusy(m)) {
-      _interpret(mode: m);
-    }
   }
 
   @override
@@ -217,6 +321,8 @@ class _ChartPageState extends State<ChartPage> {
             onPressed: () => setState(() {
               _chart = null;
               _interp.clear();
+              _followPrefill = null;
+              _followNonce = 0;
             }),
             child: Text(
               '重排',
@@ -232,6 +338,14 @@ class _ChartPageState extends State<ChartPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (_error != null) MjNotice(text: _error!, tone: MjNoticeTone.error),
+          if (widget.initialAsk != null && widget.initialAsk!.trim().isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: MjGrid.s3),
+              child: MjNotice(
+                text:
+                    '已带入合参问题，请排盘后手动点击「开始快速解读」或「开始完整解读」。\n${widget.initialAsk}',
+              ),
+            ),
           if (_busy)
             const Padding(
               padding: EdgeInsets.symmetric(vertical: MjGrid.s12),
@@ -264,9 +378,54 @@ class _ChartPageState extends State<ChartPage> {
               onChanged: (i) => setState(() => _school = i),
             ),
           ),
+        LocalConclusionCard(
+          conclusion: concludeZiwei(chart),
+          onStartGuide: () => showChartGuide(
+            context,
+            title: '带我看懂这张紫微盘',
+            steps: [
+              const ChartGuideStep(
+                title: '先看命宫——代表你自己',
+                body: '命宫是盘里代表「你」的那一格。有主星就先看主星气质；如果空着，就看对面宫位和相关宫位借来的星。',
+              ),
+              const ChartGuideStep(
+                title: '再看财、官等关键宫',
+                body: '命、财、官、外出相关的宫位会互相影响。单独盯一颗星容易偏，合在一起看更稳。',
+              ),
+              ChartGuideStep(
+                title: '五行局与身宫',
+                body: '本盘五行局是「${chart.wuxingJuName}」（一种整体气质标签）。把身宫和命宫一起看，性格更完整。',
+              ),
+              const ChartGuideStep(
+                title: '最后看十年运与当年运',
+                body: '原盘是底色；大限大约十年一段像换舞台；流年是当年节奏。先看懂自己，再看运势。',
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: MjGrid.s3),
+        Theme(
+          data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+          child: ExpansionTile(
+            key: const ValueKey('ziwei-detail-expand'),
+            initiallyExpanded: true,
+            tilePadding: EdgeInsets.zero,
+            title: Text(
+              '详细盘面（十二宫、十年运、当年运，可收起）',
+              style: TextStyle(
+                fontFamily: MjFont.sans,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: MjColors.textSecondary,
+              ),
+            ),
+            children: [
         // 盘面：本命 / 大限 / 流年 + 三方四正 + 四化详情，与网页端同一套交互
         ChartBoard(
           chart: chart,
+          canAskPalace: _canFollowUp,
+          onAskPalace: _askPalace,
+          onOpenStarKnowledge: _openStarKnowledge,
           onPalaceTap: (p) => showModalBottomSheet<void>(
             context: context,
             isScrollControlled: true,
@@ -274,58 +433,88 @@ class _ChartPageState extends State<ChartPage> {
             builder: (_) => PalaceDetailSheet(palace: p),
           ),
         ),
+            ],
+          ),
+        ),
 
+        const SizedBox(height: MjGrid.s4),
+        ChartCrossNavBar(
+          switchContext: ChartSwitchContext(
+            currentMethodId: 'ziwei',
+            birth: chart.birthInfo,
+          ),
+        ),
         const SizedBox(height: MjGrid.s6),
-        const MjSectionTitle(index: '解读', title: 'AI 解读'),
-        const SizedBox(height: MjGrid.s3),
-        InterpretModeBar(
+        InterpretSessionPanel(
           mode: _mode,
-          onChanged: (m) => _switchMode(m),
+          onModeChanged: _switchMode,
           system: 'ziwei',
           rewards: state.rewards,
           fullEnabled: true,
-        ),
-        const SizedBox(height: MjGrid.s2),
-        const Align(
-          alignment: Alignment.centerRight,
-          child: ModelPickerButton(),
-        ),
-        const SizedBox(height: MjGrid.s3),
-        if (aiError != null)
-          MjNotice(
-            text: aiError,
-            tone: MjNoticeTone.warn,
-            action: state.isLoggedIn
-                ? null
-                : () => Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const AuthPage()),
-                    ),
-            actionLabel: state.isLoggedIn ? null : '去登录',
+          methodId: 'ziwei',
+          error: aiError,
+          loggedIn: state.isLoggedIn,
+          onLogin: () => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const AuthPage()),
           ),
-        if (aiBusy)
-          Padding(
-            padding: const EdgeInsets.only(bottom: MjGrid.s3),
-            child: InterpretProgressCard(
-              progress: _interp.progressFor(_mode),
-              mode: _mode,
-              label: '紫微斗数 · AI 解读生成中',
-            ),
-          )
-        else if (aiText != null)
-          InterpretResultCard(
-            title: '紫微斗数 · ${_mode.label}',
-            text: aiText,
-          )
-        else
-          MjPillButton(
-            label: aiError != null
-                ? '重试 · 不扣积分'
-                : _mode == InterpretMode.local
-                    ? '查看本地模板 · 免费'
-                    : '请求解读 · ${interpretCostLabel('ziwei', _mode, state.rewards)}',
-            expand: true,
-            onPressed: () => _interpret(),
-          ),
+          busy: aiBusy,
+          progress: _interp.progressFor(_mode),
+          progressLabel: '紫微斗数 · AI 解读生成中',
+          text: aiText,
+          resultTitle: '紫微斗数 · ${_mode.label}',
+          onStart: () => _interpret(),
+          followUp: (!aiBusy &&
+                  aiText != null &&
+                  aiText.trim().isNotEmpty &&
+                  _mode != InterpretMode.local &&
+                  _chart != null)
+              ? KeyedSubtree(
+                  key: _followAnchor,
+                  child: FollowUpPanel(
+                    key: ValueKey('ziwei-followup-${_mode.key}-${aiText.hashCode}'),
+                    suggestions: _ziweiSuggestions,
+                    suggestionCategories: _ziweiCategories,
+                    extraSuggestions: _ziweiExtra,
+                    hintText: '针对这张紫微命盘继续追问…',
+                    prefillText: _followPrefill,
+                    prefillNonce: _followNonce,
+                    baseMessages: [
+                      {
+                        'role': 'user',
+                        'content': '请综合解读这张紫微命盘（${_mode.label}）',
+                      },
+                      {'role': 'assistant', 'content': aiText},
+                    ],
+                    onAsk: (question, history, {required requestId, onProgress}) {
+                      final st = AppScope.read(context);
+                      final c = _chart!;
+                      final payload = _chartPayload(c);
+                      return _ai.interpretZiwei(
+                        token: st.token ?? '',
+                        chart: payload,
+                        facts: ziweiFactsFromChart(payload),
+                        mode: _mode,
+                        modelId: st.selectedModelId?.toString(),
+                        history: history,
+                        followUp: true,
+                        requestId: requestId,
+                        onProgress: onProgress,
+                      );
+                    },
+                    onTurnCompleted: (q, ans, modelId) {
+                      AiHistoryStore.add(
+                        method: 'ziwei',
+                        title: '紫微斗数 · 追问',
+                        mode: _mode.key,
+                        text: '问：$q\n\n$ans',
+                        model: modelId,
+                        scope: AppScope.read(context).user?.id ?? 'guest',
+                      );
+                    },
+                  ),
+                )
+              : null,
+        ),
         const SizedBox(height: MjGrid.s8),
       ],
     );

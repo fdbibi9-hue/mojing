@@ -532,7 +532,7 @@ String? trialNoteOf(MjSystemEntry e) {
     '/horary-astro', '/cup', '/candle', '/electional',
   };
   if (aiRoutes.contains(route)) {
-    return '「${e.name}」需上传图片或描述，由服务器模型判读；'
+    return '「${e.name}」需上传图片或描述，联网后由智能解读判读；'
         '本机不做图像分析，也不缓存照片。';
   }
   String? host;

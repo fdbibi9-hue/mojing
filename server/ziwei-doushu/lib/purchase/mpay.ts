@@ -14,29 +14,32 @@ import fs from 'node:fs';
 import crypto from 'node:crypto';
 import { Pool } from 'pg';
 
-export type PurchasePackage = {
-  id: string;
-  points: number;
-  price: string;      // 实付（元，两位小数字符串）
-  original: string;   // 划线原价
-  tag: string;
-  title: string;
-  desc: string;
-  badge?: string;
-  limitOnce?: boolean;
-};
+import {
+  findModelPackageForSettlement,
+  findSellableModelPackage,
+  findSellablePackage,
+  loadCatalog,
+  type ModelGroupPackage,
+  type PurchasePackage,
+} from './catalog';
 
-/** 套餐与发卡站同价：体验装每人限购 1 次。 */
-export const PACKAGES: PurchasePackage[] = [
-  { id: 'trial', points: 5000, price: '0.01', original: '0.01', tag: '体验', title: '5000 积分 · 体验装', desc: '首次体验专享，每人限购 1 次', badge: '限购 1 次', limitOnce: true },
-  { id: 'p3000', points: 3000, price: '24.00', original: '30.00', tag: '轻量', title: '3000 积分', desc: '日常快速解读，够用一阵', badge: '8 折' },
-  { id: 'p10000', points: 10000, price: '70.00', original: '100.00', tag: '常用', title: '10000 积分', desc: '完整解读与合盘一起用', badge: '7 折' },
-  { id: 'p20000', points: 20000, price: '120.00', original: '200.00', tag: '进阶', title: '20000 积分', desc: '深度排盘与专题解读', badge: '6 折' },
-  { id: 'p50000', points: 50000, price: '250.00', original: '500.00', tag: '长期', title: '50000 积分', desc: '整月乃至整季深度使用', badge: '5 折' },
-];
+// 套餐价格统一来自 data/app-remote-config.json（见 ./catalog），每次调用重新读取。
+export { catalogUnavailable, type Catalog, type ModelGroupPackage, type PurchasePackage } from './catalog';
+export { loadCatalog };
 
+/** 当前在售的积分套餐；配置无效时抛错。 */
 function findPackage(id: string): PurchasePackage | undefined {
-  return PACKAGES.find((p) => p.id === id);
+  return findSellablePackage(id);
+}
+
+/** 创建新订单用：只找当前在售的模型套餐；配置无效时抛错。 */
+export function findModelGroupPackageForSale(id: string): ModelGroupPackage | undefined {
+  return findSellableModelPackage(id);
+}
+
+/** 结算与查询已有订单用：已停用或已删除的已知模型套餐仍可识别。 */
+export function findModelGroupPackage(id: string): ModelGroupPackage | undefined {
+  return findModelPackageForSettlement(id);
 }
 
 // ── 配置读取（只在服务端；不写进仓库） ──────────────────────────────
@@ -104,6 +107,7 @@ function pool(): Pool {
 }
 
 let _schemaReady = false;
+let _snapshotReady = false;
 export async function ensurePurchaseSchema(): Promise<void> {
   if (_schemaReady) return;
   await pool().query(`
@@ -122,6 +126,19 @@ export async function ensurePurchaseSchema(): Promise<void> {
     );
     CREATE INDEX IF NOT EXISTS idx_mj_purchase_order_user ON mj_purchase_order(user_id, created_at DESC);
   `);
+  // 记录下单时要开通的模型，之后改动或删除套餐也不影响已有订单。失败时退回按套餐 id 识别。
+  try {
+    const col = await pool().query(
+      `SELECT 1 FROM information_schema.columns
+        WHERE table_schema = current_schema() AND table_name = 'mj_purchase_order' AND column_name = 'model_groups'`,
+    );
+    if (!col.rows.length) {
+      await pool().query('ALTER TABLE mj_purchase_order ADD COLUMN IF NOT EXISTS model_groups text[]');
+    }
+    _snapshotReady = true;
+  } catch (e) {
+    console.warn('[purchase] 无法添加 model_groups 列：', e instanceof Error ? e.message : e);
+  }
   _schemaReady = true;
 }
 
@@ -279,7 +296,15 @@ export type OrderRow = {
   trade_no: string | null;
   created_at: string;
   paid_at: string | null;
+  model_groups?: string[] | null;
 };
+
+/** 订单应开通的模型；积分订单一律按订单里保存的积分入账，返回 null。 */
+export function orderModelGroups(order: OrderRow): string[] | null {
+  if (Number(order.points) > 0) return null;
+  if (Array.isArray(order.model_groups) && order.model_groups.length) return order.model_groups.map(String);
+  return findModelGroupPackage(order.package_id)?.groups ?? null;
+}
 
 export async function getOrder(outTradeNo: string): Promise<OrderRow | null> {
   await ensurePurchaseSchema();
@@ -287,22 +312,37 @@ export async function getOrder(outTradeNo: string): Promise<OrderRow | null> {
   return (r.rows[0] as OrderRow) || null;
 }
 
-export async function countPaidTrial(userId: number): Promise<number> {
+export async function countPaidTrial(userId: number, packageId = 'trial'): Promise<number> {
   await ensurePurchaseSchema();
   const r = await pool().query(
-    "SELECT count(*)::int AS n FROM mj_purchase_order WHERE user_id = $1 AND package_id = 'trial' AND status = 'paid'",
-    [userId],
+    "SELECT count(*)::int AS n FROM mj_purchase_order WHERE user_id = $1 AND package_id = $2 AND status = 'paid'",
+    [userId, packageId],
   );
   return Number(r.rows[0]?.n || 0);
+}
+
+export async function getModelGroups(userId: number): Promise<string[]> {
+  await ensurePurchaseSchema();
+  const r = await pool().query('SELECT "modelGroups" AS groups FROM "user" WHERE id = $1', [userId]);
+  const v = r.rows[0]?.groups;
+  return Array.isArray(v) && v.length ? v.map(String) : ['deepseek'];
 }
 
 export async function createPendingOrder(input: {
   outTradeNo: string;
   userId: number;
-  pkg: PurchasePackage;
+  pkg: { id: string; title: string; price: string; points: number; groups?: string[] };
   payType: string;
 }): Promise<void> {
   await ensurePurchaseSchema();
+  if (input.pkg.groups?.length && _snapshotReady) {
+    await pool().query(
+      `INSERT INTO mj_purchase_order (out_trade_no, user_id, package_id, package_title, points, money, pay_type, status, model_groups)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,'pending',$8::text[])`,
+      [input.outTradeNo, input.userId, input.pkg.id, input.pkg.title, input.pkg.points, input.pkg.price, input.payType, input.pkg.groups],
+    );
+    return;
+  }
   await pool().query(
     `INSERT INTO mj_purchase_order (out_trade_no, user_id, package_id, package_title, points, money, pay_type, status)
      VALUES ($1,$2,$3,$4,$5,$6,$7,'pending')`,
@@ -336,24 +376,43 @@ export async function settleOrder(outTradeNo: string, tradeNo: string): Promise<
       await client.query('COMMIT');
       return { credited: false, alreadyPaid: true, balance: Number(u.rows[0].points || 0) };
     }
-    const balance = Number(u.rows[0].points || 0) + Number(order.points);
-    await client.query('UPDATE "user" SET points = $1 WHERE id = $2', [balance, order.user_id]);
+    const baseBalance = Number(u.rows[0].points || 0);
+    const modelGroups = orderModelGroups(order);
+    if (!modelGroups && order.out_trade_no.startsWith('MJMG')) {
+      // 认不出的模型订单不能当成 0 积分入账；保持未结算，等配置恢复后重试。
+      throw new Error(`unknown model package: ${order.package_id}`);
+    }
+    let balance = baseBalance;
+    if (modelGroups) {
+      // 模型群组订单：不增加积分，只把目标群组并入账号现有 modelGroups（保留默认 deepseek）
+      await client.query(
+        `UPDATE "user"
+            SET "modelGroups" = ARRAY(
+              SELECT DISTINCT unnest(COALESCE("modelGroups", ARRAY['deepseek']::text[]) || $1::text[])
+            )
+          WHERE id = $2`,
+        [modelGroups, order.user_id],
+      );
+    } else {
+      balance = baseBalance + Number(order.points);
+      await client.query('UPDATE "user" SET points = $1 WHERE id = $2', [balance, order.user_id]);
+      // 唯一索引 UQ_point_transaction_user_type_reference：重复 reference 不重复记账
+      await client.query(
+        `INSERT INTO point_transaction ("userId", amount, type, reference, "balanceAfter", metadata, "createdAt")
+         VALUES ($1, $2, 'purchase', $3, $4, $5::jsonb, now())
+         ON CONFLICT ("userId", type, reference) DO NOTHING`,
+        [
+          order.user_id,
+          Number(order.points),
+          outTradeNo,
+          balance,
+          JSON.stringify({ packageId: order.package_id, title: order.package_title, money: order.money, tradeNo }),
+        ],
+      );
+    }
     await client.query(
       `UPDATE mj_purchase_order SET status = 'paid', trade_no = $1, paid_at = now() WHERE out_trade_no = $2`,
       [tradeNo || order.trade_no || '', outTradeNo],
-    );
-    // 唯一索引 UQ_point_transaction_user_type_reference：重复 reference 不重复记账
-    await client.query(
-      `INSERT INTO point_transaction ("userId", amount, type, reference, "balanceAfter", metadata, "createdAt")
-       VALUES ($1, $2, 'purchase', $3, $4, $5::jsonb, now())
-       ON CONFLICT ("userId", type, reference) DO NOTHING`,
-      [
-        order.user_id,
-        Number(order.points),
-        outTradeNo,
-        balance,
-        JSON.stringify({ packageId: order.package_id, title: order.package_title, money: order.money, tradeNo }),
-      ],
     );
     await client.query('COMMIT');
     return { credited: true, alreadyPaid: false, balance };

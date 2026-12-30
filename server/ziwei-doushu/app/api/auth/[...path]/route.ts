@@ -5,6 +5,28 @@
  * Android WebView 都只访问本站同源地址；离线壳由 layout 的 fetch 重写指到站点。
  */
 import type { NextRequest } from 'next/server';
+import {
+  isWebBrowserRequest,
+  turnstileConfigured,
+  turnstileMessage,
+  turnstileTokenFrom,
+  verifyTurnstileToken,
+} from '@/lib/api/turnstile';
+
+// Web 浏览器端登录 / 注册必须通过 Cloudflare Turnstile；原生 App 请求不带浏览器特征，保持原样。
+const TURNSTILE_PROTECTED = new Set(['auth/email/login', 'auth/email/register', 'auth/email/code-login']);
+
+function turnstileReject(status: number, reason: 'missing' | 'invalid' | 'unavailable'): Response {
+  return new Response(JSON.stringify({
+    status,
+    error: reason === 'missing' ? 'turnstile_required' : reason === 'invalid' ? 'turnstile_invalid' : 'turnstile_unavailable',
+    errors: { turnstile: reason === 'missing' ? 'turnstileRequired' : reason === 'invalid' ? 'turnstileInvalid' : 'turnstileUnavailable' },
+    message: turnstileMessage(reason),
+  }), {
+    status,
+    headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' },
+  });
+}
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -16,6 +38,13 @@ async function proxy(req: NextRequest, ctx: { params: Promise<{ path: string[] }
   // 前端固定请求 /api/auth/v1/*，认证服务本身已是 /api/v1/*，这里要去掉重复的 v1。
   const parts = (path || []).filter(Boolean);
   const rest = parts[0] === 'v1' ? parts.slice(1) : parts;
+  const joined = rest.join('/').toLowerCase();
+  if (joined === 'rewards/music-search-refund') {
+    return new Response(JSON.stringify({ error: 'forbidden', message: 'internal endpoint' }), {
+      status: 403,
+      headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' },
+    });
+  }
   const target = `${AUTH_SERVICE_URL}/api/v1/${rest.join('/')}${req.nextUrl.search}`;
 
   const headers = new Headers(req.headers);
@@ -34,6 +63,18 @@ async function proxy(req: NextRequest, ctx: { params: Promise<{ path: string[] }
   let body: ArrayBuffer | undefined;
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     body = await req.arrayBuffer();
+  }
+
+  if (req.method === 'POST' && TURNSTILE_PROTECTED.has(joined) && turnstileConfigured() && isWebBrowserRequest(req)) {
+    let parsed: unknown = null;
+    if (body && body.byteLength > 0) {
+      try { parsed = JSON.parse(new TextDecoder().decode(body)); } catch { parsed = null; }
+    }
+    const action = joined === 'auth/email/register' ? 'register' : 'login';
+    const verdict = await verifyTurnstileToken(turnstileTokenFrom(req, parsed), req, action);
+    if (!verdict.ok) {
+      return turnstileReject(verdict.reason === 'unavailable' ? 503 : 403, verdict.reason);
+    }
   }
 
   let upstream: Response;

@@ -1,5 +1,3 @@
-import 'dart:ui' as ui;
-
 import 'package:flutter/material.dart';
 
 /// Mojing "ink & gold" palette, aligned with the app design tokens
@@ -165,29 +163,23 @@ class InkGlassScaffold extends StatelessWidget {
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(7, 3, 7, 7),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(30),
-            child: BackdropFilter(
-              filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [Color(0x26FFF1D9), Color(0x12C8A96A), Color(0x20070504)],
-                    stops: [0.0, 0.28, 1.0],
-                  ),
-                  border: Border.all(
-                    color: const Color(0xFFFFF3DD).withValues(alpha: 0.20),
-                  ),
-                  borderRadius: BorderRadius.circular(30),
-                ),
-                child: Scaffold(
-                  backgroundColor: Colors.transparent,
-                  appBar: appBar,
-                  body: body,
-                ),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0x26FFF1D9), Color(0x12C8A96A), Color(0x20070504)],
+                stops: [0.0, 0.28, 1.0],
               ),
+              border: Border.all(
+                color: const Color(0xFFFFF3DD).withValues(alpha: 0.20),
+              ),
+              borderRadius: BorderRadius.circular(30),
+            ),
+            child: Scaffold(
+              backgroundColor: Colors.transparent,
+              appBar: appBar,
+              body: body,
             ),
           ),
         ),
@@ -196,7 +188,7 @@ class InkGlassScaffold extends StatelessWidget {
   }
 }
 
-/// 带实时背景模糊的墨金玻璃卡片，资源版本页所有面板统一使用。
+/// 墨金纸感卡片：半透底 + 细描边，资源版本页所有面板统一使用，无实时模糊。
 class InkGlassPanel extends StatelessWidget {
   const InkGlassPanel({
     super.key,
@@ -209,15 +201,9 @@ class InkGlassPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(20),
-      child: BackdropFilter(
-        filter: ui.ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-        child: DecoratedBox(
-          decoration: InkGold.panel(),
-          child: Padding(padding: padding, child: child),
-        ),
-      ),
+    return DecoratedBox(
+      decoration: InkGold.panel(),
+      child: Padding(padding: padding, child: child),
     );
   }
 }

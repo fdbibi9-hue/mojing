@@ -14,8 +14,6 @@ import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { useTheme } from './ThemeProvider';
 import { motion, AnimatePresence } from 'framer-motion';
 import { createPortal } from 'react-dom';
-import { useAuth } from './AuthProvider';
-import { formatPoints, getAccessToken, getCachedUser, saveUser } from '@/lib/client/auth';
 
 type Hit = { id: number; name: string; artist: string; album: string; picUrl: string; duration: number };
 type Play = { id: number; url: string; level: string; br: number; type: string; size: number };
@@ -110,7 +108,6 @@ function readResumeSnapshot(): ResumeSnapshot | null {
 function MusicPlayer() {
   // 只读一次路径，不订阅路由变化：路由切换不再触发播放器重渲染。
   const { theme } = useTheme();
-  const { openPanel } = useAuth();
   const dark = theme === 'dark';
   const [query, setQuery] = useState('');
   // 中文输入防误发：候选框开着（或选完字半秒内）时回车不触发搜索
@@ -133,9 +130,6 @@ function MusicPlayer() {
   const seekBarRef = useRef<HTMLDivElement | null>(null);
   const scrubRef = useRef(false);
   const [showSearch, setShowSearch] = useState(false);
-  const [buyTarget, setBuyTarget] = useState<Hit | null>(null);
-  const [buyBusy, setBuyBusy] = useState(false);
-  const [buyMsg, setBuyMsg] = useState('');
   const engineRef = useRef<'native' | 'html' | null>(null);
   const dragRef = useRef<{ dx: number; dy: number; startX: number; startY: number; moved: boolean; w: number; h: number; pointerId: number } | null>(null);
   const clickGuardRef = useRef(false);
@@ -536,7 +530,7 @@ function MusicPlayer() {
     const a = audioRef.current;
     if (song && song.id < 0) {
       setPlaying(false);
-      setMsg('本地音乐还在后台下载，稍后再点播放；不影响登录和其他功能。');
+      setMsg('本地音乐还在准备中，稍后再点播放；不影响登录和其他功能。');
       return;
     }
     if (!song || !a || retryRef.current >= 2 || !wantPlayRef.current) return;
@@ -573,85 +567,6 @@ function MusicPlayer() {
       setMsg(friendlyAudioError(e));
     } finally {
       setSearching(false);
-    }
-  };
-
-  const openBuy = (song: Hit) => {
-    setBuyMsg('');
-    setBuyTarget(song);
-  };
-
-  const purchaseAndDownload = async () => {
-    if (!buyTarget || buyBusy) return;
-    const token = getAccessToken();
-    if (!token) {
-      setBuyMsg('请先登录账号，登录后即可用积分下载。');
-      openPanel();
-      return;
-    }
-    setBuyBusy(true);
-    setBuyMsg('');
-    const requestId = (() => {
-      try {
-        if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') return crypto.randomUUID();
-      } catch { /* ignore */ }
-      return `music-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-    })();
-    try {
-      const r = await fetch('/api/music/download', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-auth-token': token,
-        },
-        body: JSON.stringify({
-          songId: buyTarget.id,
-          songName: buyTarget.name,
-          artist: buyTarget.artist,
-          requestId,
-        }),
-      });
-      const d = await r.json().catch(() => null) as {
-        url?: string; filename?: string; balance?: number; message?: string; error?: string;
-      } | null;
-      if (!r.ok || !d?.url) {
-        if (r.status === 401) openPanel();
-        setBuyMsg(d?.message || (r.status === 429 ? '今天已经下载过一首了，明天再来。' : '下载失败，请稍后再试。'));
-        return;
-      }
-      if (typeof d.balance === 'number') {
-        const cached = getCachedUser();
-        if (cached) {
-          const updated = { ...cached, points: d.balance };
-          saveUser(updated);
-          try {
-            window.dispatchEvent(new CustomEvent('zw:points-updated', { detail: { user: updated } }));
-          } catch { /* ignore */ }
-        }
-      }
-      const filename = d.filename || `${buyTarget.name}.mp3`;
-      if (native?.openExternal) {
-        const opened = native.openExternal(d.url);
-        if (!opened) window.open(d.url, '_blank', 'noopener,noreferrer');
-      } else {
-        const a = document.createElement('a');
-        a.href = d.url;
-        a.download = filename;
-        a.target = '_blank';
-        a.rel = 'noopener noreferrer';
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-      }
-      setBuyMsg('已开始下载，请到浏览器下载列表或系统“下载”目录查看。');
-      window.setTimeout(() => {
-        setBuyTarget(null);
-        setBuyMsg('');
-      }, 1600);
-    } catch {
-      setBuyMsg('网络不可用，下载失败，请稍后再试。');
-    } finally {
-      setBuyBusy(false);
     }
   };
 
@@ -1132,16 +1047,6 @@ function MusicPlayer() {
                 <span>{fmtDur(elapsedMs)}</span>
                 <span>{play ? (current && current.id < 0 ? '本地 · 离线' : '标准音质') : ''} · {fmtDur(current?.duration || 0)}</span>
               </div>
-              {current && current.id > 0 && (
-                <button
-                  type="button"
-                  onClick={() => openBuy(current)}
-                  className="w-full rounded-lg mt-2 text-[10.5px] font-semibold"
-                  style={{ height: 30, border: '1px solid ' + border, color: accent, background: 'transparent' }}
-                >
-                  100 积分 · 下载到本地（每天限 1 首）
-                </button>
-              )}
             </div>
           ) : (
             <div className="mt-3 rounded-xl px-3 py-2.5" style={{ border: '1px dashed ' + border, fontSize: 11.5, lineHeight: 1.7, color: mutedColor }}>
@@ -1215,15 +1120,6 @@ function MusicPlayer() {
                       </span>
                       <span className="text-[9px] block" style={{ color: mutedColor }}>{fmtDur(s.duration)}</span>
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => openBuy(s)}
-                      className="flex-shrink-0 rounded-lg px-2 text-[9.5px] font-semibold"
-                      style={{ height: 28, border: '1px solid ' + border, color: accent, background: 'transparent' }}
-                      title="100 积分下载到本地，每天限 1 首"
-                    >
-                      100 分下载
-                    </button>
                   </div>
                 ))}
               {hits.length > 0 && !searching && (
@@ -1284,75 +1180,6 @@ function MusicPlayer() {
         </div>
       </div>
 
-      {buyTarget && typeof document !== 'undefined' && createPortal(
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="音乐下载确认"
-          onClick={() => { if (!buyBusy) setBuyTarget(null); }}
-          style={{
-            position: 'fixed', inset: 0, zIndex: 2147483100,
-            background: 'rgba(4,8,18,.64)', backdropFilter: 'blur(12px)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 18,
-          }}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            style={{
-              width: 'min(92vw, 380px)', borderRadius: 24, padding: 18,
-              background: panelBg, border: '1px solid ' + border,
-              boxShadow: '0 28px 90px rgba(0,0,0,.5)',
-            }}
-          >
-            <div style={{ fontSize: 10, letterSpacing: '.2em', color: accent }}>音乐下载 · 100 积分</div>
-            <div style={{ marginTop: 8, fontSize: 20, fontWeight: 800, letterSpacing: '.02em', color: text }}>
-              {buyTarget.name}
-            </div>
-            <div style={{ marginTop: 3, fontSize: 11.5, color: mutedColor }}>{buyTarget.artist}</div>
-
-            <div style={{ marginTop: 14, borderRadius: 14, border: '1px solid ' + border, padding: 12, background: dark ? 'rgba(255,255,255,.025)' : 'rgba(255,255,255,.35)' }}>
-              <div className="flex items-center justify-between">
-                <span style={{ fontSize: 12, color: text }}>本次消耗</span>
-                <span style={{ fontSize: 18, fontWeight: 800, color: accent }}>100 <span style={{ fontSize: 10, fontWeight: 500 }}>积分</span></span>
-              </div>
-              <div style={{ marginTop: 8, fontSize: 10, lineHeight: 1.7, color: mutedColor }}>
-                每天最多下载 1 首；下载后保存到系统“下载”目录，可直接离线播放。
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between" style={{ marginTop: 11, fontSize: 10.5, color: mutedColor }}>
-              <span>当前积分</span>
-              <span style={{ color: text, fontWeight: 700 }}>{formatPoints(getCachedUser()?.points ?? 0)}</span>
-            </div>
-
-            {buyMsg && (
-              <div style={{ marginTop: 10, fontSize: 10.5, lineHeight: 1.6, color: accent }}>{buyMsg}</div>
-            )}
-
-            <div className="flex gap-2" style={{ marginTop: 14 }}>
-              <button
-                type="button"
-                disabled={buyBusy}
-                onClick={() => setBuyTarget(null)}
-                className="flex-1 rounded-xl text-[12px] disabled:opacity-50"
-                style={{ height: 42, border: '1px solid ' + border, color: mutedColor, background: 'transparent' }}
-              >
-                取消
-              </button>
-              <button
-                type="button"
-                disabled={buyBusy}
-                onClick={purchaseAndDownload}
-                className="flex-1 rounded-xl text-[12px] font-bold disabled:opacity-50"
-                style={{ height: 42, border: 'none', background: accent, color: dark ? '#121c3a' : '#fff' }}
-              >
-                {buyBusy ? '正在准备…' : '确认下载'}
-              </button>
-            </div>
-          </div>
-        </div>,
-        document.body,
-      )}
         </>,
         document.body,
       )}

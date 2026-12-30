@@ -1,0 +1,943 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>墨荆 · 网上体验</title>
+<meta name="description" content="墨荆网页版：不用下载，输入出生时间就能查看紫微斗数和八字，还可以免费体验一次解读。">
+<meta name="theme-color" content="#0F0B08">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230F0B08'/%3E%3Crect x='2' y='2' width='60' height='60' rx='14' fill='none' stroke='%23C9A96E' stroke-width='2'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-size='32' fill='%23E5C682' font-family='serif'%3E%E5%A2%A8%3C/text%3E%3C/svg%3E">
+<script>(function(){try{var t=localStorage.getItem('mojing-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+<style>
+:root{
+  --bg-deep:#0A0705;
+  --bg-base:#0F0B08;
+  --bg-card:rgba(24,18,13,0.82);
+  --bg-raised:rgba(32,24,18,0.92);
+  --glass-bg:rgba(24,18,13,0.72);
+  --glass-bg-solid:rgba(20,15,11,0.92);
+  --glass-rim:rgba(246,234,208,0.22);
+  --gold:#C9A96E;
+  --gold-bright:#E5C682;
+  --gold-grad:linear-gradient(135deg,#C9A96E 0%,#E5C682 100%);
+  --text-1:#F6EAD0;
+  --text-2:#CBBBA0;
+  --text-3:#9E8F76;
+  --text-on-gold:#151009;
+  --jade:#7CB698;
+  --amber:#D2A45A;
+  --cinnabar:#C85B4B;
+  --hairline:rgba(201,169,110,0.24);
+  --hairline-strong:rgba(201,169,110,0.44);
+  --shadow:0 16px 40px rgba(0,0,0,0.42);
+  --shadow-soft:0 8px 24px rgba(0,0,0,0.28);
+  --glow-gold:rgba(201,169,110,0.10);
+  --glow-umber:rgba(138,104,56,0.08);
+  --r-outer:24px;
+  --r-inner:16px;
+  --r-pill:999px;
+}
+[data-theme="light"]{
+  --bg-deep:#EBE4D7;
+  --bg-base:#F5F1E8;
+  --bg-card:rgba(251,249,244,0.94);
+  --bg-raised:#FFFEFC;
+  --glass-bg:rgba(251,249,244,0.84);
+  --glass-bg-solid:rgba(251,249,244,0.96);
+  --glass-rim:rgba(255,255,255,0.88);
+  --gold:#8E6A38;
+  --gold-bright:#231C15;
+  --gold-grad:linear-gradient(135deg,#231C15 0%,#3A2E22 100%);
+  --text-1:#1A1510;
+  --text-2:#4F463C;
+  --text-3:#847A6D;
+  --text-on-gold:#FAF7F1;
+  --jade:#3A6B58;
+  --amber:#8E632D;
+  --cinnabar:#A83B2C;
+  --hairline:rgba(156,138,112,0.28);
+  --hairline-strong:rgba(156,138,112,0.52);
+  --shadow:0 14px 36px rgba(42,32,20,0.11);
+  --shadow-soft:0 6px 20px rgba(42,32,20,0.07);
+  --glow-gold:rgba(142,106,56,0.09);
+  --glow-umber:rgba(158,139,112,0.08);
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-text-size-adjust:100%}
+body{
+  font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",system-ui,-apple-system,sans-serif;
+  background:var(--bg-base);color:var(--text-1);line-height:1.65;
+  min-height:100vh;padding-bottom:84px;
+  background-image:radial-gradient(60% 40% at 50% 0%,var(--glow-gold),transparent 70%);
+}
+a{color:inherit;text-decoration:none}
+button,input,select{font:inherit;color:inherit}
+button{background:none;border:none;cursor:pointer}
+.serif{font-family:"Songti SC","STSong","Noto Serif SC","Source Han Serif SC",Georgia,serif}
+.hidden{display:none!important}
+
+/* Floating Liquid-Glass Top Nav */
+.top-wrap{position:sticky;top:0;z-index:40;padding:10px 14px 0;pointer-events:none}
+.top-in{
+  pointer-events:auto;max-width:780px;margin:0 auto;height:54px;padding:0 14px;
+  border-radius:var(--r-pill);background:var(--glass-bg);
+  backdrop-filter:blur(18px) saturate(140%);-webkit-backdrop-filter:blur(18px) saturate(140%);
+  border:1px solid var(--hairline);box-shadow:inset 0 1px 0 var(--glass-rim),var(--shadow-soft);
+  display:flex;align-items:center;gap:10px;
+}
+.brand{display:flex;align-items:center;gap:8px;font-weight:600}
+.brand-mark{
+  width:30px;height:30px;border-radius:9px;display:grid;place-items:center;
+  background:var(--bg-deep);border:1px solid var(--hairline-strong);
+  color:var(--gold-bright);font-size:15px;font-weight:700;
+}
+[data-theme="light"] .brand-mark{background:#231C15;color:#E5C682;border-color:#231C15}
+.brand-tag{
+  font-size:11px;padding:2px 8px;border-radius:var(--r-pill);
+  border:1px solid var(--hairline);color:var(--gold);background:var(--bg-card);
+}
+.spacer{flex:1}
+.tabs{display:none;gap:4px;padding:4px;border-radius:var(--r-pill);background:var(--bg-deep);border:1px solid var(--hairline)}
+.tab{padding:5px 14px;border-radius:var(--r-pill);font-size:13px;font-weight:600;color:var(--text-2);transition:all .18s}
+.tab.active{background:var(--gold-grad);color:var(--text-on-gold)}
+.theme-btn{
+  min-height:34px;padding:0 11px;border-radius:var(--r-pill);
+  border:1px solid var(--hairline);background:var(--bg-card);color:var(--text-2);font-size:12px;
+}
+
+.wrap{max-width:780px;margin:0 auto;padding:18px 16px 24px;display:grid;gap:16px}
+
+/* 3-Step Beginner Progress Bar */
+.stepper{
+  display:grid;grid-template-columns:repeat(3,1fr);gap:8px;
+  padding:10px;border-radius:var(--r-outer);
+  background:var(--bg-card);border:1px solid var(--hairline);
+}
+.st-item{
+  display:flex;align-items:center;justify-content:center;gap:6px;
+  padding:7px 8px;border-radius:var(--r-inner);font-size:12.5px;color:var(--text-3);
+  transition:all .2s;
+}
+.st-item.active{background:rgba(201,169,110,0.14);color:var(--gold-bright);font-weight:600}
+.st-item.done{color:var(--jade)}
+.st-dot{
+  width:18px;height:18px;border-radius:50%;display:grid;place-items:center;
+  font-size:11px;font-weight:700;border:1px solid currentColor;flex:none;
+}
+
+/* Cards */
+.card{
+  padding:22px 20px;border-radius:var(--r-outer);
+  background:var(--bg-card);border:1px solid var(--hairline);
+  box-shadow:inset 0 1px 0 var(--glass-rim),var(--shadow-soft);
+}
+.card h2{font-size:19px;margin-bottom:6px;letter-spacing:.03em}
+.hint{font-size:13.5px;color:var(--text-2);margin-bottom:16px;line-height:1.65}
+
+/* Segmented controls */
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.seg{
+  display:inline-flex;padding:4px;border-radius:var(--r-pill);
+  background:var(--bg-deep);border:1px solid var(--hairline);
+}
+.seg button{
+  padding:7px 16px;border-radius:var(--r-pill);font-size:13.5px;font-weight:600;
+  color:var(--text-2);transition:all .18s;
+}
+.seg button.active{background:var(--gold-grad);color:var(--text-on-gold)}
+
+/* Form Grid */
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-top:16px}
+.field{display:flex;flex-direction:column;gap:6px}
+.field label{font-size:12px;color:var(--text-3);font-weight:600;letter-spacing:.04em}
+.field input,.field select{
+  width:100%;min-height:44px;padding:0 13px;border-radius:var(--r-inner);
+  border:1px solid var(--hairline);background:var(--bg-raised);color:var(--text-1);
+  font-size:14.5px;outline:none;transition:border-color .18s;
+}
+.field input:focus,.field select:focus{border-color:var(--gold)}
+
+/* Buttons */
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  min-height:44px;padding:0 22px;border-radius:var(--r-pill);
+  font-size:15px;font-weight:600;letter-spacing:.03em;transition:all .18s;white-space:nowrap;
+}
+.btn:active{transform:scale(0.97)}
+.btn:disabled{opacity:.55;cursor:not-allowed}
+.btn-primary{
+  background:var(--gold-grad);color:var(--text-on-gold);
+  box-shadow:0 6px 20px rgba(201,169,110,0.22);
+}
+.btn-outline,.btn-ghost{
+  background:var(--bg-raised);color:var(--text-1);border:1px solid var(--hairline-strong);
+}
+.btn-sm{min-height:36px;padding:0 14px;font-size:13px}
+
+/* Feedback Messages */
+.msg{margin-top:12px;font-size:13.5px;color:var(--jade);min-height:20px;line-height:1.6}
+.msg.err{color:var(--cinnabar)}
+.result-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+.status{
+  font-size:12px;padding:4px 12px;border-radius:var(--r-pill);
+  background:var(--bg-raised);border:1px solid var(--hairline);color:var(--gold-bright);
+}
+
+/* Ziwei 12-Palace Grid */
+.zw{
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;
+  font-size:11.5px;
+}
+.palace{
+  min-height:98px;padding:7px;border-radius:12px;
+  background:var(--bg-raised);border:1px solid var(--hairline);
+  display:flex;flex-direction:column;justify-content:space-between;
+}
+.palace.ming{border-color:var(--gold);background:rgba(201,169,110,0.10)}
+.stars{display:flex;flex-wrap:wrap;gap:3px 5px}
+.major{font-weight:700;color:var(--gold-bright);font-size:12px}
+.major small{font-weight:400;color:var(--text-3);margin-left:1px;font-size:10px}
+.minor{color:var(--text-2);font-size:10.5px}
+.minor.sha{color:var(--cinnabar)}
+.sihua{
+  display:inline-block;margin-left:2px;padding:0 3px;border-radius:4px;
+  background:rgba(200,91,75,0.18);color:var(--cinnabar);font-size:9.5px;font-weight:700;
+}
+.palace .foot{
+  display:flex;justify-content:space-between;align-items:flex-end;gap:4px;
+  margin-top:6px;padding-top:4px;border-top:1px dashed var(--hairline);
+  font-size:10px;color:var(--text-3);
+}
+.pname{color:var(--text-1);font-weight:600}
+.pname em{font-style:normal;margin-left:2px;color:var(--jade);font-weight:700}
+.center{
+  grid-row:2 / span 2;grid-column:2 / span 2;
+  padding:12px;border-radius:14px;background:var(--bg-deep);border:1px solid var(--hairline);
+  display:flex;flex-direction:column;justify-content:center;gap:5px;font-size:12px;color:var(--text-2);
+}
+.center .t{font-size:15px;font-weight:700;color:var(--gold-bright);margin-bottom:2px}
+.center b{color:var(--text-1)}
+
+/* Bazi Table */
+.bz{width:100%;border-collapse:separate;border-spacing:0 6px;text-align:center;font-size:13px}
+.bz th{color:var(--text-3);font-weight:600;padding:6px;font-size:12px}
+.bz td{padding:8px 6px;background:var(--bg-raised);border-top:1px solid var(--hairline);border-bottom:1px solid var(--hairline)}
+.bz td:first-child{border-left:1px solid var(--hairline);border-radius:10px 0 0 10px;color:var(--text-3);font-size:12px}
+.bz td:last-child{border-right:1px solid var(--hairline);border-radius:0 10px 10px 0}
+.bz .gz{font-size:18px;font-weight:700;color:var(--gold-bright)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.chip{
+  padding:5px 11px;border-radius:var(--r-pill);font-size:12.5px;
+  background:var(--bg-raised);border:1px solid var(--hairline);color:var(--text-2);
+}
+.chip b{color:var(--text-1)}
+.dayun{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px;margin-top:8px}
+.dayun div{
+  padding:8px;border-radius:12px;background:var(--bg-raised);border:1px solid var(--hairline);
+  text-align:center;font-size:11.5px;color:var(--text-3);
+}
+.dayun b{display:block;font-size:14px;color:var(--gold-bright);margin-bottom:2px}
+
+/* Answer & Limit */
+.ts-box{margin-top:10px;min-height:4px}
+.limit{
+  margin-top:12px;padding:16px;border-radius:var(--r-inner);
+  background:rgba(201,169,110,0.10);border:1px solid var(--hairline-strong);
+  display:grid;gap:12px;font-size:14px;
+}
+.answer{
+  margin-top:14px;white-space:pre-wrap;font-size:14.5px;line-height:1.85;
+  color:var(--text-1);
+}
+.answer:empty{display:none}
+.post-read-cta{
+  margin-top:18px;padding:18px;border-radius:var(--r-inner);
+  background:rgba(124,182,152,0.10);border:1px solid rgba(124,182,152,0.35);
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;
+}
+
+/* Account & Checkin */
+.subtabs{display:inline-flex;padding:4px;border-radius:var(--r-pill);background:var(--bg-deep);border:1px solid var(--hairline);margin-bottom:16px}
+.subtabs button{padding:7px 18px;border-radius:var(--r-pill);font-size:13.5px;font-weight:600;color:var(--text-2)}
+.subtabs button.active{background:var(--gold-grad);color:var(--text-on-gold)}
+.form-col{display:grid;gap:12px;max-width:440px}
+.captcha-q{color:var(--gold-bright);font-weight:700}
+.kv{
+  display:flex;justify-content:space-between;align-items:center;
+  padding:12px 0;border-bottom:1px solid var(--hairline);font-size:14.5px;
+}
+.kv span:first-child{color:var(--text-3)}
+.me-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+
+/* Download Banner */
+.dl-card{
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;
+  background:radial-gradient(80% 120% at 100% 0%,var(--glow-gold),transparent 70%),var(--bg-card);
+  border-color:var(--hairline-strong);
+}
+.dl-card p{font-size:13.5px;color:var(--text-2);margin-top:4px;max-width:460px}
+
+.foot{text-align:center;font-size:12.5px;color:var(--text-3);padding:8px 0 12px}
+.foot a{color:var(--gold)}
+
+/* Mobile Bottom Pill Dock */
+.bottom{
+  position:fixed;left:16px;right:16px;bottom:14px;z-index:45;
+  max-width:420px;margin:0 auto;height:58px;padding:6px;
+  border-radius:var(--r-pill);background:var(--glass-bg-solid);
+  backdrop-filter:blur(18px) saturate(140%);-webkit-backdrop-filter:blur(18px) saturate(140%);
+  border:1px solid var(--hairline-strong);box-shadow:inset 0 1px 0 var(--glass-rim),var(--shadow);
+  display:grid;grid-template-columns:1fr 1fr;gap:6px;
+}
+.bottom button{
+  border-radius:var(--r-pill);display:flex;align-items:center;justify-content:center;gap:8px;
+  font-size:14px;font-weight:600;color:var(--text-2);transition:all .18s;
+}
+.bottom button.active{background:var(--gold-grad);color:var(--text-on-gold)}
+.bottom .ic{font-family:serif;font-size:15px}
+
+@media (min-width:680px){
+  .tabs{display:inline-flex}
+  .bottom{display:none}
+  body{padding-bottom:32px}
+  .grid{grid-template-columns:repeat(3,1fr)}
+}
+@media (max-width:520px){
+  .zw{font-size:10px;gap:4px}
+  .palace{padding:5px;min-height:84px}
+  .center{padding:8px;font-size:10.5px}
+}
+/* 手机与电脑自适应：保留两侧留白，长文字自动换行 */
+body{overflow-wrap:break-word}
+html{scroll-padding-bottom:16px}
+img,svg,video,canvas{max-width:100%}
+
+.wrap,#viewChart,#viewMe,.form-col{grid-template-columns:minmax(0,1fr)}
+.wrap>*,#viewChart>*,#viewMe>*,.grid>*,.stepper>*,.dl-card>*,.result-head>*,.kv>*,.post-read-cta>*,.dayun>*,.palace>*{min-width:0}
+.bottom{bottom:calc(14px + env(safe-area-inset-bottom));grid-template-columns:repeat(2,minmax(0,1fr))}
+body{padding-bottom:calc(100px + env(safe-area-inset-bottom))}
+html{scroll-padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+.field input,.field select{min-width:0;max-width:100%}
+.row>.seg{max-width:100%}
+.status{max-width:100%;overflow-wrap:anywhere}
+.answer{overflow-wrap:anywhere}
+.palace>*{overflow-wrap:anywhere}
+.palace .foot{flex-wrap:wrap}
+.bz{table-layout:fixed}
+.bz th,.bz td{overflow-wrap:anywhere}
+.foot a{white-space:nowrap}
+.chart-help{margin-top:14px;border-top:1px solid var(--hairline);padding-top:10px;color:var(--text-2);font-size:13px}
+.chart-help summary{cursor:pointer;color:var(--gold);padding:4px 0}
+.chart-help p{margin-top:8px}
+html{scroll-margin-top:80px}
+#chartCard,#readCard{scroll-margin-top:80px}
+@media (max-width:679px){
+ .card{padding:20px 16px}
+ .seg button{padding:7px 12px}
+}
+@media (max-width:380px){
+ .top-in{padding:0 10px;gap:6px}
+ .brand{gap:6px;white-space:nowrap}
+ .brand-tag{font-size:10px}
+ .theme-btn{padding:0 8px;white-space:nowrap}
+ .card{padding:16px 10px}
+ .st-item{padding:6px 2px;gap:4px;font-size:12px}
+ .stepper{padding:8px 4px;gap:2px}
+ .seg button{padding:7px 9px;font-size:13px}
+ .bz th,.bz td{padding:6px 2px;font-size:12px}
+ .palace{padding:4px 3px}
+ .bottom{left:10px;right:10px}
+}
+@media (min-width:680px){
+ body{padding-bottom:32px}
+ html{scroll-padding-bottom:16px}
+}
+</style>
+</head>
+<body>
+
+<div class="top-wrap">
+  <header class="top-in">
+    <a class="brand" href="/">
+      <span class="brand-mark serif">墨</span>
+      <span class="serif" style="font-size:15px">墨荆</span>
+      <span class="brand-tag">网页版</span>
+    </a>
+    <span class="spacer"></span>
+    <nav class="tabs" aria-label="简易版导航">
+      <button class="tab active" type="button" data-view="chart">在线排盘</button>
+      <button class="tab" type="button" data-view="me" id="meTabTop">登录 · 签到</button>
+    </nav>
+    <button class="theme-btn" id="themeToggle" type="button">☀ 浅色</button>
+  </header>
+</div>
+
+<main class="wrap">
+  <!-- 排盘视图 -->
+  <section id="viewChart" style="display:grid;gap:16px">
+    <div class="stepper" aria-label="使用步骤">
+      <div class="st-item active" id="st1"><span class="st-dot">1</span><span>填生日</span></div>
+      <div class="st-item" id="st2"><span class="st-dot">2</span><span>看命盘</span></div>
+      <div class="st-item" id="st3"><span class="st-dot">3</span><span>快速解读</span></div>
+    </div>
+
+    <div class="card">
+      <div class="result-head" style="margin-bottom:8px">
+        <h2 class="serif" style="margin:0">填写出生信息</h2>
+        <button class="btn btn-outline btn-sm" type="button" id="sampleBtn">填个示例试试</button>
+      </div>
+      <p class="hint">选择紫微斗数或八字，填写出生信息后点击「开始排盘」。不登录也能使用，还可以免费解读一次。</p>
+
+      <div class="row">
+        <div class="seg" id="sysSeg">
+          <button type="button" data-sys="ziwei" class="active">紫微斗数</button>
+          <button type="button" data-sys="bazi">八字</button>
+        </div>
+        <div class="seg" id="calSeg">
+          <button type="button" data-cal="solar" class="active">公历</button>
+          <button type="button" data-cal="lunar">农历</button>
+        </div>
+        <label class="row hidden" id="leapWrap" style="gap:6px;font-size:13px;color:var(--text-2)">
+          <input type="checkbox" id="leapMonth"> 闰月
+        </label>
+      </div>
+
+      <div class="grid">
+        <div class="field"><label for="year">出生年（必填）</label><input id="year" type="number" inputmode="numeric" min="1900" max="2100" placeholder="例如 1995"></div>
+        <div class="field"><label for="month">出生月</label><select id="month"></select></div>
+        <div class="field"><label for="day">出生日</label><select id="day"></select></div>
+        <div class="field"><label for="gender">性别</label><select id="gender"><option value="male">男</option><option value="female">女</option></select></div>
+        <div class="field"><label for="hour">出生小时（24 小时制）</label><select id="hour"></select></div>
+        <div class="field"><label for="minute">出生分钟</label><select id="minute"></select></div>
+      </div>
+
+      <div class="row" style="margin-top:18px">
+        <button class="btn btn-primary" type="button" id="castBtn" style="flex:1;max-width:260px">开始排盘</button>
+      </div>
+      <div class="msg" id="castMsg" role="status"></div>
+    </div>
+
+    <div class="card hidden" id="chartCard">
+      <div class="result-head">
+        <h2 class="serif" id="chartTitle" style="margin:0">命盘</h2>
+        <span class="status" id="chartMeta"></span>
+      </div>
+      <div id="chartBody"></div>
+    </div>
+
+    <div class="card hidden" id="readCard">
+      <div class="result-head">
+        <div>
+          <h2 class="serif" style="margin-bottom:4px">快速解读</h2>
+          <p class="hint" style="margin:0" id="quotaHint">点击按钮后才会开始解读。</p>
+        </div>
+        <button class="btn btn-primary" type="button" id="readBtn">开始快速解读</button>
+      </div>
+      <div class="ts-box" id="tsGuest" aria-label="人机验证"></div>
+      <div class="limit hidden" id="limitBox">
+        <p>未登录时可以免费解读 1 次。注册或登录后可以继续使用，每天签到还能领取积分。</p>
+        <div class="row">
+          <button class="btn btn-primary btn-sm" type="button" data-open-auth="register">立即注册</button>
+          <button class="btn btn-outline btn-sm" type="button" data-open-auth="login">已有账号登录</button>
+        </div>
+      </div>
+      <div class="msg" id="readMsg" role="status"></div>
+      <div class="answer" id="answer"></div>
+      <div class="post-read-cta hidden" id="postReadCta">
+        <div>
+          <strong style="color:var(--jade);font-size:14.5px">想了解更多、更详细的内容？</strong>
+          <div style="font-size:13px;color:var(--text-2);margin-top:2px">下载墨荆，可以查看详细解读、星盘和塔罗牌，还能保存多个人的记录。</div>
+        </div>
+        <a class="btn btn-primary btn-sm" href="/download.html">去下载墨荆 →</a>
+      </div>
+    </div>
+
+    <div class="card dl-card">
+      <div>
+        <h2 class="serif" style="margin:0">想体验完整版墨荆？</h2>
+        <p>网页版可以查看基础命盘和简短解读。下载墨荆后，可以使用更多功能，查看详细解读，没有网络也能用。</p>
+      </div>
+      <a class="btn btn-primary" href="/download.html" id="dlBtn">下载墨荆 →</a>
+    </div>
+  </section>
+
+  <!-- 登录与每日签到视图 -->
+  <section id="viewMe" class="hidden" style="display:grid;gap:16px">
+    <div class="card" id="meGuest">
+      <h2 class="serif">登录与签到</h2>
+      <p class="hint">登录后可以继续解读，每天签到还能领取积分。这里使用的账号和下载的墨荆软件是同一个。</p>
+      <div class="subtabs">
+        <button type="button" class="active" data-auth="login">登录</button>
+        <button type="button" data-auth="register">注册新账号</button>
+      </div>
+      <div class="form-col" id="loginForm">
+        <div class="field"><label for="loginId">邮箱或用户名</label><input id="loginId" autocomplete="username" placeholder="请输入注册邮箱或用户名"></div>
+        <div class="field"><label for="loginPw">密码</label><input id="loginPw" type="password" autocomplete="current-password" placeholder="请输入密码"></div>
+        <div class="ts-box" id="tsLogin" aria-label="人机验证"></div>
+        <button class="btn btn-primary" type="button" id="loginBtn">立即登录</button>
+      </div>
+      <div class="form-col hidden" id="registerForm">
+        <div class="field"><label for="regEmail">邮箱</label><input id="regEmail" type="email" autocomplete="email" placeholder="用于收取验证邮件和找回密码"></div>
+        <div class="field"><label for="regUser">用户名（选填）</label><input id="regUser" autocomplete="username" placeholder="留空则默认使用邮箱"></div>
+        <div class="field"><label for="regPw">设置密码（至少 8 位）</label><input id="regPw" type="password" autocomplete="new-password" placeholder="请输入 8 位以上密码"></div>
+        <div class="field"><label for="regInvite">邀请码</label><input id="regInvite" autocomplete="off" placeholder="填写老用户分享的邀请码"></div>
+        <div class="field">
+          <label for="regCaptcha">算一算：<span class="captcha-q" id="captchaQ">加载中…</span>
+            <button type="button" class="btn btn-ghost btn-sm" id="captchaRefresh" style="min-height:26px;padding:0 10px;margin-left:6px;font-size:12px">换一题</button>
+          </label>
+          <input id="regCaptcha" inputmode="numeric" placeholder="填写计算结果">
+        </div>
+        <div class="ts-box" id="tsRegister" aria-label="人机验证"></div>
+        <button class="btn btn-primary" type="button" id="regBtn">注册并登录</button>
+      </div>
+      <div class="msg" id="authMsg" role="status"></div>
+    </div>
+
+    <div class="card hidden" id="meUser">
+      <h2 class="serif">账号与每日签到</h2>
+      <div class="kv"><span>当前账号</span><span id="meName">—</span></div>
+      <div class="kv"><span>可用积分</span><span id="mePoints" style="color:var(--gold-bright);font-weight:700">—</span></div>
+      <div class="kv"><span>今日签到</span><span id="meCheckin">—</span></div>
+      <div class="me-actions">
+        <button class="btn btn-primary" type="button" id="checkinBtn">每日签到领积分</button>
+        <button class="btn btn-ghost" type="button" id="logoutBtn">退出登录</button>
+      </div>
+      <div class="msg" id="meMsg" role="status"></div>
+    </div>
+
+    <div class="card dl-card">
+      <div>
+        <h2 class="serif" style="margin:0">下载完整版墨荆</h2>
+        <p>下载后可以使用全部功能、查看详细解读、充值积分，以及调整页面外观。</p>
+      </div>
+      <a class="btn btn-primary" href="/download.html">前往下载页 →</a>
+    </div>
+  </section>
+
+  <div class="foot">墨荆网页版 · 内容仅供娱乐和了解传统文化 · <a href="/">返回官网首页</a></div>
+</main>
+
+<nav class="bottom" aria-label="简易版底部导航">
+  <button type="button" class="active" data-view="chart"><span class="ic">盤</span>在线排盘</button>
+  <button type="button" data-view="me" id="meTabBottom"><span class="ic">签</span>登录·签到</button>
+</nav>
+
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?onload=onMojingTurnstileLoad&render=explicit" async defer></script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var TOKEN_KEY = 'zwAuthToken', REFRESH_KEY = 'zwAuthRefresh';
+  var state = { view: 'chart', sys: 'ziwei', cal: 'solar', birth: null, chartSys: null, loggedIn: false, guestUsed: false, reading: false, captchaToken: '', tsSiteKey: '', ts: { login: null, register: null, guest: null }, tsToken: { login: '', register: '', guest: '' } };
+
+  // Theme toggle
+  var tBtn = $('themeToggle');
+  function syncTheme() {
+    var isLight = document.documentElement.getAttribute('data-theme') === 'light';
+    if (tBtn) tBtn.textContent = isLight ? '☾ 深色' : '☀ 浅色';
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', isLight ? '#F5F1E8' : '#0F0B08');
+  }
+  syncTheme();
+  if (tBtn) tBtn.addEventListener('click', function () {
+    var next = document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', next);
+    try { localStorage.setItem('mojing-theme', next); } catch (e) {}
+    syncTheme();
+  });
+
+  function setStep(n) {
+    ['st1', 'st2', 'st3'].forEach(function (id, idx) {
+      var el = $(id); if (!el) return;
+      el.classList.toggle('active', idx + 1 === n);
+      el.classList.toggle('done', idx + 1 < n);
+    });
+  }
+
+  function store(k, v) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} }
+  function load(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
+  function token() { return load(TOKEN_KEY); }
+  function authHeaders(extra) { var h = extra || {}; if (token()) h['x-auth-token'] = token(); return h; }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+
+  var TS_CONTAINERS = { login: 'tsLogin', register: 'tsRegister', guest: 'tsGuest' };
+  function tsTheme() { return document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark'; }
+  function renderTurnstile(kind) {
+    if (!state.tsSiteKey || !window.turnstile || typeof window.turnstile.render !== 'function') return;
+    var el = $(TS_CONTAINERS[kind]);
+    if (!el) return;
+    if (kind === 'guest' && state.loggedIn) { el.innerHTML = ''; state.ts.guest = null; state.tsToken.guest = ''; return; }
+    if (state.ts[kind] !== null) return;
+    try {
+      state.ts[kind] = window.turnstile.render(el, {
+        sitekey: state.tsSiteKey, theme: tsTheme(), language: 'zh-cn',
+        action: kind === 'guest' ? 'guest_interpret' : kind,
+        callback: function (t) { state.tsToken[kind] = t || ''; },
+        'expired-callback': function () { state.tsToken[kind] = ''; },
+        'error-callback': function () { state.tsToken[kind] = ''; }
+      });
+    } catch (e) { state.ts[kind] = null; }
+  }
+  function renderAllTurnstile() { renderTurnstile('login'); renderTurnstile('register'); renderTurnstile('guest'); }
+  window.onMojingTurnstileLoad = function () { renderAllTurnstile(); };
+  function resetTurnstile(kind) {
+    state.tsToken[kind] = '';
+    if (window.turnstile && state.ts[kind] !== null) { try { window.turnstile.reset(state.ts[kind]); } catch (e) {} }
+  }
+  function isTurnstileError(d) { return !!(d && typeof d.error === 'string' && d.error.indexOf('turnstile_') === 0); }
+  function setMsg(id, text, err) { var el = $(id); if (!el) return; if (err && text) { text = String(text); if (!/[\u4e00-\u9fff]/.test(text)) text = '操作没有成功，请稍后再试'; else text = text.replace(/人机验证|Turnstile/gi, '安全验证').replace(/token|令牌/gi, '登录信息'); } el.textContent = text || ''; el.className = 'msg' + (err ? ' err' : ''); }
+
+  function fillSelect(el, from, to, suffix, pad) {
+    var html = '';
+    for (var i = from; i <= to; i++) html += '<option value="' + i + '">' + (pad && i < 10 ? '0' + i : i) + (suffix || '') + '</option>';
+    el.innerHTML = html;
+  }
+  fillSelect($('month'), 1, 12, ' 月');
+  fillSelect($('day'), 1, 31, ' 日');
+  fillSelect($('hour'), 0, 23, ' 时', true);
+  fillSelect($('minute'), 0, 59, ' 分', true);
+  $('hour').value = '12';
+  $('minute').value = '0';
+
+  // Quick sample fill for beginners
+  $('sampleBtn').addEventListener('click', function () {
+    $('year').value = '1996';
+    $('month').value = '8';
+    $('day').value = '18';
+    $('hour').value = '10';
+    $('minute').value = '30';
+    $('gender').value = 'female';
+    setMsg('castMsg', '已填好示例，点击下方「开始排盘」就能查看');
+  });
+
+  function showView(v) {
+    state.view = v;
+    $('viewChart').classList.toggle('hidden', v !== 'chart');
+    $('viewMe').classList.toggle('hidden', v !== 'me');
+    var btns = document.querySelectorAll('[data-view]');
+    for (var i = 0; i < btns.length; i++) btns[i].classList.toggle('active', btns[i].getAttribute('data-view') === v);
+    window.scrollTo(0, 0);
+    if (v === 'me') refreshMe();
+  }
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest('[data-view]');
+    if (t) showView(t.getAttribute('data-view'));
+    var a = e.target.closest('[data-open-auth]');
+    if (a) { showView('me'); switchAuth(a.getAttribute('data-open-auth')); }
+  });
+
+  $('sysSeg').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    state.sys = b.getAttribute('data-sys');
+    var bs = $('sysSeg').querySelectorAll('button');
+    for (var i = 0; i < bs.length; i++) bs[i].classList.toggle('active', bs[i] === b);
+  });
+  $('calSeg').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    state.cal = b.getAttribute('data-cal');
+    var bs = $('calSeg').querySelectorAll('button');
+    for (var i = 0; i < bs.length; i++) bs[i].classList.toggle('active', bs[i] === b);
+    $('leapWrap').classList.toggle('hidden', state.cal !== 'lunar');
+  });
+
+  function readBirth() {
+    var y = parseInt($('year').value, 10);
+    if (!y || y < 1900 || y > 2100) return null;
+    return {
+      calendar: state.cal, year: y, month: parseInt($('month').value, 10), day: parseInt($('day').value, 10),
+      hour: parseInt($('hour').value, 10), minute: parseInt($('minute').value, 10),
+      gender: $('gender').value, leapMonth: state.cal === 'lunar' && $('leapMonth').checked
+    };
+  }
+
+  $('castBtn').addEventListener('click', function () {
+    var birth = readBirth();
+    if (!birth) { setMsg('castMsg', '请填写 1900 到 2100 之间的出生年份，或点「填个示例试试」', true); $('year').focus(); return; }
+    setMsg('castMsg', '正在为您排盘…');
+    $('castBtn').disabled = true;
+    var sys = state.sys;
+    fetch('/api/lite/chart', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ system: sys, birth: birth }) })
+      .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+      .then(function (res) {
+        if (!res.ok) { setMsg('castMsg', res.d.message || '没能生成结果，请检查出生日期', true); return; }
+        setMsg('castMsg', '已生成命盘，请在下方查看');
+        state.birth = birth; state.chartSys = sys;
+        renderChart(res.d.view);
+        $('chartCard').classList.remove('hidden');
+        $('readCard').classList.remove('hidden');
+        $('postReadCta').classList.add('hidden');
+        $('answer').textContent = '';
+        setMsg('readMsg', '');
+        setStep(2);
+        updateQuotaHint();
+        $('chartCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      })
+      .catch(function () { setMsg('castMsg', '网络连接有问题，请稍后再试', true); })
+      .then(function () { $('castBtn').disabled = false; });
+  });
+
+  var GRID = { 5: [1, 1], 6: [1, 2], 7: [1, 3], 8: [1, 4], 4: [2, 1], 9: [2, 4], 3: [3, 1], 10: [3, 4], 2: [4, 1], 1: [4, 2], 0: [4, 3], 11: [4, 4] };
+  function renderChart(v) { if (v.system === 'ziwei') renderZiwei(v); else renderBazi(v); }
+  function renderZiwei(v) {
+    $('chartTitle').textContent = '紫微斗数命盘';
+    $('chartMeta').textContent = v.gender || v.yinYangGender;
+    var html = '<div class="zw">';
+    v.palaces.forEach(function (p) {
+      var pos = GRID[p.branch] || [1, 1];
+      html += '<div class="palace' + (p.isMing ? ' ming' : '') + '" style="grid-row:' + pos[0] + ';grid-column:' + pos[1] + '"><div class="stars">';
+      p.major.forEach(function (s) {
+        html += '<span class="major">' + esc(s.name) + (s.brightness ? '<small>' + esc(s.brightness) + '</small>' : '') + (s.siHua ? '<span class="sihua">化' + esc(s.siHua) + '</span>' : '') + '</span>';
+      });
+      if (!p.major.length) html += '<span class="minor">（没有主要星曜）</span>';
+      html += '</div><div class="stars" style="margin-top:3px">';
+      p.minor.slice(0, 8).forEach(function (s) {
+        html += '<span class="minor' + (s.type === 'sha' ? ' sha' : '') + '">' + esc(s.name) + (s.siHua ? '<span class="sihua">化' + esc(s.siHua) + '</span>' : '') + '</span>';
+      });
+      html += '</div><div class="foot"><span>' + esc(p.daXian) + '</span><span><span class="pname">' + esc(p.name) + (p.isMing ? '<em>命</em>' : '') + (p.isShen ? '<em>身</em>' : '') + '</span> ' + esc(p.ganzhi) + '</span></div></div>';
+    });
+    html += '<div class="center"><div class="t serif">紫微斗数</div><div>公历 <b>' + esc(v.solar) + '</b> · ' + esc(v.gender) + '</div><div>' + esc(v.lunar) + '</div>'
+      + (v.fourPillars.length ? '<div>八字 <b>' + esc(v.fourPillars.join(' ')) + '</b></div>' : '')
+      + '<div>五行局 <b>' + esc(v.wuxingJu) + '</b></div><div>命宫 <b>' + esc(v.mingGong) + '</b> · 身宫 <b>' + esc(v.shenGong) + '</b></div>'
+      + '<div>命主 <b>' + esc(v.mingZhu || '—') + '</b> · 身主 <b>' + esc(v.shenZhu || '—') + '</b></div></div></div>';
+    html += '<details class="chart-help"><summary>这些内容怎么看？</summary><p>整张图分为 12 个部分，分别代表性格、事业、感情、财运等。每个部分底部写着它代表的内容，上方是相关的星曜。如果还有不明白的地方，可以点击下方「开始快速解读」查看说明。</p></details>';
+    $('chartBody').innerHTML = html;
+  }
+  function renderBazi(v) {
+    $('chartTitle').textContent = '八字命盘';
+    $('chartMeta').textContent = v.gender + (v.shengXiao ? ' · 属' + v.shengXiao : '');
+    var html = '<table class="bz"><tr><th></th>';
+    v.pillars.forEach(function (p) { html += '<th>' + esc(p.label) + '柱</th>'; });
+    html += '</tr><tr><td>十神</td>' + v.pillars.map(function (p) { return '<td>' + esc(p.shiShenGan) + '</td>'; }).join('') + '</tr>'
+      + '<tr><td>上一字</td>' + v.pillars.map(function (p) { return '<td class="gz">' + esc(p.gan) + '</td>'; }).join('') + '</tr>'
+      + '<tr><td>下一字</td>' + v.pillars.map(function (p) { return '<td class="gz">' + esc(p.zhi) + '</td>'; }).join('') + '</tr>'
+      + '<tr><td>藏干</td>' + v.pillars.map(function (p) { return '<td>' + p.hideGan.map(function (h, i) { return esc(h) + '<span style="color:var(--text-3);font-size:11px"> ' + esc(p.hideGanShiShen[i] || '') + '</span>'; }).join('<br>') + '</td>'; }).join('') + '</tr>'
+      + '<tr><td>纳音</td>' + v.pillars.map(function (p) { return '<td>' + esc(p.naYin) + '</td>'; }).join('') + '</tr></table>';
+    html += '<div class="chips"><span class="chip">农历 <b>' + esc(v.lunar) + '</b></span><span class="chip">代表自己的字 <b>' + esc(v.dayMaster) + '</b></span><span class="chip">强弱 <b>' + esc(v.strength) + '</b></span>';
+    var wx = v.wuxing || {};
+    ['木', '火', '土', '金', '水'].forEach(function (k) { if (wx[k] != null) html += '<span class="chip">' + k + ' <b>' + esc(Math.round(wx[k])) + '%</b></span>'; });
+    if (v.missing && v.missing.length) html += '<span class="chip">缺 <b>' + esc(v.missing.join('、')) + '</b></span>';
+    html += '</div>';
+    if (v.daYun && v.daYun.length) {
+      html += '<div class="hint" style="margin:14px 0 4px">每十年的运势' + (v.currentDaYun ? '（当前 ' + esc(v.currentDaYun) + '）' : '') + '</div><div class="dayun">';
+      v.daYun.forEach(function (d) { html += '<div><b>' + esc(d.ganzhi) + '</b>' + esc(d.startAge) + ' 岁' + (d.startYear ? ' · ' + esc(d.startYear) : '') + '</div>'; });
+      html += '</div>';
+    }
+    html += '<details class="chart-help"><summary>这些内容怎么看？</summary><p>八字由出生年、月、日、时各两个字组成。十神、藏干和纳音是传统八字分析中的分类。五行指金、木、水、火、土。每十年的运势可以帮你了解不同人生阶段。点击下方「开始快速解读」，就能看到简单的解释。</p></details>';
+    $('chartBody').innerHTML = html;
+  }
+
+  function updateQuotaHint() {
+    var el = $('quotaHint');
+    if (state.loggedIn) {
+      var info = '';
+      if (state.groupLabels && state.groupLabels.length) info = '';
+      el.textContent = '已登录：' + info + '解读会使用你账号里的积分，点击按钮后才开始。';
+      $('limitBox').classList.add('hidden');
+    } else if (state.guestUsed) {
+      el.textContent = '未登录的免费体验次数已用完，注册或登录后可继续解读。';
+    } else {
+      el.textContent = '未登录可免费体验 1 次快速解读，点击按钮后开始生成。';
+    }
+  }
+  function refreshStatus() {
+    return fetch('/api/lite/status', { headers: authHeaders(), credentials: 'same-origin', cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (d) { state.loggedIn = !!d.loggedIn && !!token(); state.guestUsed = !!d.guestUsed; state.groupLabels = d.groupLabels || []; state.modelCount = Number(d.modelCount || 0); if (d.turnstileSiteKey && !state.tsSiteKey) { state.tsSiteKey = String(d.turnstileSiteKey); } renderAllTurnstile(); updateQuotaHint(); })
+      .catch(function () {});
+  }
+  function showLimit() { state.guestUsed = true; $('limitBox').classList.remove('hidden'); updateQuotaHint(); }
+
+  $('readBtn').addEventListener('click', function () {
+    if (state.reading || !state.birth) return;
+    if (!state.loggedIn && state.guestUsed) { showLimit(); return; }
+    if (!state.loggedIn && state.tsSiteKey && !state.tsToken.guest) { setMsg('readMsg', '请先完成下方的安全验证', true); return; }
+    state.reading = true;
+    $('readBtn').disabled = true;
+    $('readBtn').textContent = '正在解读…';
+    $('limitBox').classList.add('hidden');
+    setStep(3);
+    setMsg('readMsg', '正在为你解读，请稍等，内容会分几段显示…');
+    $('answer').textContent = '';
+    fetch('/api/lite/interpret', {
+      method: 'POST', credentials: 'same-origin',
+      headers: authHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify(state.loggedIn ? { system: state.chartSys, birth: state.birth, mode: 'fast' } : { system: state.chartSys, birth: state.birth, mode: 'fast', turnstileToken: state.tsToken.guest || '' })
+    }).then(function (r) {
+      var ct = r.headers.get('content-type') || '';
+      if (!r.ok || ct.indexOf('text/event-stream') < 0) {
+        return r.json().catch(function () { return {}; }).then(function (d) {
+          if (r.status === 403 && d.error === 'guest_limit') { showLimit(); setMsg('readMsg', ''); return; }
+          if (isTurnstileError(d) || (r.status === 503 && d.error === 'turnstile_unavailable')) { setMsg('readMsg', d.message || '请先完成安全验证', true); return; }
+          if (r.status === 401) { clearSession(); setMsg('readMsg', d.message || '请先登录', true); refreshStatus(); return; }
+          setMsg('readMsg', d.message || '解读失败，请稍后再试', true);
+        });
+      }
+      return readSse(r);
+    }).catch(function () { setMsg('readMsg', '网络连接有问题，请稍后再试', true); })
+      .then(function () {
+        state.reading = false;
+        $('readBtn').disabled = false;
+        $('readBtn').textContent = '开始快速解读';
+        if (!state.loggedIn) { resetTurnstile('guest'); refreshStatus(); }
+      });
+  });
+
+  function readSse(r) {
+    var reader = r.body.getReader(), dec = new TextDecoder(), buf = '', text = '';
+    function pump() {
+      return reader.read().then(function (res) {
+        if (res.done) { finish(); return; }
+        buf += dec.decode(res.value, { stream: true });
+        var parts = buf.split('\n'); buf = parts.pop();
+        parts.forEach(function (line) {
+          var t = line.trim();
+          if (t.indexOf('data:') !== 0) return;
+          var p = t.slice(5).trim();
+          if (!p || p === '[DONE]') return;
+          try { var o = JSON.parse(p); if (o.delta && o.delta.text) { text += o.delta.text; $('answer').textContent = text; } } catch (e) {}
+        });
+        return pump();
+      });
+    }
+    function finish() {
+      if (!text.trim() || text.indexOf('【解读未完成】') >= 0) {
+        setMsg('readMsg', text.trim() ? '解读未完成，请稍后再试' : '解读失败，请稍后再试', true);
+      } else {
+        setMsg('readMsg', '快速解读完成 · 共 ' + text.replace(/\s/g, '').length + ' 字');
+        $('postReadCta').classList.remove('hidden');
+      }
+    }
+    return pump();
+  }
+
+  function switchAuth(which) {
+    var bs = document.querySelectorAll('[data-auth]');
+    for (var i = 0; i < bs.length; i++) bs[i].classList.toggle('active', bs[i].getAttribute('data-auth') === which);
+    $('loginForm').classList.toggle('hidden', which !== 'login');
+    $('registerForm').classList.toggle('hidden', which !== 'register');
+    setMsg('authMsg', '');
+    if (which === 'register') loadCaptcha();
+  }
+  document.querySelector('.subtabs').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-auth]'); if (b) switchAuth(b.getAttribute('data-auth'));
+  });
+
+  function errText(d, fallback) {
+    if (!d) return fallback;
+    if (typeof d.message === 'string') return d.message;
+    if (Array.isArray(d.message)) return d.message.join('；');
+    if (d.errors && typeof d.errors === 'object') {
+      var map = { turnstileRequired: '请先完成安全验证', turnstileInvalid: '安全验证未通过或已过期，请重新验证', turnstileUnavailable: '安全验证暂时无法使用，请稍后再试', captchaInvalid: '计算题的答案不对或已过期，请换一题', captchaRequired: '请填写计算题的答案', inviteCodeInvalid: '邀请码无效', emailAlreadyExists: '该邮箱已注册', needLogin: '请先登录' };
+      return Object.keys(d.errors).map(function (k) { var v = d.errors[k]; return map[v] || v; }).join('；');
+    }
+    return fallback;
+  }
+  function saveSession(d) { if (d && d.token) store(TOKEN_KEY, d.token); if (d && d.refreshToken) store(REFRESH_KEY, d.refreshToken); }
+  function clearSession() { store(TOKEN_KEY, null); store(REFRESH_KEY, null); state.loggedIn = false; }
+
+  function api(path, opt) {
+    opt = opt || {};
+    var h = authHeaders({ 'Content-Type': 'application/json' });
+    return fetch('/api/auth/v1' + path, { method: opt.method || 'GET', headers: h, body: opt.body ? JSON.stringify(opt.body) : undefined, credentials: 'same-origin', cache: 'no-store' })
+      .then(function (r) {
+        if (r.status === 401 && !opt.retried && load(REFRESH_KEY) && path !== '/auth/refresh') {
+          return fetch('/api/auth/v1/auth/refresh', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + load(REFRESH_KEY) }, credentials: 'same-origin' })
+            .then(function (rr) { return rr.ok ? rr.json() : null; })
+            .then(function (s) { if (s && s.token) { saveSession(s); opt.retried = true; return api(path, opt); } clearSession(); return { ok: false, status: 401, d: {} }; });
+        }
+        return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, status: r.status, d: d }; });
+      });
+  }
+
+  $('loginBtn').addEventListener('click', function () {
+    var id = $('loginId').value.trim(), pw = $('loginPw').value;
+    if (!id || !pw) { setMsg('authMsg', '请填写账号和密码', true); return; }
+    if (state.tsSiteKey && !state.tsToken.login) { setMsg('authMsg', '请先完成安全验证', true); return; }
+    setMsg('authMsg', '正在登录…');
+    var body = id.indexOf('@') >= 0 ? { email: id, password: pw } : { username: id, password: pw };
+    if (state.tsToken.login) body.turnstileToken = state.tsToken.login;
+    api('/auth/email/login', { method: 'POST', body: body }).then(function (res) {
+      if (!res.ok || !res.d.token) { resetTurnstile('login'); setMsg('authMsg', errText(res.d, '登录失败，请检查账号或密码'), true); return; }
+      resetTurnstile('login'); saveSession(res.d); $('loginPw').value = ''; setMsg('authMsg', '');
+      refreshMe(); refreshStatus();
+    });
+  });
+
+  function loadCaptcha() {
+    $('captchaQ').textContent = '加载中…';
+    api('/auth/captcha').then(function (res) {
+      if (res.ok && res.d.token) { state.captchaToken = res.d.token; $('captchaQ').textContent = res.d.question; }
+      else $('captchaQ').textContent = '加载失败，请点换一题';
+    });
+  }
+  $('captchaRefresh').addEventListener('click', loadCaptcha);
+
+  $('regBtn').addEventListener('click', function () {
+    var email = $('regEmail').value.trim(), pw = $('regPw').value, invite = $('regInvite').value.trim(), ans = $('regCaptcha').value.trim();
+    if (!email || !pw || !invite || !ans) { setMsg('authMsg', '请填写邮箱、密码、邀请码和计算题的答案', true); return; }
+    if (state.tsSiteKey && !state.tsToken.register) { setMsg('authMsg', '请先完成安全验证', true); return; }
+    var body = { email: email, password: pw, inviteCode: invite, captchaToken: state.captchaToken, captchaAnswer: ans };
+    if (state.tsToken.register) body.turnstileToken = state.tsToken.register;
+    var un = $('regUser').value.trim(); if (un) body.username = un;
+    setMsg('authMsg', '正在注册…');
+    api('/auth/email/register', { method: 'POST', body: body }).then(function (res) {
+      if (!res.ok) { setMsg('authMsg', errText(res.d, '注册失败'), true); loadCaptcha(); resetTurnstile('register'); return; }
+      resetTurnstile('register');
+      if (res.d && res.d.token) { saveSession(res.d); setMsg('authMsg', ''); refreshMe(); refreshStatus(); }
+      else { setMsg('authMsg', '注册成功，请打开邮箱里的验证链接，然后再登录'); switchAuth('login'); $('loginId').value = email; }
+    });
+  });
+
+  function refreshMe() {
+    if (!token()) {
+      state.loggedIn = false;
+      $('meGuest').classList.remove('hidden');
+      $('meUser').classList.add('hidden');
+      renderAllTurnstile();
+      return;
+    }
+    api('/auth/me').then(function (res) {
+      if (!res.ok) { clearSession(); $('meGuest').classList.remove('hidden'); $('meUser').classList.add('hidden'); renderAllTurnstile(); return; }
+      state.loggedIn = true;
+      $('meGuest').classList.add('hidden');
+      $('meUser').classList.remove('hidden');
+      var u = res.d || {};
+      $('meName').textContent = u.username || u.email || '已登录';
+      updateQuotaHint();
+      return api('/rewards').then(function (rw) {
+        if (!rw.ok) return;
+        var d = rw.d || {};
+        $('mePoints').textContent = d.balance != null ? d.balance : (d.points != null ? d.points : '—');
+        var checked = d.checkedInToday != null ? d.checkedInToday : (d.checkedIn != null ? d.checkedIn : d.todayCheckedIn);
+        $('meCheckin').textContent = checked === true ? '已签到' : (checked === false ? '未签到' : '—');
+        $('meCheckin').setAttribute('data-checked', checked === true ? '1' : '0');
+      });
+    });
+  }
+
+  $('checkinBtn').addEventListener('click', function () {
+    $('checkinBtn').disabled = true;
+    setMsg('meMsg', '正在签到…');
+    api('/rewards/check-in', { method: 'POST' }).then(function (res) {
+      if (res.ok) {
+        setMsg('meMsg', '签到成功' + (res.d && res.d.amount != null ? '，获得 ' + res.d.amount + ' 积分' : ''));
+        if (res.d && res.d.balance != null) $('mePoints').textContent = res.d.balance;
+        $('meCheckin').textContent = '已签到';
+      } else {
+        setMsg('meMsg', errText(res.d, '签到失败'), res.status !== 409 && res.status !== 400);
+        if (/已签|already/i.test(errText(res.d, ''))) $('meCheckin').textContent = '已签到';
+      }
+    }).then(function () { $('checkinBtn').disabled = false; });
+  });
+
+  $('logoutBtn').addEventListener('click', function () {
+    api('/auth/logout', { method: 'POST' }).catch(function () {}).then(function () {
+      clearSession(); setMsg('meMsg', ''); refreshMe(); refreshStatus();
+    });
+  });
+
+  refreshStatus();
+})();
+</script>
+</body>
+</html>

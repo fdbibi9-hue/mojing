@@ -14,16 +14,6 @@ export async function GET(req: Request): Promise<Response> {
   if (!file) return new Response('not cached', { status: 404 });
   const st = await fs.stat(file);
   const type = file.endsWith('.flac') ? 'audio/flac' : 'audio/mpeg';
-  const sp = new URL(req.url).searchParams;
-  const download = sp.get('download') === '1';
-  const filename = (sp.get('name') || 'shushu-music.mp3')
-    .replace(/[\\/:*?"<>|\r\n]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, 120) || 'shushu-music.mp3';
-  const disposition = download
-    ? `attachment; filename="shushu-music.mp3"; filename*=UTF-8''${encodeURIComponent(filename)}`
-    : '';
   const range = req.headers.get('range');
   if (range) {
     const m = /^bytes=(\d*)-(\d*)$/.exec(range);
@@ -39,8 +29,7 @@ export async function GET(req: Request): Promise<Response> {
             'Content-Range': `bytes ${start}-${end}/${st.size}`,
             'Accept-Ranges': 'bytes',
             'Content-Length': String(end - start + 1),
-            'Cache-Control': download ? 'private, no-store' : 'private, max-age=3600',
-            ...(disposition ? { 'Content-Disposition': disposition } : {}),
+            'Cache-Control': 'private, max-age=3600',
             'Access-Control-Allow-Origin': '*',
           },
         });
@@ -53,8 +42,7 @@ export async function GET(req: Request): Promise<Response> {
       'Content-Type': type,
       'Content-Length': String(st.size),
       'Accept-Ranges': 'bytes',
-      'Cache-Control': download ? 'private, no-store' : 'private, max-age=3600',
-      ...(disposition ? { 'Content-Disposition': disposition } : {}),
+      'Cache-Control': 'private, max-age=3600',
       'Access-Control-Allow-Origin': '*',
     },
   });

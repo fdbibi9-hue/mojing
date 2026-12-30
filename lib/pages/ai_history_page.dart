@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../design/tokens.dart';
 import '../state/app_state.dart';
@@ -7,7 +8,7 @@ import '../widgets/liquid_glass.dart';
 import '../widgets/page_shell.dart';
 import '../widgets/surface.dart';
 
-/// AI 解读历史：本地保存的每一次解读记录（按账号分桶，最多 30 条）。
+/// AI 解读历史：本地保存的每一次解读记录（按账号分桶，最多 100 条）。
 class AiHistoryPage extends StatefulWidget {
   const AiHistoryPage({super.key});
 
@@ -20,6 +21,9 @@ class _AiHistoryPageState extends State<AiHistoryPage> {
   bool _loading = true;
   bool _started = false;
   String _scope = 'guest';
+  final _search = TextEditingController();
+  String _query = '';
+  String _filter = 'all';
 
   @override
   void didChangeDependencies() {
@@ -28,6 +32,12 @@ class _AiHistoryPageState extends State<AiHistoryPage> {
     _started = true;
     _scope = AppScope.of(context).user?.id ?? 'guest';
     _load();
+  }
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -44,8 +54,67 @@ class _AiHistoryPageState extends State<AiHistoryPage> {
     await _load();
   }
 
+  String _bucket(AiHistoryEntry e) {
+    final m = e.method;
+    if (m == 'ziwei' || m.startsWith('ziwei')) return 'ziwei';
+    if (m == 'bazi' || m.startsWith('bazi')) return 'bazi';
+    if (m == 'vedic' || m.startsWith('vedic')) return 'vedic';
+    if (m == 'heming') return 'heming';
+    if (m == 'buqua') return 'buqua';
+    return 'shushu';
+  }
+
+  List<AiHistoryEntry> get _visible {
+    final q = _query.toLowerCase();
+    final filtered = _items.where((e) {
+      if (_filter == 'pinned' && !e.pinned) return false;
+      if (_filter != 'all' && _filter != 'pinned' && _bucket(e) != _filter) {
+        return false;
+      }
+      if (q.isEmpty) return true;
+      final hay =
+          '${e.title} ${e.method} ${e.snippet} ${e.text} ${e.model ?? ''}'
+              .toLowerCase();
+      return hay.contains(q);
+    }).toList();
+    return [
+      ...filtered.where((e) => e.pinned),
+      ...filtered.where((e) => !e.pinned),
+    ];
+  }
+
+  int _count(String filter) {
+    if (filter == 'all') return _items.length;
+    if (filter == 'pinned') return _items.where((e) => e.pinned).length;
+    return _items.where((e) => _bucket(e) == filter).length;
+  }
+
+  Future<void> _togglePin(AiHistoryEntry e) async {
+    await AiHistoryStore.togglePin(e.id, scope: _scope);
+    await _load();
+  }
+
+  Future<void> _copy(AiHistoryEntry e) async {
+    AppScope.maybeRead(context)?.triggerHaptic();
+    await Clipboard.setData(ClipboardData(text: e.text));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text(
+            '已复制解读全文',
+            style: TextStyle(fontFamily: MjFont.sans, fontSize: 12.5),
+          ),
+          duration: Duration(milliseconds: 1400),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final visible = _visible;
     return MjPageShell(
       title: 'AI 解读历史',
       subtitle: '本机保存 · 最多 ${AiHistoryStore.max} 条',
@@ -66,9 +135,114 @@ class _AiHistoryPageState extends State<AiHistoryPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(
+                color: MjColors.goldLine.withValues(alpha: 0.28),
+              ),
+              color: MjColors.goldBright.withValues(alpha: 0.04),
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.search, size: 16, color: MjColors.textMuted),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: TextField(
+                    key: const ValueKey('ai-history-search'),
+                    controller: _search,
+                    onChanged: (v) => setState(() => _query = v.trim()),
+                    style: TextStyle(
+                      fontFamily: MjFont.sans,
+                      fontSize: 13,
+                      color: MjColors.textPrimary,
+                    ),
+                    decoration: InputDecoration(
+                      isDense: true,
+                      border: InputBorder.none,
+                      hintText: '搜索标题 / 正文 / 术数',
+                      hintStyle: TextStyle(
+                        fontFamily: MjFont.sans,
+                        fontSize: 12.5,
+                        color: MjColors.textMuted,
+                      ),
+                    ),
+                  ),
+                ),
+                if (_query.isNotEmpty)
+                  GestureDetector(
+                    onTap: () {
+                      _search.clear();
+                      setState(() => _query = '');
+                    },
+                    child: Icon(
+                      Icons.close,
+                      size: 15,
+                      color: MjColors.textMuted,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: MjGrid.s3),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (final f in const [
+                  ('all', '全部'),
+                  ('pinned', '收藏'),
+                  ('ziwei', '紫微'),
+                  ('bazi', '八字'),
+                  ('vedic', '吠陀'),
+                  ('heming', '合盘'),
+                  ('buqua', '卜卦'),
+                  ('shushu', '术数'),
+                ])
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: GestureDetector(
+                      onTap: () => setState(() => _filter = f.$1),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(MjRadius.pill),
+                          color: _filter == f.$1
+                              ? MjColors.goldBright.withValues(alpha: 0.16)
+                              : MjColors.goldBright.withValues(alpha: 0.04),
+                          border: Border.all(
+                            color: _filter == f.$1
+                                ? MjColors.goldBright
+                                : MjColors.goldLine.withValues(alpha: 0.28),
+                          ),
+                        ),
+                        child: Text(
+                          '${f.$2} ${_count(f.$1)}',
+                          style: TextStyle(
+                            fontFamily: MjFont.sans,
+                            fontSize: 11.5,
+                            fontWeight: _filter == f.$1
+                                ? FontWeight.w600
+                                : FontWeight.w400,
+                            color: _filter == f.$1
+                                ? MjColors.goldBright
+                                : MjColors.textSecondary,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: MjGrid.s3),
           if (_loading)
             Padding(
-              padding: EdgeInsets.symmetric(vertical: MjGrid.s8),
+              padding: const EdgeInsets.symmetric(vertical: MjGrid.s8),
               child: Center(
                 child: SizedBox(
                   width: 18,
@@ -82,7 +256,7 @@ class _AiHistoryPageState extends State<AiHistoryPage> {
             )
           else if (_items.isEmpty)
             Padding(
-              padding: EdgeInsets.symmetric(vertical: MjGrid.s8),
+              padding: const EdgeInsets.symmetric(vertical: MjGrid.s8),
               child: Text(
                 '还没有 AI 解读记录。做一次解读（本地 / 快速 / 完整）后，这里会留下记录。',
                 style: TextStyle(
@@ -93,8 +267,21 @@ class _AiHistoryPageState extends State<AiHistoryPage> {
                 ),
               ),
             )
+          else if (visible.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: MjGrid.s6),
+              child: Text(
+                _query.isEmpty ? '当前筛选下没有记录。' : '没有找到匹配「$_query」的记录。',
+                style: TextStyle(
+                  fontFamily: MjFont.sans,
+                  fontSize: MjFont.caption,
+                  height: 1.8,
+                  color: MjColors.textMuted,
+                ),
+              ),
+            )
           else
-            for (final e in _items) _tile(e),
+            for (final e in visible) _tile(e),
         ],
       ),
     );
@@ -155,6 +342,33 @@ class _AiHistoryPageState extends State<AiHistoryPage> {
                 ),
                 const Spacer(),
                 GestureDetector(
+                  onTap: () => _togglePin(e),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    child: Icon(
+                      e.pinned ? Icons.star_rounded : Icons.star_border_rounded,
+                      size: 18,
+                      color: e.pinned
+                          ? MjColors.goldBright
+                          : MjColors.textMuted,
+                    ),
+                  ),
+                ),
+                GestureDetector(
+                  onTap: () => _copy(e),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    child: Text(
+                      '复制全文',
+                      style: TextStyle(
+                        fontFamily: MjFont.sans,
+                        fontSize: MjFont.tiny,
+                        color: MjColors.goldBright,
+                      ),
+                    ),
+                  ),
+                ),
+                GestureDetector(
                   onTap: () async {
                     await AiHistoryStore.remove(e.id, scope: _scope);
                     await _load();
@@ -181,72 +395,114 @@ class _AiHistoryPageState extends State<AiHistoryPage> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (ctx) => MjGlassSheet(
-        padding: EdgeInsets.zero,
-        child: SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-                MjGrid.s5, MjGrid.s3, MjGrid.s5, MjGrid.s4),
-            child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
+      builder: (ctx) {
+        final state = AppScope.maybeOf(ctx) ?? AppScope.maybeOf(context);
+        final scale = state?.readingFontScale ?? 1.0;
+        final eyeCare = state?.eyeCareMode ?? false;
+        final paper = eyeCare ? MjColors.eyeCarePaper : null;
+        final ink = eyeCare ? MjColors.eyeCareInk : MjColors.textSecondary;
+        return MjGlassSheet(
+          padding: EdgeInsets.zero,
+          child: SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                MjGrid.s5,
+                MjGrid.s3,
+                MjGrid.s5,
+                MjGrid.s4,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: Text(
-                      '${e.title.isEmpty ? e.method : e.title} · ${_modeLabel(e.mode)}',
-                      style: TextStyle(
-                        fontFamily: MjFont.serif,
-                        fontSize: 17,
-                        color: MjColors.textPrimary,
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '${e.title.isEmpty ? e.method : e.title} · ${_modeLabel(e.mode)}',
+                          style: TextStyle(
+                            fontFamily: MjFont.serif,
+                            fontSize: 17,
+                            color: eyeCare
+                                ? MjColors.eyeCareInk
+                                : MjColors.textPrimary,
+                          ),
+                        ),
+                      ),
+                      GestureDetector(
+                        onTap: () => _copy(e),
+                        child: Padding(
+                          padding: const EdgeInsets.only(right: 10),
+                          child: Text(
+                            '复制全文',
+                            style: TextStyle(
+                              fontFamily: MjFont.sans,
+                              fontSize: 12,
+                              color: MjColors.goldBright,
+                            ),
+                          ),
+                        ),
+                      ),
+                      GestureDetector(
+                        onTap: () => Navigator.of(ctx).pop(),
+                        child: Icon(
+                          Icons.close,
+                          size: 18,
+                          color: MjColors.textMuted,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    _fmt(e.at),
+                    style: TextStyle(
+                      fontFamily: MjFont.mono,
+                      fontSize: 9,
+                      color: MjColors.textMuted,
+                    ),
+                  ),
+                  const SizedBox(height: MjGrid.s3),
+                  Flexible(
+                    child: Container(
+                      width: double.infinity,
+                      padding: eyeCare
+                          ? const EdgeInsets.all(12)
+                          : EdgeInsets.zero,
+                      decoration: paper == null
+                          ? null
+                          : BoxDecoration(
+                              color: paper,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                      child: SingleChildScrollView(
+                        child: Text(
+                          e.text,
+                          style: TextStyle(
+                            fontFamily: MjFont.sans,
+                            fontSize: 13.5 * scale,
+                            height: 1.8,
+                            color: ink,
+                          ),
+                        ),
                       ),
                     ),
                   ),
-                  GestureDetector(
-                    onTap: () => Navigator.of(ctx).pop(),
-                    child: Icon(Icons.close,
-                        size: 18, color: MjColors.textMuted),
-                  ),
                 ],
               ),
-              const SizedBox(height: 4),
-              Text(
-                _fmt(e.at),
-                style: TextStyle(
-                  fontFamily: MjFont.mono,
-                  fontSize: 9,
-                  color: MjColors.textMuted,
-                ),
-              ),
-              const SizedBox(height: MjGrid.s3),
-              Flexible(
-                child: SingleChildScrollView(
-                  child: Text(
-                    e.text,
-                    style: TextStyle(
-                      fontFamily: MjFont.sans,
-                      fontSize: 13.5,
-                      height: 1.8,
-                      color: MjColors.textSecondary,
-                    ),
-                  ),
-                ),
-              ),
-            ],
+            ),
           ),
-        ),
-        ),
-      ),
+        );
+      },
     );
   }
 
   static String _modeLabel(String mode) => switch (mode) {
-        'local' => '本地',
-        'full' => '完整',
-        _ => '快速',
-      };
+    'local' => '本地',
+    'full' => '完整',
+    _ => '快速',
+  };
 
   static String _fmt(int ms) {
     if (ms <= 0) return '';

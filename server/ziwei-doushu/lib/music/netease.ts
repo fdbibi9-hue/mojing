@@ -27,6 +27,7 @@ export type PlayUrl = {
 };
 
 const COOKIE = (process.env.NETEASE_COOKIE || '').trim();
+export const HAS_VIP_COOKIE = COOKIE.includes('MUSIC_U=');
 export const NETEASE_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36';
 export const NETEASE_REFERER = 'https://music.163.com/';
 const UA = NETEASE_UA;
@@ -89,7 +90,8 @@ export async function searchSongs(keyword: string, limit = 3): Promise<MusicHit[
   });
   // fee 0=免费 8=非会员免费：没有登录 Cookie 也能拿到播放地址；
   // fee 1=会员 4=付费专辑 会 404，过滤掉，免得用户点了播不出来。
-  return hits.filter((h) => h.id > 0 && h.fee !== 1 && h.fee !== 4).slice(0, want);
+  // 配置有效网易云会员 Cookie（含 MUSIC_U）时放行 fee=1 会员歌曲，仅过滤需单独购买的数字专辑 fee=4。
+  return hits.filter((h) => h.id > 0 && h.fee !== 4 && (HAS_VIP_COOKIE || h.fee !== 1)).slice(0, want);
 }
 
 /** 取最高音质播放地址：hires → lossless → exhigh → higher → standard。maxLevel 封顶（手机 WebView 用 exhigh，部分机型 FLAC 解码发闷）。 */

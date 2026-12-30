@@ -1,12 +1,14 @@
+import { fullInterpretBlockedResponse } from '@/lib/ai/full-interpret-gate';
 /**
  * POST /api/interpret — 紫微斗数 AI 解读（薄控制器，分层架构 L4）
  */
 import { chartToPromptText } from '@/lib/ai/chart-brief';
 import { buildLocalReferences } from '@/lib/ai/refs';
+import { buildZiweiDatasetRefs } from '@/lib/ai/dataset-refs';
 import { detectPatterns } from '@/lib/ziwei/patterns';
 import { buildV4Reference, lookupV4 } from '@/lib/v4/lookup';
 import type { ZiweiChart } from '@/lib/ziwei/types';
-import { guardAiPoints } from '@/lib/api/points-guard';
+import { withDeferredAiPoints } from '@/lib/api/points-settle';
 import { forbiddenModelResponse, isModelAllowedForGroups, resolveModelAccess } from '@/lib/ai/model-access';
 import { isTextModelAllowed } from '@/lib/ai/model-policy';
 import { DISABLED_MODELS, parseModelId, resolveUpstreams, sanitizeMessages } from '@/lib/ai/upstream';
@@ -106,9 +108,13 @@ export async function POST(req: Request): Promise<Response> {
   const rateBlock = aiRateGuardResponse();
   if (rateBlock) return rateBlock;
 
-  const fast = body.mode === 'fast';
-  const pointsBlocked = await guardAiPoints(req, fast ? 'quick' : 'full', 'ziwei');
-  if (pointsBlocked) return pointsBlocked;
+  const followUp = (body as { followUp?: boolean }).followUp === true || body.mode === 'followup';
+  const fast = !followUp && body.mode === 'fast';
+  if (!fast && !followUp) {
+    const blocked = await fullInterpretBlockedResponse('ziwei');
+    if (blocked) return blocked;
+  }
+  return withDeferredAiPoints(req, (fast || followUp) ? 'quick' : 'full', 'ziwei', async () => {
 
   const access = await resolveModelAccess(req);
   const groups = access.groups;
@@ -128,12 +134,13 @@ export async function POST(req: Request): Promise<Response> {
       if (!clientFacts) return Response.json({ error: 'chart 数据无法序列化，请重新排盘后再试' }, { status: 400 });
     }
   }
-  const lastQuestion = [...history].reverse().find((m) => m.role === 'user')?.content ?? '';
+  const lastQuestion = followUp ? '' : ([...history].reverse().find((m) => m.role === 'user')?.content ?? '');
 
   return runTextInterpretation({
     mode: fast ? 'fast' : 'full',
+    followUp,
+    preferred: followUp ? (isTextModelAllowed(preferred) ? preferred : '') : preferred,
     groups,
-    preferred,
     systemPrompt: SYSTEM_PROMPT,
     fullSystemSuffix: FULL_MODE_NOTE,
     factsBlocks: [chartBrief],
@@ -159,10 +166,20 @@ export async function POST(req: Request): Promise<Response> {
         }
       } catch { /* ignore */ }
       const v4Ref = v4 ? buildV4Reference(v4, { full: true }) : '';
+      const ds = buildZiweiDatasetRefs(lastQuestion, chartBrief);
       return {
-        blocks: [...(refs.text ? [refs.text] : []), ...(v4Ref ? [v4Ref] : [])],
-        meta: { refs: refs.stats, v4: { injected: !!v4, key: v4?.k, ms: v4?.ms ?? null, loading: false, prepMs: Date.now() - t0 } },
+        blocks: [
+          ...(refs.text ? [refs.text] : []),
+          ...(ds.text ? [ds.text] : []),
+          ...(v4Ref ? [v4Ref] : []),
+        ],
+        meta: {
+          refs: refs.stats,
+          datasetRefs: ds.stats,
+          v4: { injected: !!v4, key: v4?.k, ms: v4?.ms ?? null, loading: false, prepMs: Date.now() - t0 },
+        },
       };
     },
+  });
   });
 }

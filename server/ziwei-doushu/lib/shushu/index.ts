@@ -20,6 +20,7 @@ import { calcXiangshu } from './xiangshu';
 import { calcXiangtu } from './xiangshu';
 import { calcTaiyi } from './taiyi';
 import { calcLingqian } from './lingqian';
+import { calcAstroDice, calcNumerology, calcRunes } from './western';
 import { METHOD_NOTES } from './notes';
 
 export async function calcShushu(input: ShushuInput): Promise<CalcResult> {
@@ -51,6 +52,9 @@ async function dispatch(input: ShushuInput): Promise<CalcResult> {
     case 'xiangshu': return calcXiangshu(input);
     case 'xiangtu': return calcXiangtu(input);
     case 'taiyi': return calcTaiyi(input);
+    case 'runes': return calcRunes(input);
+    case 'numerology': return calcNumerology(input);
+    case 'astro_dice': return calcAstroDice(input);
     case 'lingqian': return calcLingqian(input);
     default: throw new Error(`未知术数：${input.method}`);
   }
@@ -308,6 +312,23 @@ MBTI 规则：
 - 属于传统星象文化解读，不做确定性事件预测。
 
 输出：【问事取象】【象征星与宫位】【相位与结构】【建议】。`,
+  runes: `${BASE}
+
+北欧卢恩规则：
+- 按古弗萨克 24 符文所属三组（弗雷/海姆达尔/提尔）及正逆位断义，无逆位符文借相邻符文定强弱。
+- 诺伦三阵按过去成因→当下课题→顺势走向连贯解读，给出具体行动建议。
+输出：【符文总览】【逐位解读】【核心提示】【行动建议】。`,
+  numerology: `${BASE}
+
+生命灵数规则：
+- 结合生命路径数（含 11/22/33 大师数）、先天生日数、当年流年数与卡巴拉生命之树十质点综合说明。
+- 重视天赋发挥与现实功课平衡，不做宿命论断言。
+输出：【生命路径原型】【流年周期节奏】【卡巴拉对应】【行动建议】。`,
+  astro_dice: `${BASE}
+
+占星骰子规则：
+- 按「行星（主题）× 星座（表达方式）× 宫位（显化领域）」三维公式直断，结合行星庙旺落陷调权。
+输出：【三维骰象】【尊贵状态】【一句话速断】【行动建议】。`,
   electional: `${BASE}
 
 择时占星规则：

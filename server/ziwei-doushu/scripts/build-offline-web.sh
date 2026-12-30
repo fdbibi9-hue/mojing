@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 将 next build 产物整理成 Android / Windows 壳可直接加载的离线静态站。
 # 说明：页面本身是客户端组件，排盘算法在浏览器执行；AI / 账户接口在运行时
-# 通过 layout.tsx 的 offline 补丁转发到 118.31.4.13。
+# 通过 layout.tsx 的 offline 补丁转发到 127.0.0.1。
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

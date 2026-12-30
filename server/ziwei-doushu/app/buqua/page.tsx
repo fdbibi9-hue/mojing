@@ -13,6 +13,8 @@ import SiteHeader from '@/components/SiteHeader';
 import AgreementModal from '@/components/AgreementModal';
 import PlacePicker from '@/components/ui/PlacePicker';
 import { chargePoints } from '@/lib/client/points';
+import { usePointRules } from '@/lib/client/pricing';
+import { formatRule, pointCost } from '@/lib/purchase/shared';
 import {
   buildHoraryResult,
   HORARY_CATEGORIES,
@@ -40,6 +42,8 @@ function parseLocalInput(value: string): { year: number; month: number; day: num
 
 export default function BuquaPage() {
   const [question, setQuestion] = useState('');
+  const pointRules = usePointRules();
+  const castCost = pointRules ? pointCost(pointRules.chart, pointRules.ziweiSurcharge) : null;
   const [category, setCategory] = useState<HoraryCategory>('career');
   const [timeMode, setTimeMode] = useState<'now' | 'custom'>('now');
   const [customTime, setCustomTime] = useState('');
@@ -260,7 +264,7 @@ export default function BuquaPage() {
 
           {err && <div style={{ marginTop: 10, fontSize: 12, color: 'var(--ji)' }}>{err}</div>}
           <p style={{ marginTop: 12, fontSize: 10.5, color: 'var(--tx-3)', lineHeight: 1.7 }}>
-            起盘按紫微排盘积分计费；同一时间、地点重复起盘会得到同一张盘。卜卦为传统术数取象，不构成对未来的确定性判断。
+            {castCost === null ? '' : castCost > 0 ? `起盘每次 ${formatRule(castCost)} 积分；` : '起盘免费；'}同一时间、地点重复起盘会得到同一张盘。卜卦为传统术数取象，不构成对未来的确定性判断。
           </p>
         </section>
 

@@ -8,18 +8,17 @@ const path = require('path');
 
 const FILE = process.env.REWARDS_SETTINGS_FILE || path.join(__dirname, '..', '..', 'rewards-settings.json');
 const DEFAULTS = {
-  chart: 5,
+  chart: 0,
   local: 0,
-  quick: 5,
-  full: 10,
-  checkin: 30,
+  quick: 300,
+  full: 900,
+  checkin: 100,
   discount: 0.9,
-  ziweiSurcharge: 1.3,
-  hemingSurcharge: 1.95,
-  defaultPoints: 10,
-  referralBonus: 100,
-  musicDownloadCost: 100,
-  musicDownloadDailyLimit: 1,
+  ziweiSurcharge: 1,
+  hemingSurcharge: 1,
+  defaultPoints: 600,
+  referralBonus: 200,
+  musicSearchCost: 300,
 };
 
 function num(v, fallback, min, max) {
@@ -41,8 +40,7 @@ function normalize(raw) {
     hemingSurcharge: num(r.hemingSurcharge, DEFAULTS.hemingSurcharge, 1, 3),
     defaultPoints: num(r.defaultPoints, DEFAULTS.defaultPoints, 0, 100000),
     referralBonus: num(r.referralBonus, DEFAULTS.referralBonus, 0, 100000),
-    musicDownloadCost: num(r.musicDownloadCost, DEFAULTS.musicDownloadCost, 0, 100000),
-    musicDownloadDailyLimit: Math.round(num(r.musicDownloadDailyLimit, DEFAULTS.musicDownloadDailyLimit, 0, 100)),
+    musicSearchCost: num(r.musicSearchCost, DEFAULTS.musicSearchCost, 0, 100000),
   };
 }
 

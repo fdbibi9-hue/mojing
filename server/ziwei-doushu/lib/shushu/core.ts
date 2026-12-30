@@ -102,6 +102,9 @@ export const METHODS: MethodDef[] = [
   { id: 'xiangshu', name: '相术', desc: '按文字描述取象：三停五岳、掌纹三线', group: '其他', needs: ['question'] },
   { id: 'xiangtu', name: '面相手相（图片）', desc: '上传照片，视觉模型趣味取象（仅当次识别）', group: '其他', needs: ['question'] },
   { id: 'taiyi', name: '太乙神数', desc: '统宗 / 金镜 / 淘金歌 / 太乙局，四法五计', group: '三式', needs: ['datetime', 'question'] },
+  { id: 'runes', name: '北欧卢恩', desc: '古弗萨克 24 符文、单符文/诺伦三阵/五符文十字阵', group: '西玄', needs: ['spread', 'question'] },
+  { id: 'numerology', name: '生命灵数', desc: '毕达哥拉斯路径数、大师数 11/22/33、流年数与卡巴拉十质点', group: '西玄', needs: ['datetime'] },
+  { id: 'astro_dice', name: '占星骰子', desc: '12 行星/南北交 × 12 星座 × 12 宫位三维速断', group: '西玄', needs: ['datetime', 'question'] },
   { id: 'lingqian', name: '灵签', desc: '观音100 / 关帝100 / 黄大仙99 / 三山国王41·61，五套签谱', group: '牌卡', needs: ['question', 'numbers'] },
 ];
 

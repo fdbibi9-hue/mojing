@@ -1,7 +1,7 @@
 name: mojing_app
 description: 墨荆 · 东方术数研习（Flutter 原生客户端）
 publish_to: 'none'
-version: 2.3.0+2000031
+version: 2.6.4+2000048
 
 environment:
   sdk: '>=3.14.0 <4.0.0'
@@ -98,38 +98,3 @@ flutter:
     # 体量可忽略，进包后知识库与古籍库完全离线可读；
     # 五套专题资料（八字/梅花/皇极/塔罗/面相，约 4MB）仍走服务器。
     - assets/data/
-
-  # ── 字体（2026-12-13 落地）────────────────────────────────────────
-  #
-  # 上游全部为 GitHub 上的开源字体，网页版用的就是这三套（`public/fonts`
-  # 里带着对应的 OFL 许可证，可核对）：
-  #   ZWSansSC   ← Noto Sans SC（思源黑体）  notofonts/noto-cjk  Sans2.004
-  #   ZWWenKai   ← LXGW WenKai（霞鹜文楷）   lxgw/LxgwWenKai       v1.530
-  #   ZWMono     ← JetBrains Mono            JetBrains/JetBrainsMono v2.304
-  #
-  # 网页版用的是 woff2 子集（1.2–1.4MB）；Flutter **不支持 woff2**，
-  # 所以这里用 fontTools 从上游 TTF/OTF 重新子集为 TTF：
-  #   字符集 = GB2312 全集 + ASCII + 常用标点（共 7,561 字）
-  #   体积   = 3.5M×2（文楷常规/中等）+ 1.9M×2（黑体常规/中等）+ 0.1M ≈ 11M
-  #   标题用 500（文楷 Medium），正文用 400——网页版也是这么分的。
-  #
-  # 子集属于"修改版本"，按 OFL 的保留字体名条款**必须改名**（不得再用
-  # LXGW / 霞鹜等保留名），故内部族名统一为 ZW*——与网页版 CSS 的族名一致。
-  # 生成脚本：`tools/make_fonts.py`。
-  fonts:
-    - family: ZWSansSC
-      fonts:
-        - asset: assets/fonts/ZWSansSC-Regular.ttf
-          weight: 400
-        - asset: assets/fonts/ZWSansSC-Medium.ttf
-          weight: 500
-    - family: ZWWenKai
-      fonts:
-        - asset: assets/fonts/ZWWenKai-Regular.ttf
-          weight: 400
-        - asset: assets/fonts/ZWWenKai-Medium.ttf
-          weight: 500
-    - family: ZWMono
-      fonts:
-        - asset: assets/fonts/ZWMono.ttf
-          weight: 400

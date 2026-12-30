@@ -34,6 +34,17 @@ class MjHttp {
     ..connectionTimeout = const Duration(seconds: 20)
     ..idleTimeout = const Duration(seconds: 15);
 
+  /// 当前登录态 token。由 [AppState] 在登录 / 退出 / 启动恢复时写入。
+  /// 调用方未显式传 token 时，出站请求自动带上 `x-auth-token`。
+  String? sessionToken;
+
+  String? _resolveToken(String? token) {
+    if (token != null && token.isNotEmpty) return token;
+    final session = sessionToken;
+    if (session != null && session.isNotEmpty) return session;
+    return null;
+  }
+
   /// 移动网络（尤其 5G 切换、阅读邮件后返回）偶尔会复用已被对端关闭的
   /// keep-alive 连接，Dart 会抛 `Connection closed before full header was
   /// received`，页面就误报「网络不可用」。这里把连接类异常统一重连重试一次。
@@ -85,7 +96,8 @@ class MjHttp {
       final req = await _c.getUrl(uri).timeout(timeout);
       // 认证接口一次性连接，避免切后台读邮件回来后复用失效连接。
       if (path.startsWith('/api/auth/')) req.persistentConnection = false;
-      _headers(token: token, requestId: requestId).forEach(req.headers.set);
+      _headers(token: _resolveToken(token), requestId: requestId)
+          .forEach(req.headers.set);
       final res = await req.close().timeout(timeout);
       final body = await res.transform(utf8.decoder).join();
       if (res.statusCode < 200 || res.statusCode >= 300) {
@@ -112,7 +124,8 @@ class MjHttp {
     if (!isMjApiConfigured) throw const MjApiNotConfiguredException();
     final uri = Uri.parse('$mjApiBase$path');
     final req = await _c.postUrl(uri).timeout(timeout);
-    _headers(token: token, requestId: requestId).forEach(req.headers.set);
+    _headers(token: _resolveToken(token), requestId: requestId)
+        .forEach(req.headers.set);
     req.headers.contentType = ContentType.json;
     if (body != null) {
       req.add(utf8.encode(jsonEncode(body)));
@@ -145,7 +158,7 @@ class MjHttp {
     final text = await _withReconnect(() async {
       final req = await _c.postUrl(uri).timeout(timeout);
       if (path.startsWith('/api/auth/')) req.persistentConnection = false;
-      _headers(token: token, requestId: requestId, bearer: bearer)
+      _headers(token: _resolveToken(token), requestId: requestId, bearer: bearer)
           .forEach(req.headers.set);
       req.headers.contentType = ContentType.json;
       if (body != null) {

@@ -1,7 +1,6 @@
 import type { JwtPayloadType } from '../auth/strategies/types/jwt-payload.type';
 import type { RequestWithUser } from '../utils/types/request-with-user.type';
 import { AiInterpretDto } from './dto/ai-interpret.dto';
-import { MusicDownloadDto } from './dto/music-download.dto';
 import { RedeemCodeDto } from './dto/redeem-code.dto';
 import { RedemptionService } from './redemption.service';
 import { InviteCodeService } from './invite-code.service';
@@ -17,9 +16,6 @@ export declare class RewardsController {
         pricing: import("./rewards.types").InterpretPricing;
         checkinPoints: number;
         referralBonus: number;
-        musicDownloadCost: number;
-        musicDownloadDailyLimit: number;
-        musicDownloadsToday: number;
     }>;
     checkIn(request: RequestWithUser<JwtPayloadType>): Promise<import("./rewards.service").PointChangeResult & {
         date: string;
@@ -34,16 +30,6 @@ export declare class RewardsController {
         alreadyProcessed?: boolean;
         mode: import("./rewards.types").InterpretMode;
         cost: number;
-    }>;
-    musicDownload(request: RequestWithUser<JwtPayloadType>, dto: MusicDownloadDto): Promise<{
-        authorized: boolean;
-        amount: number;
-        balance: number;
-        transactionId: number;
-        alreadyProcessed?: boolean;
-        cost: number;
-        songId: number;
-        remainingToday: number;
     }>;
     redeem(request: RequestWithUser<JwtPayloadType>, dto: RedeemCodeDto): Promise<{
         amount: number;

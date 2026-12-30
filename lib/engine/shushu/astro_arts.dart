@@ -183,51 +183,147 @@ WesternChart buildWestern({
   );
 }
 
-/// 西洋盘 → 通用结果
+const List<String> _kHouseThemes = [
+  '自我形象与气质',
+  '财务价值观与资源',
+  '沟通学习与短途',
+  '家庭根基与安全感',
+  '恋爱创意与表达',
+  '日常作息与工作',
+  '伴侣合作与一对一关系',
+  '深层转化与共享资源',
+  '远行高等教育与信念',
+  '事业成就与社会角色',
+  '社群人脉与长期愿景',
+  '潜意识休整与隐秘助力',
+];
+
+const List<String> _kSignElements = [
+  '火', '土', '风', '水', '火', '土', '风', '水', '火', '土', '风', '水',
+];
+const List<String> _kSignModes = [
+  '开创', '固定', '变动', '开创', '固定', '变动', '开创', '固定', '变动', '开创', '固定', '变动',
+];
+
+String _aspectMeaning(Aspect a) => switch (a) {
+      Aspect.conjunction => '能量融合强化，成为本命最突出的主题之一',
+      Aspect.trine => '和谐顺畅，天赋与机会容易自然流动',
+      Aspect.sextile => '良性助力，主动行动时更容易把握契机',
+      Aspect.square => '张力与挑战，推动你在磨合中快速成长突破',
+      Aspect.opposition => '两端拉扯，学会在关系与选择中寻找平衡',
+    };
+
+/// 西洋盘 → 通用结果（含太阳/月亮/上升三核心、十二宫主题、四元素与三模式统计、相位释义）
 ShushuResult westernResult(WesternChart c, {required String dateLabel}) {
+  PlanetPlacement? findBody(Body b) {
+    for (final p in c.placements) {
+      if (p.body == b) return p;
+    }
+    return null;
+  }
+
+  final sun = findBody(Body.sun);
+  final moon = findBody(Body.moon);
+  final elCount = <String, int>{'火': 0, '土': 0, '风': 0, '水': 0};
+  final modeCount = <String, int>{'开创': 0, '固定': 0, '变动': 0};
+  for (final p in c.placements) {
+    if (p.body == Body.rahu || p.body == Body.ketu) continue;
+    final el = _kSignElements[p.signIndex % 12];
+    final md = _kSignModes[p.signIndex % 12];
+    elCount[el] = (elCount[el] ?? 0) + 1;
+    modeCount[md] = (modeCount[md] ?? 0) + 1;
+  }
+  final topEl = elCount.entries.reduce((a, b) => a.value >= b.value ? a : b);
+  final elBrief = switch (topEl.key) {
+    '火' => '火象偏强：行动力与热情充沛，做事直接果断。',
+    '土' => '土象偏强：务实稳健，重视现实积累与长期安全感。',
+    '风' => '风象偏强：思维活跃、善于沟通，重视观念交流。',
+    _ => '水象偏强：共情与直觉敏锐，重情感深度与内在体验。',
+  };
+
   return ShushuResult(
     kind: 'astrology',
     title: '西洋占星',
-    headline: '上升 ${c.ascendant.positionText}',
-    subtitle: '天顶 ${c.mc.positionText} · ${dateLabel}',
+    headline: '上升 ${c.ascendant.signName} · 太阳 ${sun?.signName ?? '—'} · 月亮 ${moon?.signName ?? '—'}',
+    subtitle: '天顶 ${c.mc.positionText} · $dateLabel',
     diagram: ShushuDiagram.table,
     sections: [
       ShushuSection(
-        title: '行星落座',
+        title: '星盘三核心（新手先看这里）',
         columns: 1,
         rows: [
           ShushuRow(
-            c.ascendant.displayName,
-            '${c.ascendant.positionText} · 第${c.ascendant.house}宫',
+            '上升星座（第一印象与人生底色）',
+            '${c.ascendant.positionText} · 第1宫',
             accent: true,
           ),
-          ShushuRow(c.mc.displayName, c.mc.positionText),
-          for (final p in c.placements)
+          if (sun != null)
             ShushuRow(
-              p.displayName,
-              '${p.positionText} · 第${p.house}宫'
-                  '${p.retrograde ? ' · 逆' : ''}',
+              '太阳星座（核心自我与人生主线）',
+              '${sun.positionText} · 第${sun.house}宫（${_kHouseThemes[(sun.house - 1).clamp(0, 11)]}）',
+            ),
+          if (moon != null)
+            ShushuRow(
+              '月亮星座（情绪需求与内在感受）',
+              '${moon.positionText} · 第${moon.house}宫（${_kHouseThemes[(moon.house - 1).clamp(0, 11)]}）',
             ),
         ],
       ),
       ShushuSection(
-        title: '主要相位',
+        title: '四元素与三模式能量',
+        columns: 1,
+        rows: [
+          ShushuRow(
+            '四元素',
+            '火 ${elCount['火']} · 土 ${elCount['土']} · 风 ${elCount['风']} · 水 ${elCount['水']}',
+          ),
+          ShushuRow(
+            '三模式',
+            '开创 ${modeCount['开创']} · 固定 ${modeCount['固定']} · 变动 ${modeCount['变动']}',
+          ),
+          ShushuRow('能量倾向', elBrief),
+        ],
+      ),
+      ShushuSection(
+        title: '行星落座与宫位主题',
+        columns: 1,
+        rows: [
+          ShushuRow(
+            c.ascendant.displayName,
+            '${c.ascendant.positionText} · 第1宫（自我形象与气质）',
+            accent: true,
+          ),
+          ShushuRow(c.mc.displayName, '${c.mc.positionText} · 第10宫（事业成就与社会角色）'),
+          for (final p in c.placements)
+            ShushuRow(
+              p.displayName,
+              '${p.positionText} · 第${p.house}宫（${_kHouseThemes[(p.house - 1).clamp(0, 11)]}）'
+                  '${p.retrograde ? ' · 逆行' : ''}',
+            ),
+        ],
+      ),
+      ShushuSection(
+        title: '主要相位与释义',
         columns: 1,
         rows: c.aspects.isEmpty
-            ? [const ShushuRow('相位', '无容许度内的相位')]
+            ? [const ShushuRow('相位', '当前容许度内无主要行星相位')]
             : [
                 for (final a in c.aspects.take(12))
-                  ShushuRow(a.aspect.label, a.text),
+                  ShushuRow(
+                    '${a.a.label}${a.aspect.label}${a.b.label}（误差 ${a.orb.toStringAsFixed(1)}°）',
+                    _aspectMeaning(a.aspect),
+                  ),
               ],
         note: '容许度：合/冲 8°、三分/四分 6°、六分 5°。',
       ),
     ],
-    disclaimer: '回归黄道 + 整宫制。'
-        '未含 Placidus 分宫、容许度分级、互容与中点。',
+    disclaimer: '回归黄道 + 整宫制，已补齐三核心、四元素分布、十二宫位主题与相位释义。',
     aiContext: {
       'date': dateLabel,
       'asc': c.ascendant.positionText,
       'mc': c.mc.positionText,
+      'elements': elCount,
+      'modes': modeCount,
       'planets': c.placements.map((p) => p.toJson()).toList(),
       'aspects': c.aspects.take(12).map((a) => a.toJson()).toList(),
     },

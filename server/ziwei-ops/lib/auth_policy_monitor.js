@@ -71,7 +71,7 @@ function createAuthPolicyMonitor({ fs, run, manifestPath = '/opt/ziwei/ziwei-dou
       registration: {
         mode: '邮箱 + 邀请码 + 人机验证',
         emailCodeAtRegister: false,
-        legacyClientCompat: '已安装旧客户端（v2.2.9 及更早）仍兼容原邮箱验证码注册通道，升级 v2.3.0 后使用新流程并可体验最新模型群组',
+        legacyClientCompat: '已安装旧客户端（v2.2.9 及更早）仍兼容原邮箱验证码注册通道，升级至 v2.3.0 及以上版本后使用新流程并可体验最新模型群组与追问功能',
         captchaType: '服务端 HMAC 签名算术挑战（5 分钟有效、一次性核销，答案哈希不落明文）',
         captchaPatchLive,
         codeOptionalPatch,
@@ -85,7 +85,7 @@ function createAuthPolicyMonitor({ fs, run, manifestPath = '/opt/ziwei/ziwei-dou
         benefit: '验证后 AI 解读等积分消耗享 9 折；个人邀请奖励顺延至邮箱验证后结算（防自邀刷分）',
       },
       webFrontend: {
-        versionTag: panelText.includes('V1.0.19') ? 'V1.0.19' : (panelText.includes('V1.0.18') ? 'V1.0.18' : '旧版'),
+        versionTag: panelText.includes('V1.0.20') ? 'V1.0.20' : (panelText.includes('V1.0.19') ? 'V1.0.19' : (panelText.includes('V1.0.18') ? 'V1.0.18' : '旧版')),
         registerNoEmailCode: webRegisterNoEmailCode,
       },
       appVersion: { versionName, versionCode, platformMatrix: matrixTarget },

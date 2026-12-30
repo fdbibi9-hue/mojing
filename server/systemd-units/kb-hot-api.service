@@ -1,0 +1,16 @@
+[Unit]
+Description=Mojing Knowledge Hot API (manifest/json from data node)
+After=network.target
+
+[Service]
+Type=simple
+Environment=KB_PORT=3011
+Environment=KNOWLEDGE_DATA_NODE_URL=http://10.0.0.20:8088
+Environment=KNOWLEDGE_DATA_DIR=/opt/ziwei/ziwei-doushu/public/datasets/shushu
+ExecStart=/opt/node22/bin/node /opt/ziwei/kb-hot-api/server.js
+Restart=always
+RestartSec=2
+MemoryMax=128M
+
+[Install]
+WantedBy=multi-user.target

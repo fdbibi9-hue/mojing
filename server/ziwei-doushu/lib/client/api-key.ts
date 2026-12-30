@@ -20,7 +20,7 @@ export async function authHeadersAsync(): Promise<Record<string, string>> {
 export function errText(e: unknown): string {
   const raw = e instanceof Error ? e.message : String(e);
   if (/login_required|login_expired|unauthorized|401/i.test(raw)) {
-    return '快速和完整解读需要先登录。点右上角「登录」，登录后再试；排盘与本地解读也按积分计费。';
+    return '快速和完整解读需要先登录。点右上角「登录」，登录后再试。';
   }
   if (/insufficient_points|积分不足|402/i.test(raw)) {
     return '积分不足。可以在「我的账户」每日签到，或邀请好友注册获得积分。';

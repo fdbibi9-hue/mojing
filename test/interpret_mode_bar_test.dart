@@ -28,7 +28,7 @@ void main() {
     );
     expect(find.text('本地 · 未收录'), findsOneWidget);
     expect(find.text('快速 · 20 分'), findsOneWidget);
-    expect(find.text('完整 · 未收录'), findsOneWidget);
+    expect(find.text('完整解读 · 资料整理中'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

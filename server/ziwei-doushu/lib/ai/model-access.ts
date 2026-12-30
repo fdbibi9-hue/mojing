@@ -8,6 +8,14 @@ import { Pool } from 'pg';
 import { clientIp } from '@/lib/api/rate-limit';
 import { cleanGroups, DEFAULT_MODEL_GROUP, MODEL_GROUPS, modelGroupOf, type ModelGroupId } from './model-group-config';
 
+/** 免费群组：未登录访客与普通账号默认仅开放 DeepSeek 群组，其他群组按账号授权。 */
+const FREE_MODEL_GROUPS: readonly ModelGroupId[] = ['deepseek'];
+function withFreeGroups(groups: readonly ModelGroupId[]): ModelGroupId[] {
+  const out = [...groups];
+  for (const g of FREE_MODEL_GROUPS) if (!out.includes(g)) out.push(g);
+  return out;
+}
+
 const AUTH_SERVICE_URL = (process.env.AUTH_SERVICE_URL || 'http://127.0.0.1:3100').replace(/\/+$/, '');
 
 export type ModelAccess = {
@@ -53,7 +61,7 @@ function tokenKey(token: string): string {
 }
 
 export function defaultAccess(): ModelAccess {
-  return { userId: null, groups: [DEFAULT_MODEL_GROUP], authenticated: false };
+  return { userId: null, groups: withFreeGroups([DEFAULT_MODEL_GROUP]), authenticated: false };
 }
 
 async function userIdFromToken(token: string): Promise<number | null> {
@@ -85,7 +93,7 @@ async function groupsFromDb(userId: number): Promise<ModelGroupId[]> {
   const hit = groupsCache.get(userId);
   if (hit && Date.now() - hit.at < GROUPS_TTL) return hit.groups;
   const pool = getPool();
-  if (!pool) return [DEFAULT_MODEL_GROUP];
+  if (!pool) return withFreeGroups([DEFAULT_MODEL_GROUP]);
   try {
     const r = await pool.query<DbRow>(
       'SELECT "modelGroups" FROM public."user" WHERE id = $1 AND "deletedAt" IS NULL LIMIT 1',
@@ -93,11 +101,11 @@ async function groupsFromDb(userId: number): Promise<ModelGroupId[]> {
     );
     const raw = r.rows[0]?.modelGroups;
     const groups = cleanGroups(raw);
-    const finalGroups = groups.length ? groups : [DEFAULT_MODEL_GROUP];
+    const finalGroups = withFreeGroups(groups.length ? groups : [DEFAULT_MODEL_GROUP]);
     groupsCache.set(userId, { groups: finalGroups, at: Date.now() });
     return finalGroups;
   } catch {
-    return [DEFAULT_MODEL_GROUP];
+    return withFreeGroups([DEFAULT_MODEL_GROUP]);
   }
 }
 

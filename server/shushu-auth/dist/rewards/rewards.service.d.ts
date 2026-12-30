@@ -23,9 +23,6 @@ export declare class RewardsService {
         pricing: InterpretPricing;
         checkinPoints: number;
         referralBonus: number;
-        musicDownloadCost: number;
-        musicDownloadDailyLimit: number;
-        musicDownloadsToday: number;
     }>;
     ledger(userId: number, limit?: number): Promise<PointTransactionEntity[]>;
     checkIn(userId: number): Promise<PointChangeResult & {
@@ -35,11 +32,6 @@ export declare class RewardsService {
     consume(userId: number, mode: InterpretMode, requestId?: string): Promise<PointChangeResult & {
         mode: InterpretMode;
         cost: number;
-    }>;
-    consumeMusicDownload(userId: number, songId: number, songName?: string, artist?: string, requestId?: string): Promise<PointChangeResult & {
-        cost: number;
-        songId: number;
-        remainingToday: number;
     }>;
     applyChange(manager: EntityManager, user: UserEntity, amount: number, options: {
         type: PointTransactionType | string;

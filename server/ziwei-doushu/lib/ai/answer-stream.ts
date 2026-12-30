@@ -3,6 +3,7 @@ import { errorSseStream, resolveUpstreams, DISABLED_MODELS } from './core/source
 import { executeCandidateQueue, sseStreamResponse } from './core/runner';
 import { planTextCandidates } from './core/planner';
 import type { ChatMessage } from './core/http';
+import { registerPreferred } from './points-waiver';
 
 export function createAnswerStream(
   preferred: string, messages: ChatMessage[], metaExtra: Record<string, unknown> = {},
@@ -13,6 +14,7 @@ export function createAnswerStream(
     for (const up of upstreams) up.models = up.models.filter((m) => !DISABLED_MODELS.has(m));
   }
   if (upstreams.length === 0) return errorSseStream('');
+  registerPreferred(preferred);
   const candidates = planTextCandidates({ preferred, upstreams, groups });
   if (candidates.length === 0) return errorSseStream('当前模型不在你所属的模型群组中，或群组内没有可用模型。');
   const fromPreferred = preferred && preferred !== '__smart__' ? preferred : undefined;

@@ -514,12 +514,3 @@ ShushuDef? shushuById(String id) {
   }
   return null;
 }
-
-/// 按类别分组
-Map<String, List<ShushuDef>> groupedPlayable() {
-  final out = <String, List<ShushuDef>>{};
-  for (final d in kPlayable) {
-    out.putIfAbsent(d.category, () => []).add(d);
-  }
-  return out;
-}

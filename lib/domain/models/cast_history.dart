@@ -12,6 +12,8 @@ class CastHistoryEntry {
     required this.headline,
     required this.input,
     required this.at,
+    this.pinned = false,
+    this.tag = '',
   });
 
   final String method;
@@ -20,12 +22,39 @@ class CastHistoryEntry {
   final Map<String, dynamic> input;
   final int at;
 
+  /// 置顶收藏。旧 JSON 没有该字段时视为 false。
+  final bool pinned;
+
+  /// 自定义分组标签。旧 JSON 没有该字段时视为空字符串。
+  final String tag;
+
+  CastHistoryEntry copyWith({
+    String? method,
+    String? title,
+    String? headline,
+    Map<String, dynamic>? input,
+    int? at,
+    bool? pinned,
+    String? tag,
+  }) =>
+      CastHistoryEntry(
+        method: method ?? this.method,
+        title: title ?? this.title,
+        headline: headline ?? this.headline,
+        input: input ?? this.input,
+        at: at ?? this.at,
+        pinned: pinned ?? this.pinned,
+        tag: tag ?? this.tag,
+      );
+
   Map<String, dynamic> toJson() => {
     'method': method,
     'title': title,
     'headline': headline,
     'input': input,
     'at': at,
+    if (pinned) 'pinned': true,
+    if (tag.isNotEmpty) 'tag': tag,
   };
 
   static CastHistoryEntry? tryParse(dynamic json) {
@@ -42,6 +71,8 @@ class CastHistoryEntry {
       headline: '${m['headline'] ?? ''}',
       input: input,
       at: (m['at'] as num?)?.toInt() ?? 0,
+      pinned: m['pinned'] == true,
+      tag: '${m['tag'] ?? ''}',
     );
   }
 }

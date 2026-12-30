@@ -1,13 +1,13 @@
 /**
  * AI 模型群组配置（运行时读取 data/model-groups.json，运维面板可改，无需重启）。
- * 群组固定 11 类：ChatGPT / Gemini / Claude / DeepSeek / GLM / 千问 / 混元 / Kimi / Mimo / MiniMax / 其他国模。
- * 模型未显式配置时按模型名做启发式归类，兜底归入「其他国模」（other_cn 不自动授予新用户）。
+ * 群组固定 12 类（含阶跃星辰）：ChatGPT / Gemini / Claude / DeepSeek / GLM / 千问 / 混元 / Kimi / Mimo / MiniMax / 其他模型。
+ * 模型未显式配置时按模型名做启发式归类，兜底归入「其他模型」（other_cn 不自动授予新用户）。
  * 用户模型群组默认值为 DeepSeek（deepseek）：所有用户与未登录请求默认只使用 DeepSeek 群组。
  */
 import fs from 'node:fs';
 import path from 'node:path';
 
-export type ModelGroupId = 'chatgpt' | 'gemini' | 'claude' | 'deepseek' | 'glm' | 'qwen' | 'hunyuan' | 'kimi' | 'mimo' | 'minimax' | 'other_cn';
+export type ModelGroupId = 'chatgpt' | 'gemini' | 'claude' | 'deepseek' | 'glm' | 'qwen' | 'hunyuan' | 'kimi' | 'mimo' | 'minimax' | 'stepfun' | 'other_cn';
 
 export type ModelGroupDef = { id: ModelGroupId; name: string };
 
@@ -22,7 +22,8 @@ export const MODEL_GROUPS: readonly ModelGroupDef[] = [
   { id: 'kimi', name: 'Kimi' },
   { id: 'mimo', name: 'Mimo' },
   { id: 'minimax', name: 'MiniMax' },
-  { id: 'other_cn', name: '其他国模' },
+  { id: 'stepfun', name: '阶跃星辰' },
+  { id: 'other_cn', name: '其他模型' },
 ];
 
 export const DEFAULT_MODEL_GROUP: ModelGroupId = 'deepseek';

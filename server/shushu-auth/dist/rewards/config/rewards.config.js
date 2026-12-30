@@ -48,18 +48,6 @@ __decorate([
     __metadata("design:type", Number)
 ], EnvironmentVariablesValidator.prototype, "FULL_INTERPRET_COST", void 0);
 __decorate([
-    (0, class_validator_1.IsInt)(),
-    (0, class_validator_1.Min)(0),
-    (0, class_validator_1.IsOptional)(),
-    __metadata("design:type", Number)
-], EnvironmentVariablesValidator.prototype, "MUSIC_DOWNLOAD_COST", void 0);
-__decorate([
-    (0, class_validator_1.IsInt)(),
-    (0, class_validator_1.Min)(1),
-    (0, class_validator_1.IsOptional)(),
-    __metadata("design:type", Number)
-], EnvironmentVariablesValidator.prototype, "MUSIC_DOWNLOAD_DAILY_LIMIT", void 0);
-__decorate([
     (0, class_validator_1.IsString)(),
     (0, class_validator_1.IsOptional)(),
     __metadata("design:type", String)
@@ -74,25 +62,19 @@ exports.default = (0, config_1.registerAs)('rewards', () => {
     return {
         defaultPoints: process.env.DEFAULT_POINTS
             ? parseInt(process.env.DEFAULT_POINTS, 10)
-            : 10,
+            : 600,
         checkinPoints: process.env.CHECKIN_POINTS
             ? parseInt(process.env.CHECKIN_POINTS, 10)
-            : 30,
+            : 100,
         referralBonus: process.env.REFERRAL_BONUS
             ? parseInt(process.env.REFERRAL_BONUS, 10)
-            : 100,
+            : 200,
         quickInterpretCost: process.env.QUICK_INTERPRET_COST
             ? parseInt(process.env.QUICK_INTERPRET_COST, 10)
-            : 5,
+            : 300,
         fullInterpretCost: process.env.FULL_INTERPRET_COST
             ? parseInt(process.env.FULL_INTERPRET_COST, 10)
-            : 10,
-        musicDownloadCost: process.env.MUSIC_DOWNLOAD_COST
-            ? parseInt(process.env.MUSIC_DOWNLOAD_COST, 10)
-            : 100,
-        musicDownloadDailyLimit: process.env.MUSIC_DOWNLOAD_DAILY_LIMIT
-            ? parseInt(process.env.MUSIC_DOWNLOAD_DAILY_LIMIT, 10)
-            : 1,
+            : 900,
         bootstrapInviteCode: process.env.BOOTSTRAP_INVITE_CODE?.trim(),
         timeZone: process.env.REWARDS_TIMEZONE || 'Asia/Shanghai',
     };

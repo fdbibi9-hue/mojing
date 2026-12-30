@@ -1,132 +1,140 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="dark">
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<meta name="theme-color" content="#0B0704" />
-<meta name="robots" content="noindex,nofollow" />
-<meta name="color-scheme" content="dark" />
-<meta name="format-detection" content="telephone=no" />
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23070504'/%3E%3Crect x='7' y='7' width='50' height='50' rx='8' fill='none' stroke='%23C8A96A' stroke-width='2'/%3E%3Ctext x='32' y='44' font-size='34' text-anchor='middle' fill='%23E9CD97' font-family='serif'%3E%E5%A2%A8%3C/text%3E%3C/svg%3E" />
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>墨荆 · 邮箱验证</title>
+<meta name="description" content="墨荆账号邮箱验证页面。">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230F0B08'/%3E%3Crect x='2' y='2' width='60' height='60' rx='14' fill='none' stroke='%23C9A96E' stroke-width='2'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-size='32' fill='%23E5C682' font-family='serif'%3E%E5%A2%A8%3C/text%3E%3C/svg%3E">
+<script>(function(){try{var t=localStorage.getItem('mojing-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
 <style>
-  :root{
-    --ink:#070504; --gold:#C8A96A; --gold-bright:#E9CD97; --gold-pale:#FFF1D6;
-    --text:#EFE4D0; --text-dim:rgba(239,228,208,.62);
-    --serif:"Songti SC","STSong","Noto Serif SC","Source Han Serif SC","SimSun",serif;
-    --sans:-apple-system,BlinkMacSystemFont,"PingFang SC","HarmonyOS Sans SC","Microsoft YaHei",sans-serif;
-  }
-  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  html,body{margin:0;min-height:100%}
-  body{
-    display:flex;align-items:center;justify-content:center;
-    padding:calc(28px + env(safe-area-inset-top)) 20px calc(28px + env(safe-area-inset-bottom));
-    color:var(--text);font-family:var(--sans);
-    background:
-      radial-gradient(ellipse 86% 62% at 50% 38%,#1A1109 0%,#0E0906 48%,#070504 100%);
-    -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;
-  }
-  body::before{
-    content:"";position:fixed;inset:0;pointer-events:none;
-    background:
-      repeating-linear-gradient(90deg,rgba(200,169,106,.035) 0 1px,transparent 1px 25%),
-      radial-gradient(ellipse at 50% 45%,transparent 42%,rgba(0,0,0,.46) 100%);
-  }
-  .wrap{position:relative;z-index:1;width:100%;max-width:440px;text-align:center}
-  .card{
-    position:relative;overflow:hidden;padding:34px 28px 26px;
-    border:1px solid rgba(200,169,106,.26);border-radius:24px;
-    background:linear-gradient(160deg,rgba(32,22,12,.82),rgba(12,8,5,.86));
-    box-shadow:0 30px 80px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,241,214,.1);
-  }
-  .card::before{content:"";position:absolute;left:14%;right:14%;top:0;height:1px;background:linear-gradient(90deg,transparent,rgba(242,215,158,.6),transparent)}
-  .mark{
-    width:54px;height:54px;margin:0 auto 14px;border-radius:14px;display:grid;place-items:center;
-    font-family:var(--serif);font-size:25px;line-height:1;color:#F1D9A8;
-    background:linear-gradient(145deg,rgba(200,169,106,.28),rgba(200,169,106,.06));
-    border:1px solid rgba(200,169,106,.58);
-    box-shadow:inset 0 1px 0 rgba(255,241,214,.28),0 8px 24px rgba(0,0,0,.4);
-  }
-  .eyebrow{margin:0 0 8px;font-size:10px;letter-spacing:.34em;color:#C8A96A;text-transform:uppercase}
-  h1{margin:0 0 18px;font-family:var(--serif);font-size:22px;font-weight:600;letter-spacing:.16em;color:#F4E6CB}
-  .state{
-    width:58px;height:58px;margin:0 auto 16px;border-radius:50%;display:grid;place-items:center;
-    font-size:24px;line-height:1;color:var(--gold-bright);
-    border:1px solid rgba(200,169,106,.34);background:rgba(200,169,106,.07);
-  }
-  .state.ok{color:#8FE0B4;border-color:rgba(143,224,180,.42);background:rgba(143,224,180,.09)}
-  .state.fail{color:#FF9C90;border-color:rgba(255,143,130,.42);background:rgba(255,143,130,.09)}
-  .state.busy{font-size:0}
-  .state.busy::after{
-    content:"";width:22px;height:22px;border-radius:50%;
-    border:2px solid rgba(233,205,151,.25);border-top-color:var(--gold-bright);
-    animation:spin .9s linear infinite;
-  }
-  @keyframes spin{to{transform:rotate(360deg)}}
-  .msg{margin:0 0 22px;font-size:13.5px;line-height:1.85;color:var(--text-dim)}
-  .msg b{color:#F4E6CB;font-weight:600}
-  .btn{
-    display:inline-flex;align-items:center;justify-content:center;gap:8px;
-    min-width:180px;min-height:46px;padding:0 26px;border-radius:999px;
-    text-decoration:none;color:#1B1308;font-size:14px;font-weight:600;letter-spacing:.14em;
-    background:linear-gradient(135deg,#F8E7C0 0%,#E2C186 42%,#C39756 74%,#A97C40 100%);
-    border:1px solid rgba(255,242,214,.78);
-    box-shadow:0 12px 34px rgba(200,169,106,.24),inset 0 1px 0 rgba(255,255,255,.6);
-    transition:transform .25s,filter .25s,box-shadow .25s;
-  }
-  .btn:hover{transform:translateY(-1px);filter:brightness(1.05)}
-  .btn:active{transform:translateY(0)}
-  .btn:focus-visible{outline:2px solid rgba(241,217,168,.85);outline-offset:4px}
-  .note{margin:18px 0 0;font-size:11.5px;line-height:1.8;color:rgba(239,228,208,.44)}
-  .foot{margin-top:18px;font-size:10px;letter-spacing:.14em;color:rgba(239,228,208,.34)}
-  @media (max-width:400px){
-    .card{padding:28px 20px 22px}
-    h1{font-size:20px}
-    .msg{font-size:13px}
-  }
-  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+:root{
+  --bg-deep:#0A0705;
+  --bg-base:#0F0B08;
+  --bg-card:rgba(24,18,13,0.82);
+  --bg-raised:rgba(32,24,18,0.92);
+  --glass-bg:rgba(24,18,13,0.72);
+  --glass-bg-solid:rgba(20,15,11,0.92);
+  --glass-rim:rgba(246,234,208,0.22);
+  --gold:#C9A96E;
+  --gold-bright:#E5C682;
+  --gold-grad:linear-gradient(135deg,#C9A96E 0%,#E5C682 100%);
+  --text-1:#F6EAD0;
+  --text-2:#CBBBA0;
+  --text-3:#9E8F76;
+  --text-on-gold:#151009;
+  --jade:#7CB698;
+  --amber:#D2A45A;
+  --cinnabar:#C85B4B;
+  --hairline:rgba(201,169,110,0.24);
+  --hairline-strong:rgba(201,169,110,0.44);
+  --shadow:0 16px 40px rgba(0,0,0,0.42);
+  --shadow-soft:0 8px 24px rgba(0,0,0,0.28);
+  --glow-gold:rgba(201,169,110,0.10);
+  --glow-umber:rgba(138,104,56,0.08);
+  --r-outer:24px;
+  --r-inner:16px;
+  --r-pill:999px;
+}
+[data-theme="light"]{
+  --bg-deep:#EBE4D7;
+  --bg-base:#F5F1E8;
+  --bg-card:rgba(251,249,244,0.94);
+  --bg-raised:#FFFEFC;
+  --glass-bg:rgba(251,249,244,0.84);
+  --glass-bg-solid:rgba(251,249,244,0.96);
+  --glass-rim:rgba(255,255,255,0.88);
+  --gold:#8E6A38;
+  --gold-bright:#231C15;
+  --gold-grad:linear-gradient(135deg,#231C15 0%,#3A2E22 100%);
+  --text-1:#1A1510;
+  --text-2:#4F463C;
+  --text-3:#847A6D;
+  --text-on-gold:#FAF7F1;
+  --jade:#3A6B58;
+  --amber:#8E632D;
+  --cinnabar:#A83B2C;
+  --hairline:rgba(156,138,112,0.28);
+  --hairline-strong:rgba(156,138,112,0.52);
+  --shadow:0 14px 36px rgba(42,32,20,0.11);
+  --shadow-soft:0 6px 20px rgba(42,32,20,0.07);
+  --glow-gold:rgba(142,106,56,0.09);
+  --glow-umber:rgba(158,139,112,0.08);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;
+  background:var(--bg-base);color:var(--text-1);min-height:100vh;
+  display:flex;align-items:center;justify-content:center;padding:24px;
+  background-image:radial-gradient(60% 45% at 50% 0%,var(--glow-gold),transparent 70%);
+}
+.serif{font-family:"Songti SC","STSong","Noto Serif SC",Georgia,serif}
+.card{
+  width:min(440px,100%);padding:34px 26px;border-radius:var(--r-outer);text-align:center;
+  background:var(--glass-bg);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+  border:1px solid var(--hairline-strong);box-shadow:inset 0 1px 0 var(--glass-rim),var(--shadow);
+}
+.state{
+  width:56px;height:56px;border-radius:50%;margin:0 auto 16px;
+  display:grid;place-items:center;font-size:26px;font-weight:700;
+  border:1.5px solid var(--hairline-strong);color:var(--gold-bright);background:var(--bg-raised);
+}
+.state.ok{color:var(--jade);border-color:rgba(124,182,152,0.5);background:rgba(124,182,152,0.12)}
+.state.fail{color:var(--cinnabar);border-color:rgba(200,91,75,0.5);background:rgba(200,91,75,0.12)}
+h1{font-size:22px;letter-spacing:.08em;margin-bottom:10px}
+p{font-size:14.5px;color:var(--text-2);line-height:1.75;margin-bottom:24px}
+.actions{display:flex;justify-content:center;gap:10px;flex-wrap:wrap}
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 22px;
+  border-radius:var(--r-pill);font-size:14.5px;font-weight:600;text-decoration:none;
+}
+.btn-primary{background:var(--gold-grad);color:var(--text-on-gold)}
+.btn-glass{background:var(--bg-raised);color:var(--text-1);border:1px solid var(--hairline-strong)}
+/* 手机与电脑自适应：保留两侧留白，长文字自动换行 */
+body{overflow-wrap:break-word}
+html{scroll-padding-bottom:16px}
+img,svg,video,canvas{max-width:100%}
+
+.card{min-width:0;max-width:100%;overflow-wrap:anywhere}
+h1,.card a,.card button{max-width:100%}
+@media (max-width:380px){
+ body{padding:16px}
+ .card{padding:28px 18px}
+}
 </style>
 </head>
 <body>
-<main class="wrap">
-  <div class="card">
-    <div class="mark" aria-hidden="true">墨</div>
-    <p class="eyebrow">MOJING · ACCOUNT</p>
-    <h1>邮箱验证</h1>
-    <div class="state busy" id="icon" aria-hidden="true"></div>
-    <p class="msg" id="msg" role="status" aria-live="polite">正在验证邮箱…</p>
-    <a class="btn" href="/">返回墨荆</a>
-    <p class="note">验证完成后，请回到墨荆 App 用该邮箱登录。</p>
-  </div>
-  <p class="foot">© 2026 MOJING STUDIO</p>
-</main>
+  <main class="card">
+    <div id="icon" class="state busy">…</div>
+    <h1 class="serif">邮箱验证</h1>
+    <p id="msg">正在为您验证邮箱，请稍候…</p>
+    <div class="actions">
+      <a class="btn btn-primary" href="/">返回墨荆首页</a>
+      <a class="btn btn-glass" href="/download.html">下载墨荆</a>
+    </div>
+  </main>
 <script>
 (function(){
   'use strict';
-  var icon=document.getElementById('icon');
-  var msg=document.getElementById('msg');
+  var icon=document.getElementById('icon'), msg=document.getElementById('msg');
   function set(state,text){
     icon.className='state '+(state==='ok'?'ok':state==='fail'?'fail':'busy');
-    icon.textContent=state==='ok'?'✓':state==='fail'?'×':'';
+    icon.textContent=state==='ok'?'✓':state==='fail'?'×':'…';
     msg.textContent=text;
   }
   var hash='';
   try{ hash=new URLSearchParams(window.location.search).get('hash')||''; }catch(e){}
-  if(!hash){ set('fail','链接缺少验证参数。请重新打开邮件里的完整链接。'); return; }
+  if(!hash){ set('fail','这个链接不完整，请重新打开邮件里的链接。'); return; }
   fetch('/api/auth/v1/auth/email/confirm',{
-    method:'POST',
-    headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({hash:hash})
+    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({hash:hash})
   }).then(function(r){
-    if(r.ok||r.status===204){ set('ok','邮箱验证成功。现在可以回 App 登录了。'); return null; }
-    if(r.status===404){ set('fail','这个验证链接已失效，请重新发送验证邮件。'); return null; }
+    if(r.ok||r.status===204){ set('ok','邮箱验证成功！现在可以回到墨荆软件或网页版登录了。'); return null; }
+    if(r.status===404){ set('fail','这个验证链接已失效，请回到墨荆重新发送验证邮件。'); return null; }
     return r.json().catch(function(){return null;}).then(function(d){
       var m=d&&(d.message||d.error);
-      set('fail', typeof m==='string'&&m ? m : '验证失败，请稍后再试。');
+      set('fail', typeof m==='string'&&/[\u4e00-\u9fff]/.test(m) ? m : '验证没有成功，请稍后再试。');
     });
-  }).catch(function(){
-    set('fail','网络异常，请检查网络后重新打开这个链接。');
-  });
+  }).catch(function(){ set('fail','网络连接有问题，请检查网络后重新打开这个链接。'); });
 })();
 </script>
 </body>

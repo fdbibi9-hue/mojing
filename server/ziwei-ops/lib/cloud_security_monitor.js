@@ -78,7 +78,7 @@ function sasGet(action, params, creds, timeoutMs = 8000) {
       method: 'GET',
       timeout: timeoutMs,
       rejectUnauthorized: true,
-      headers: { 'User-Agent': 'mojing-ops-cloud-security/2.6.2' },
+      headers: { 'User-Agent': 'mojing-ops-cloud-security/2.6.5' },
     }, (res) => {
       let body = '';
       res.setEncoding('utf8');
@@ -102,7 +102,7 @@ function probeCdn(urlStr, timeoutMs = 9000) {
     const out = { ok: false, url: urlStr };
     let req;
     try {
-      req = https.request(urlStr, { method: 'HEAD', family: 4, timeout: timeoutMs, headers: { 'User-Agent': 'mojing-ops-cloud-security/2.6.2' } }, (res) => {
+      req = https.request(urlStr, { method: 'HEAD', family: 4, timeout: timeoutMs, headers: { 'User-Agent': 'mojing-ops-cloud-security/2.6.5' } }, (res) => {
         const sock = res.socket;
         out.http = res.statusCode || 0;
         out.cacheStatus = res.headers['x-cache-status'] || '';

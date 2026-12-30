@@ -18,6 +18,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 
+import '../core/smart_model_select.dart';
 import 'api_client.dart';
 import 'auth_api.dart' show MjRewards;
 
@@ -42,7 +43,7 @@ class AiModel {
 
   factory AiModel.fromJson(Map<String, dynamic> j) => AiModel(
         id: '${j['id'] ?? ''}',
-        label: '${j['label'] ?? j['id'] ?? '未知'}',
+        label: normalizeModelDisplayLabel('${j['label'] ?? j['id'] ?? '未知'}'),
         hint: j['hint']?.toString(),
         smart: j['smart'] == true || '${j['id']}' == '__smart__',
       );
@@ -53,10 +54,10 @@ enum InterpretMode {
   /// 本地兜底：不联网，用内置规则生成，不耗积分
   local('local', '本地'),
 
-  /// 快速：只讲基础盘面要点（约 20–40 秒）
+  /// 快速：基础盘面充实解读（不少于 1000 字，约 45–100 秒）
   quick('quick', '快速'),
 
-  /// 完整：全量资料系统展开（约 1.5–2 分钟）
+  /// 完整：全量资料系统长文（不少于 5000 字，约 3分30秒–5分30秒）
   full('full', '完整');
 
   const InterpretMode(this.key, this.label);
@@ -123,11 +124,17 @@ class AiApi {
     final data = await MjHttp.instance.getJson('/api/models', token: token);
     final list = (data is Map ? data['models'] : data);
     if (list is! List) return const [];
-    return list
+    final out = list
         .whereType<Map<String, dynamic>>()
         .map(AiModel.fromJson)
         .where((m) => m.id.isNotEmpty)
         .toList();
+    // 顺手缓存「按当前用户群组过滤后的清单」，供智能选模本地评分使用（清单接口，不是测活）。
+    MjSmartRuntime.instance.rememberModels(
+      [for (final m in out) MjSmartCandidate(id: m.id, label: m.label, smart: m.smart)],
+      token,
+    );
+    return out;
   }
 
   /// 紫微解读（`/api/interpret`，SSE）。
@@ -144,13 +151,18 @@ class AiApi {
     String? question,
     InterpretMode mode = InterpretMode.quick,
     String? modelId,
+    List<Map<String, String>>? history,
+    bool followUp = false,
     AiProgressCallback? onProgress,
   }) =>
       _sse('/api/interpret', token, {
         'chart': chart,
         if (facts != null && facts.trim().isNotEmpty) 'facts': facts.trim(),
-        'messages': [_userMessage(question)],
+        'messages': followUp && history != null && history.isNotEmpty
+            ? history
+            : [_userMessage(question)],
         'mode': mode == InterpretMode.full ? 'full' : 'fast',
+        if (followUp) 'followUp': true,
         if (modelId != null && modelId.isNotEmpty) 'model': modelId,
       }, requestId: requestId, onProgress: onProgress);
 
@@ -165,13 +177,18 @@ class AiApi {
     String? question,
     InterpretMode mode = InterpretMode.quick,
     String? modelId,
+    List<Map<String, String>>? history,
+    bool followUp = false,
     AiProgressCallback? onProgress,
   }) {
     final facts = baziFactsFromChart(chart);
     return _sse('/api/bazi/interpret', token, {
       'facts': facts,
-      'messages': [_userMessage(question)],
+      'messages': followUp && history != null && history.isNotEmpty
+          ? history
+          : [_userMessage(question)],
       'mode': mode == InterpretMode.full ? 'full' : 'fast',
+      if (followUp) 'followUp': true,
       if (modelId != null && modelId.isNotEmpty) 'model': modelId,
     }, requestId: requestId, onProgress: onProgress);
   }
@@ -184,13 +201,18 @@ class AiApi {
     String? question,
     InterpretMode mode = InterpretMode.quick,
     String? modelId,
+    List<Map<String, String>>? history,
+    bool followUp = false,
     AiProgressCallback? onProgress,
   }) {
     final facts = vedicFactsFromChart(chart);
     return _sse('/api/vedic/interpret', token, {
       'facts': facts,
-      'messages': [_userMessage(question)],
+      'messages': followUp && history != null && history.isNotEmpty
+          ? history
+          : [_userMessage(question)],
       'mode': mode == InterpretMode.full ? 'full' : 'fast',
+      if (followUp) 'followUp': true,
       if (modelId != null && modelId.isNotEmpty) 'model': modelId,
     }, requestId: requestId, onProgress: onProgress);
   }
@@ -213,6 +235,7 @@ class AiApi {
     String? facts,
     InterpretMode mode = InterpretMode.quick,
     String? modelId,
+    bool followUp = false,
     AiProgressCallback? onProgress,
   }) =>
       // `/api/shushu/interpret` 是 SSE 流式端点（`data: {"delta":{"text":…}}` … `data: [DONE]`），
@@ -223,8 +246,9 @@ class AiApi {
         'messages': [
           for (final m in messages) {'role': m.role, 'content': m.content},
         ],
-        // 服务端只认 'fast' / 其余当 'full'
+        // 服务端只认 'fast' / 其余当 'full'；followUp=true 时走追问模式
         'mode': mode == InterpretMode.full ? 'full' : 'fast',
+        if (followUp) 'followUp': true,
         if (facts != null && facts.isNotEmpty) 'refsText': facts,
         if (modelId != null) 'model': modelId,
       }, requestId: requestId, onProgress: onProgress);
@@ -241,12 +265,14 @@ class AiApi {
     String? question,
     List<Map<String, String>>? history,
     InterpretMode mode = InterpretMode.quick,
+    bool followUp = false,
     AiProgressCallback? onProgress,
   }) =>
       _sse('/api/heming', token, {
         'chartA': chartA,
         'chartB': chartB,
         'mode': mode == InterpretMode.full ? 'full' : 'fast',
+        if (followUp) 'followUp': true,
         if (model != null) 'model': model,
         if (question != null) 'question': question,
         if (history != null && history.isNotEmpty) 'history': history,
@@ -267,6 +293,7 @@ class AiApi {
     InterpretMode mode = InterpretMode.quick,
     String? model,
     List<Map<String, String>>? history,
+    bool followUp = false,
     AiProgressCallback? onProgress,
   }) =>
       // 服务端 `app/api/shushu/ziwei-buqua/route.ts` 读的是 `input` + `messages`
@@ -281,14 +308,17 @@ class AiApi {
           'question': question,
           'category': category,
         },
-        'messages': [
-          {
-            'role': 'user',
-            'content': question.trim().isEmpty ? '请解这一卦。' : question.trim(),
-          },
-          ...?history,
-        ],
+        'messages': followUp && history != null && history.isNotEmpty
+            ? history
+            : [
+                {
+                  'role': 'user',
+                  'content': question.trim().isEmpty ? '请解这一卦。' : question.trim(),
+                },
+                ...?history,
+              ],
         'mode': mode == InterpretMode.full ? 'full' : 'fast',
+        if (followUp) 'followUp': true,
         if (model != null) 'model': model,
       }, requestId: requestId, onProgress: onProgress);
 
@@ -306,18 +336,86 @@ class AiApi {
     String? requestId,
     AiProgressCallback? onProgress,
   }) async {
+    final requested = '${body['model'] ?? ''}'.trim();
+    final rt = MjSmartRuntime.instance;
+    final rules = rt.rules;
+    // 「智能」：客户端按群组 + 多维评分本地排序后点名第一名；全程不发任何测活请求。
+    final smartMode =
+        rules.enabled && (requested.isEmpty || requested == '__smart__');
+    if (smartMode && !rt.cacheFresh(token)) {
+      try {
+        await models(token: token);
+      } catch (_) {
+        // 清单拉不到：沿用缓存；仍为空则交给服务端智能队列
+      }
+      // 缓存属于另一个登录态（群组可能不同）时不沿用，交给服务端智能队列。
+      if (rt.models.isNotEmpty && rt.modelsToken != token) {
+        rt.models = const [];
+      }
+    }
+    final full0 = body['mode'] == 'full';
+    final followUp0 = body['followUp'] == true;
+    final scene = followUp0
+        ? MjSmartScene.followUp
+        : (path.contains('/shushu/') && !path.contains('ziwei-buqua')
+            ? MjSmartScene.creative
+            : (full0 ? MjSmartScene.full : MjSmartScene.quick));
+    List<MjSmartScore> ranked() => rankSmartModels(
+          rt.models,
+          scene: scene,
+          rules: rules,
+          user: rt.userFor(full: full0 && !followUp0),
+          cooldowns: rt.cooldowns,
+        );
+    final tried = <String>{};
+    String? pickNext() {
+      for (final s in ranked()) {
+        if (!tried.contains(s.id)) return s.id;
+      }
+      return null;
+    }
+
+    final smartPick = smartMode ? pickNext() : null;
+    if (smartPick != null) {
+      body = Map<String, dynamic>.from(body)..['model'] = smartPick;
+      tried.add(smartPick);
+    } else if (requested.isNotEmpty && requested != '__smart__') {
+      tried.add(requested);
+    }
     final hasModel = '${body['model'] ?? ''}'.trim().isNotEmpty;
-    Map<String, dynamic> smartBody() =>
-        Map<String, dynamic>.from(body)..remove('model');
+    var failoverRank = 1;
+
+    /// 下一次尝试的请求体：统一按纯评分排序链顺延到下一顺位候选模型；
+    /// 排序列表用尽或清单不可用时，退回服务端智能队列（去掉 model）。
+    Map<String, dynamic> smartBody() {
+      final b = Map<String, dynamic>.from(body)..remove('model');
+      if (rules.enabled && rt.models.isNotEmpty && rt.modelsToken == token) {
+        final next = pickNext();
+        if (next != null) {
+          tried.add(next);
+          failoverRank++;
+          b['model'] = next;
+        }
+      }
+      return b;
+    }
+
+    String? currentSmart(Map<String, dynamic> b) {
+      if (!rules.enabled) return null;
+      final m = '${b['model'] ?? ''}'.trim();
+      return m.isEmpty || m == '__smart__' ? null : m;
+    }
 
     final full = body['mode'] == 'full';
-    final defaultEta = _estimateWaitSeconds(path, full);
+    final followUp = body['followUp'] == true;
+    final defaultEta = _estimateWaitSeconds(path, full, followUp: followUp);
     final sw = Stopwatch()..start();
     int? serverEta;
-    var attemptNo = 0;
     var chars = 0;
     double firstTokenAt = 0;
-    var stage = hasModel ? '正在连接模型…' : '正在调度最佳模型…';
+    var stage = smartMode
+        ? '正在按评分选用首选模型…'
+        : (hasModel ? '正在连接所选模型…' : '正在按评分调度首选模型…');
     var finished = false;
 
     void report({bool done = false}) {
@@ -334,7 +432,7 @@ class AiApi {
             (0.03 + 0.09 * (1 - math.exp(-elapsed / 8))).clamp(0.03, 0.12);
         eta = math.max(2, (baseEta - elapsed).ceil());
       } else {
-        final target = _targetChars(path, full);
+        final target = _targetChars(path, full, followUp: followUp);
         fraction = (0.12 + 0.84 * (1 - math.exp(-2.2 * chars / target)))
             .clamp(0.12, 0.96);
         final activeSec = math.max(1.0, elapsed - firstTokenAt);
@@ -343,7 +441,7 @@ class AiApi {
         eta = remain == 0
             ? math.max(2, (baseEta - elapsed).ceil())
             : (remain / math.max(rate, 14)).ceil();
-        eta = eta.clamp(2, 240);
+        eta = eta.clamp(2, 600);
       }
       onProgress(AiProgress(
         fraction: fraction.toDouble(),
@@ -374,12 +472,15 @@ class AiApi {
       Map<String, dynamic> b, {
       bool switching = false,
     }) async {
-      attemptNo += 1;
       chars = 0;
       firstTokenAt = 0;
       stage = switching
-          ? '当前线路繁忙，正在自动切换模型…'
-          : (hasModel ? '正在连接模型…' : '正在调度最佳模型…');
+          ? (failoverRank >= 2
+              ? '当前线路繁忙，已自动顺延至第 $failoverRank 顺位模型…'
+              : '当前线路繁忙，正在自动顺延至备选模型…')
+          : (smartMode
+              ? '正在按评分选用首选模型…'
+              : (hasModel ? '正在连接所选模型…' : '正在按评分调度首选模型…'));
       report();
       final attemptSw = Stopwatch()..start();
       // 增量扫描 SSE 行：只解析新到的完整行，避免大响应反复全量解析拖慢进度更新。
@@ -392,7 +493,9 @@ class AiApi {
           body: b,
           token: token,
           requestId: requestId,
-          timeout: full ? const Duration(seconds: 150) : const Duration(seconds: 45),
+          timeout: followUp
+              ? const Duration(seconds: 150)
+              : (full ? const Duration(seconds: 600) : const Duration(seconds: 175)),
           onData: (acc) {
             if (acc.length <= scanPos) return;
             final added = acc.substring(scanPos);
@@ -403,6 +506,11 @@ class AiApi {
             for (final line in lines) {
               final info = _parseSseProgressLine(line);
               if (info.eta != null && info.eta! > 0) serverEta = info.eta;
+              if (info.phase == 'expanding') {
+                stage = full
+                    ? '篇幅续写扩充中，确保不少于 5000 字…'
+                    : '篇幅续写扩充中，确保不少于 1000 字…';
+              }
               attemptChars += info.chars;
             }
             if (attemptChars > chars) {
@@ -463,25 +571,41 @@ class AiApi {
       }
     }
 
-    // 1) 第一发：原样请求（点选模型先试所选；未选直接走智能队列）
-    final first = await attempt(body);
+    // 被动降级：只根据真实解读请求的结果记录成功 / 失败，不做任何测活。
+    Future<InterpretResult?> tracked(Map<String, dynamic> b,
+        {bool switching = false}) async {
+      final used = currentSmart(b);
+      final r = await attempt(b, switching: switching);
+      if (used != null) {
+        if (r != null && r.ok) {
+          rt.markSuccess(used);
+        } else if (r == null || !r.isRateLimitNotice) {
+          // 业务错误（未登录 / 积分不足 / 参数错误）不算模型失败
+          if (r == null) rt.markFailure(used, rules: rules);
+        }
+      }
+      return r;
+    }
+
+    // 1) 第一发：原样请求（点选模型先试所选；智能模式先试本地评分第一名）
+    final first = await tracked(body);
     if (first != null) {
       if (first.error != null) return end(first);
       if (first.ok) return end(first);
     }
-    // 2) 点选模型失败 / 429 / 空响应 → 自动切智能队列换下一个
+    // 2) 失败 / 429 / 空响应 → 智能模式顺延到评分下一位；点选模型则切换
     if (hasModel) {
       await Future<void>.delayed(const Duration(milliseconds: 300));
-      final second = await attempt(smartBody(), switching: true);
+      final second = await tracked(smartBody(), switching: true);
       if (second != null) {
         if (second.error != null) return end(second);
         if (second.ok) return end(second);
       }
     }
-    // 3) 智能队列继续兜底（网络抖动 / 上游瞬断），全程不向用户展示 429 等上游报错
+    // 3) 继续顺延兜底（网络抖动 / 上游瞬断），全程不向用户展示 429 等上游报错
     for (var i = 0; i < 2; i++) {
       await Future<void>.delayed(Duration(milliseconds: i == 0 ? 700 : 1500));
-      final retry = await attempt(smartBody(), switching: true);
+      final retry = await tracked(smartBody(), switching: true);
       if (retry != null) {
         if (retry.error != null) return end(retry);
         if (retry.ok) return end(retry);
@@ -553,55 +677,66 @@ class AiApi {
 
 
 /// 服务端未给 meta 时的初始预计等待秒数。
-int _estimateWaitSeconds(String path, bool full) {
-  // 带冗余的初始预估：快速 40 秒（目标 30 秒内，硬顶不超 40 秒），完整 130 秒（约 1 分半到 2 分钟 + 冗余）
-  return full ? 130 : 40;
+int _estimateWaitSeconds(String path, bool full, {bool followUp = false}) {
+  // 快速不少于 1000 字（初始预估 75 秒）、完整不少于 5000 字（初始预估 260 秒）、追问约 45 秒
+  if (followUp) return 45;
+  return full ? 260 : 75;
 }
 
 /// 用于计算进度条比例的预计正文字数。
-int _targetChars(String path, bool full) {
-  if (path.contains('/heming')) return full ? 2000 : 480;
-  if (path.contains('ziwei-buqua')) return full ? 1700 : 450;
-  if (full) return 1800;
-  return 450;
+int _targetChars(String path, bool full, {bool followUp = false}) {
+  if (followUp) return 900;
+  if (path.contains('/heming')) return full ? 5500 : 1150;
+  if (path.contains('ziwei-buqua')) return full ? 5500 : 1150;
+  if (full) return 5500;
+  return 1150;
 }
 
-/// 进度胶囊的「预计耗时」区间文案（带冗余，随已等待时间平滑收敛，绝不显示过于乐观的单点秒数）。
+/// 进度胶囊的「预计耗时」区间文案（带冗余，随已等待时间平滑收敛，不承诺过窄的单点秒数）。
 String interpretEtaRangeText({
   required bool full,
   required int etaSeconds,
   required int elapsedSeconds,
   required int chars,
+  bool followUp = false,
 }) {
   int round5(num n) => ((n / 5).round() * 5).toInt();
+  if (followUp) {
+    if (chars <= 0) {
+      final high = (45 - elapsedSeconds).clamp(10, 45).toInt();
+      final highR = round5(high);
+      final lowR = round5((highR * 0.5).clamp(5, 25));
+      return '预计约 $lowR–${highR < lowR + 5 ? lowR + 5 : highR} 秒';
+    }
+  }
   if (chars <= 0) {
     if (full) {
-      if (elapsedSeconds >= 118) return '正在收尾（约 5–15 秒内）';
-      final low = (90 - elapsedSeconds).clamp(15, 90);
-      final lowR = round5(low < 15 ? 15 : low);
-      final lowFinal = lowR < 15 ? 15 : lowR;
-      final highR = round5(130 - elapsedSeconds);
-      final high = highR < lowFinal + 20 ? lowFinal + 20 : highR;
+      if (elapsedSeconds >= 290) return '长篇续写收尾中（确保 ≥5000 字）';
+      final low = (210 - elapsedSeconds * 0.6).round().clamp(30, 210);
+      final lowFinal = round5(low) < 30 ? 30 : round5(low);
+      final highRaw = (320 - elapsedSeconds).round();
+      final highR = round5(highRaw < 60 ? 60 : highRaw);
+      final high = highR < lowFinal + 30 ? lowFinal + 30 : highR;
       return '预计约 ${_etaDurCn(lowFinal)}–${_etaDurCn(high)}';
     }
-    if (elapsedSeconds >= 33) return '预计即将完成（5–10 秒内）';
-    final lowRaw = (30 - elapsedSeconds * 0.85).clamp(5.0, 25.0);
-    final low = round5(lowRaw) < 5 ? 5 : round5(lowRaw);
-    var high = round5(40 - elapsedSeconds);
-    if (high > 40) high = 40;
-    if (high < low + 5) high = low + 5;
+    if (elapsedSeconds >= 85) return '续写扩充篇幅中（确保 ≥1000 字）';
+    final lowRaw = (45 - elapsedSeconds * 0.45).clamp(15.0, 45.0);
+    final low = round5(lowRaw) < 15 ? 15 : round5(lowRaw);
+    var high = round5(95 - elapsedSeconds);
+    if (high > 95) high = 95;
+    if (high < low + 10) high = low + 10;
     return '预计约 $low–$high 秒';
   }
-  // 已出字：若等待已超过快速硬顶或完整目标窗口，友好提示正在收尾，不给误导性大数字
-  if (full && elapsedSeconds >= 118) return '正在收尾（约 5–15 秒内）';
-  if (!full && elapsedSeconds >= 33) return '正在收尾（预计几秒内完成）';
-  // 已出字：服务端/本地估算已留余量，这里再按区间表达（下限偏紧、上限多留 ~15%+3 秒）
-  final lowBase = (etaSeconds * 0.65).round();
-  final lowR = (lowBase / 2).round() * 2;
-  final low = lowR < 2 ? 2 : lowR;
-  final highBase = (etaSeconds * 1.1 + 3).round();
-  final highR = (highBase / 2).round() * 2;
-  final high = highR < low + 3 ? low + 3 : highR;
+  if (full && elapsedSeconds >= 290) return '长篇续写收尾中（确保 ≥5000 字）';
+  if (!full && !followUp && elapsedSeconds >= 95) return '正在续写扩充篇幅，即将完成';
+  if (followUp && elapsedSeconds >= 60) return '正在生成详细回答，请稍候';
+  // 已出字：服务端/本地估算已留余量，这里按区间表达（下限偏紧、上限多留 ~10%+5 秒）
+  final lowBase = (etaSeconds * 0.6).round();
+  final lowR = (lowBase / 5).round() * 5;
+  final low = lowR < 5 ? 5 : lowR;
+  final highBase = (etaSeconds * 1.1 + 5).round();
+  final highR = (highBase / 5).round() * 5;
+  final high = highR < low + 5 ? low + 5 : highR;
   final range = high < 60 ? '$low–$high 秒' : '${_etaDurCn(low)}–${_etaDurCn(high)}';
   return '预计还需约 $range';
 }
@@ -613,17 +748,18 @@ String _etaDurCn(int s) {
   return r == 0 ? '$m 分钟' : '$m分${r}秒';
 }
 
-/// 解析单行 SSE：提取正文增量字数与服务端预计等待秒数。
-({int chars, int? eta}) _parseSseProgressLine(String line) {
+/// 解析单行 SSE：提取正文增量字数、服务端预计等待秒数与阶段标识。
+({int chars, int? eta, String? phase}) _parseSseProgressLine(String line) {
   var l = line.trim();
-  if (!l.startsWith('data:')) return (chars: 0, eta: null);
+  if (!l.startsWith('data:')) return (chars: 0, eta: null, phase: null);
   l = l.substring(5).trim();
-  if (l.isEmpty || l == '[DONE]') return (chars: 0, eta: null);
+  if (l.isEmpty || l == '[DONE]') return (chars: 0, eta: null, phase: null);
   try {
     final obj = jsonDecode(l);
-    if (obj is! Map) return (chars: 0, eta: null);
+    if (obj is! Map) return (chars: 0, eta: null, phase: null);
     var chars = 0;
     int? eta;
+    String? phase;
     final delta = obj['delta'];
     if (delta is Map && delta['text'] != null) {
       chars = '${delta['text']}'.length;
@@ -632,10 +768,11 @@ String _etaDurCn(int s) {
     if (meta is Map) {
       final e = meta['eta'];
       if (e is num && e > 0) eta = e.toInt();
+      if (meta['phase'] != null) phase = '${meta['phase']}';
     }
-    return (chars: chars, eta: eta);
+    return (chars: chars, eta: eta, phase: phase);
   } catch (_) {
-    return (chars: 0, eta: null);
+    return (chars: 0, eta: null, phase: null);
   }
 }
 
@@ -668,8 +805,9 @@ String friendlyAiError(Object error, {String? fallback}) {
 
 /// 解读要扣多少积分（服务端口径：ziwei 用紫微价、heming 用合盘价、其余标准价）。
 /// [rw] 是 /rewards 汇总回来的定价；拿不到时用默认价（20 / 50 分）。
-String interpretCostLabel(String system, InterpretMode mode, MjRewards? rw) {
-  if (mode == InterpretMode.local) return '免费';
+/// 计算本次解读所需积分数（本地摘要返回 0）。
+double? interpretCostPoints(String system, InterpretMode mode, MjRewards? rw) {
+  if (mode == InterpretMode.local) return 0;
   double v;
   if (system == 'ziwei') {
     v = mode == InterpretMode.quick ? (rw?.ziweiQuick ?? 30) : (rw?.ziweiFull ?? 75);
@@ -680,6 +818,12 @@ String interpretCostLabel(String system, InterpretMode mode, MjRewards? rw) {
   }
   // 邮箱已验证的账号服务端按 discountRate 打折（consume → costFor(..., verified)）。
   if (rw != null && rw.emailVerified) v = v * rw.discountRate;
+  return v;
+}
+
+String interpretCostLabel(String system, InterpretMode mode, MjRewards? rw) {
+  final v = interpretCostPoints(system, mode, rw);
+  if (v == null || v <= 0) return '免费';
   final t = v == v.roundToDouble() ? v.round().toString() : v.toStringAsFixed(1);
   return '$t 分';
 }

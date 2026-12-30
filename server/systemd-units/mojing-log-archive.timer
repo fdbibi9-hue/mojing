@@ -1,0 +1,9 @@
+[Unit]
+Description=Daily Mojing 3-node log archive to data node
+
+[Timer]
+OnCalendar=*-*-* 03:20:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

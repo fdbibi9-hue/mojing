@@ -1,22 +1,13 @@
-/// 墨荆设计令牌（单一来源）
+/// 墨荆设计令牌（单一来源 · v2.5.0 简约东方留白体系）
 ///
-/// 这一层的存在意义：现有网页版由 18 层历史 CSS 叠加而成
-/// （v3-edition → v4 → v5-ocean → v6-atelier → v8-moon → v9-inkgold
-///   → v10-inkgold-global → v11-inkgold-95 → v12-inkgold-100
-///   → v13-color-guard → v13-kline → v14-inkgold-force
-///   + liquid-glass-inkgold + legacy-compat + auth-inkgold-fix …），
-/// 每次回滚都会把已删除的蓝色、月衡大圆盘重新带回来。
-///
-/// Flutter 侧不再有"层叠"，全部令牌集中在此文件，
-/// 任何页面取色/取值只能引用这里，禁止页面内硬编码色值。
-///
-/// 依据：《墨荆 APP UI 排版设计全档 2026-12-12》第 1.4 / 1.5 / 1.6 / 1.7 / 3.7 节。
+/// 全部色彩、字体层级、同心圆角、间距、边框与动效参数集中收口在此，
+/// 任何页面与组件只能引用这里，禁止散落硬编码色值，严格零蓝色。
 library;
 
 import 'package:flutter/material.dart';
 
 // ===========================================================================
-// 一、色彩：两套整体风格（默认墨金深色 / 水墨淡灰）
+// 一、色彩：墨韵暗色（默认） / 宣纸浅色（双主题，严格零蓝色）
 // ===========================================================================
 
 /// 整体颜色风格。
@@ -27,12 +18,12 @@ extension MjThemeStyleX on MjThemeStyle {
   String get id => this == MjThemeStyle.light ? 'light' : 'ink';
 
   /// 界面展示名
-  String get label => this == MjThemeStyle.light ? '水墨' : '墨金深色';
+  String get label => this == MjThemeStyle.light ? '宣纸浅色' : '墨韵暗色';
 
   /// 副标题
   String get note => this == MjThemeStyle.light
-      ? '淡灰宣纸底、白纸卡片、墨黑文字与中性墨线'
-      : '当前默认：深墨底、暖金线、米金文字';
+      ? '温润宣纸暖白底、素纸卡片、墨黑主字与暖金墨线'
+      : '当前默认：深墨温底、鎏金细线、象牙暖字';
 
   static MjThemeStyle fromId(String? raw) =>
       raw == 'light' ? MjThemeStyle.light : MjThemeStyle.ink;
@@ -97,8 +88,8 @@ class MjPalette {
 
 /// 墨荆动态色板入口。
 ///
-/// 所有页面继续引用 `MjColors.xxx`，切换 [MjThemeStyle] 后整套颜色即时变化。
-/// 默认仍为「95% 墨金」：深墨底 + 暖金线 + 米金文字。
+/// 所有页面与组件统一引用 `MjColors.xxx`，切换 [MjThemeStyle] 后整套颜色即时变化。
+/// 全站严格零蓝色，仅使用墨黑 / 宣纸暖白 / 暖灰 / 鎏金 / 玉翠 / 朱砂等东方雅致色系。
 abstract final class MjColors {
   static MjThemeStyle _style = MjThemeStyle.ink;
 
@@ -107,62 +98,62 @@ abstract final class MjColors {
   static bool get isLight => _style == MjThemeStyle.light;
   static void apply(MjThemeStyle style) => _style = style;
 
+  /// 墨韵暗色（默认）：温润黑曜墨底 + 鎏金发丝线 + 象牙暖白主字。
   static const MjPalette _ink = MjPalette(
-    inkDeepest: Color(0xFF0B0704),
-    inkBase: Color(0xFF100B07),
-    inkCard: Color(0x9917110C),
-    inkRaised: Color(0xC41C150E),
-    goldLine: Color(0xFFC8A96A),
-    goldBright: Color(0xFFE4C47F),
-    textPrimary: Color(0xFFF5E7C8),
-    textSecondary: Color(0xFFC7B89A),
-    textMuted: Color(0xFF9A8B70),
-    textOnGold: Color(0xFF14120B),
-    jade: Color(0xFF7FB79A),
-    amber: Color(0xFFC8A96A),
-    error: Color(0xFFC05A4A),
-    glassFace: Color(0x8C17110C),
-    glassHighlight: Color(0x4DF5E7C8),
+    inkDeepest: Color(0xFF0A0705),
+    inkBase: Color(0xFF0F0B08),
+    inkCard: Color(0xCC18120D),
+    inkRaised: Color(0xE6201812),
+    goldLine: Color(0xFFC9A96E),
+    goldBright: Color(0xFFE5C682),
+    textPrimary: Color(0xFFF6EAD0),
+    textSecondary: Color(0xFFCBBBA0),
+    textMuted: Color(0xFF9E8F76),
+    textOnGold: Color(0xFF151009),
+    jade: Color(0xFF7CB698),
+    amber: Color(0xFFD2A45A),
+    error: Color(0xFFC85B4B),
+    glassFace: Color(0xB818120D),
+    glassHighlight: Color(0x4DF6EAD0),
     shadowWarm: Color(0x66000000),
-    glowGold: Color(0x14C8A96A),
-    glowUmber: Color(0x0F8A6A3A),
-    glowInk: Color(0x0D2E3A2E),
-    liquidGold: Color(0xFFE4C47F),
-    liquidPearl: Color(0xFFF7EDD9),
-    liquidCopper: Color(0xFFB06A4A),
-    liquidJade: Color(0xFF5C927A),
-    liquidRose: Color(0xFFB97A88),
-    liquidTint: Color(0xFF17110C),
+    glowGold: Color(0x14C9A96E),
+    glowUmber: Color(0x0F8A6838),
+    glowInk: Color(0x0D323A2E),
+    liquidGold: Color(0xFFE5C682),
+    liquidPearl: Color(0xFFF7EEDB),
+    liquidCopper: Color(0xFFB36D4C),
+    liquidJade: Color(0xFF5D927A),
+    liquidRose: Color(0xFFB87B80),
+    liquidTint: Color(0xFF18120D),
   );
 
-  /// 水墨：淡灰宣纸底 + 墨黑主字，白纸卡片浮在淡灰底上，中性墨线分隔，
-  /// 强调色用墨黑（金位）而非彩色，仅保留一点朱砂红作印泥点缀。
+  /// 宣纸浅色：温润宣纸暖白底 + 素白浮纸卡 + 徽墨主字 + 暖铜金细线 + 朱砂印泥点缀。
   static const MjPalette _light = MjPalette(
-    inkDeepest: Color(0xFFE2E6E7),
-    inkBase: Color(0xFFEEF0F0),
-    inkCard: Color(0xE6FAFBFB),
-    inkRaised: Color(0xFAFFFFFF),
-    goldLine: Color(0xFFC6CBCF),
-    goldBright: Color(0xFF1B1F24),
-    textPrimary: Color(0xFF111316),
-    textSecondary: Color(0xFF3D4349),
-    textMuted: Color(0xFF7B8289),
-    textOnGold: Color(0xFFF5F6F6),
-    jade: Color(0xFF3F6B5C),
-    amber: Color(0xFF7A5B34),
-    error: Color(0xFF9C3B2C),
-    glassFace: Color(0xDBFAFBFB),
-    glassHighlight: Color(0xB3FFFFFF),
-    shadowWarm: Color(0x26000000),
-    glowGold: Color(0x142B3138),
-    glowUmber: Color(0x0F7B8289),
-    glowInk: Color(0x0D2B3138),
-    liquidGold: Color(0xFF23282E),
+    inkDeepest: Color(0xFFEBE4D7),
+    inkBase: Color(0xFFF5F1E8),
+    inkCard: Color(0xF2FBF9F4),
+    inkRaised: Color(0xFFFFFEFC),
+    goldLine: Color(0xFFCBBCA4),
+    goldBright: Color(0xFF231C15),
+    textPrimary: Color(0xFF1A1510),
+    textSecondary: Color(0xFF4F463C),
+    textMuted: Color(0xFF847A6D),
+    textOnGold: Color(0xFFFAF7F1),
+    jade: Color(0xFF3A6B58),
+    amber: Color(0xFF8E632D),
+    error: Color(0xFFA83B2C),
+    glassFace: Color(0xE8FBF9F4),
+    glassHighlight: Color(0xCCFFFFFF),
+    shadowWarm: Color(0x1F2A2014),
+    glowGold: Color(0x148E6A38),
+    glowUmber: Color(0x109E8B70),
+    glowInk: Color(0x0C3A3228),
+    liquidGold: Color(0xFF2B2219),
     liquidPearl: Color(0xFFFFFFFF),
-    liquidCopper: Color(0xFF8B9196),
-    liquidJade: Color(0xFF5F6F69),
-    liquidRose: Color(0xFFB3948F),
-    liquidTint: Color(0xFFF3F5F5),
+    liquidCopper: Color(0xFF9C7B58),
+    liquidJade: Color(0xFF586E64),
+    liquidRose: Color(0xFFB28F88),
+    liquidTint: Color(0xFFF8F4EC),
   );
 
   static MjPalette get _p => _style == MjThemeStyle.light ? _light : _ink;
@@ -193,6 +184,110 @@ abstract final class MjColors {
   static Color get liquidRose => _p.liquidRose;
   static Color get liquidTint => _p.liquidTint;
 
+  // ── 语义令牌（供全站共享组件统一取值，避免组件内散落硬编码）──
+
+  /// 朱砂印泥强调色（印章、必要提醒角标、重要警示）。
+  static Color get cinnabar =>
+      isLight ? const Color(0xFFA83B2C) : const Color(0xFFC85B4B);
+
+  /// 1px 常规发丝线边框。
+  static Color get hairline => isLight
+      ? const Color(0x479C8A70)
+      : const Color(0x3DC9A96E);
+
+  /// 1px 加强发丝线边框（选中态、输入框、悬浮栏）。
+  static Color get hairlineStrong => isLight
+      ? const Color(0x706E5D46)
+      : const Color(0x66E5C682);
+
+  /// 柔和次级底面（内嵌块、未选胶囊、表格表头）。
+  static Color get surfaceSubtle => isLight
+      ? const Color(0xB8EFE9DC)
+      : const Color(0x8C1E1711);
+
+  /// 悬浮浮层底面（页头胶囊、底栏、底部抽屉）。
+  static Color get surfaceFloating => isLight
+      ? const Color(0xF5FCF9F4)
+      : const Color(0xEB1A140F);
+
+  /// 沉浸光场三段底色（上 / 中 / 下）。
+  static Color get backdropTop =>
+      isLight ? const Color(0xFFF8F5EE) : const Color(0xFF0E0A07);
+  static Color get backdropMid =>
+      isLight ? const Color(0xFFF4EFE4) : const Color(0xFF130E0A);
+  static Color get backdropBottom =>
+      isLight ? const Color(0xFFECE5D8) : const Color(0xFF090604);
+
+  /// 卡片柔和阴影色。
+  static Color get cardShadow => isLight
+      ? const Color(0x142A2014)
+      : const Color(0x4D000000);
+
+  /// 弹窗 / 底部抽屉遮罩色。
+  static Color get modalBarrier => isLight
+      ? const Color(0x521A1510)
+      : const Color(0xB3000000);
+
+  /// 主胶囊按钮三段渐变（墨韵鎏金 / 宣纸徽墨）。
+  static Color get btnPrimaryTop =>
+      isLight ? const Color(0xFF332A20) : const Color(0xF5F3DC9E);
+  static Color get btnPrimaryMid =>
+      isLight ? const Color(0xFF231C15) : const Color(0xEFE5C682);
+  static Color get btnPrimaryBottom =>
+      isLight ? const Color(0xFF17120D) : const Color(0xE8C8A55F);
+
+  /// 次胶囊按钮底色。
+  static Color get btnSecondaryFace =>
+      isLight ? const Color(0xF2FFFEFC) : const Color(0xCC1E1711);
+
+  /// 页头悬浮胶囊两段渐变。
+  static Color get headerTop =>
+      isLight ? const Color(0xF7FFFEFC) : const Color(0xE6201812);
+  static Color get headerBottom =>
+      isLight ? const Color(0xEFF5EFE3) : const Color(0xD916100B);
+
+  /// K 线 / 趋势涨跌色（玉翠升 / 朱砂降，严格零蓝色）。
+  static Color get chartUp =>
+      isLight ? const Color(0xFF2F7D5B) : const Color(0xFF5FB08A);
+  static Color get chartDown =>
+      isLight ? const Color(0xFFB34133) : const Color(0xFFD06050);
+
+  /// 开屏页渐层色（跟随主题）。
+  static Color get openingBg =>
+      isLight ? const Color(0xFFF6F2E9) : const Color(0xFF0C0805);
+  static Color get openingMid =>
+      isLight ? const Color(0xFFECE5D6) : const Color(0xFF18110C);
+  static Color get openingAccent =>
+      isLight ? const Color(0xFF231C15) : const Color(0xFFE5C682);
+
+  /// 护眼暖纸底：阅读长文时铺在解读卡片正文区。
+  static Color get eyeCarePaper =>
+      isLight ? const Color(0xFFF3E7C9) : const Color(0xFF292014);
+
+  /// 护眼暖纸上的正文墨色。
+  static Color get eyeCareInk =>
+      isLight ? const Color(0xFF342616) : const Color(0xFFF2E2BC);
+
+  /// 对话框 / 确认框纸面。
+  static Color get dialogFace =>
+      isLight ? _light.inkRaised : const Color(0xFF1D1610);
+
+  /// 纸面纯白/象牙高光。
+  static Color get paperWhite =>
+      isLight ? _light.liquidPearl : _ink.liquidPearl;
+
+  /// 主题预览卡：固定展示对应风格，不随当前主题翻转。
+  static const Color previewLightTop = Color(0xFFF7F3EA);
+  static const Color previewLightBottom = Color(0xFFEAE2D3);
+  static const Color previewLightLine = Color(0xFF231C15);
+  static const Color previewLightSoft = Color(0xFFA89982);
+  static const Color previewLightCard = Color(0xFFFFFEFC);
+  static const Color previewInkTop = Color(0xFF1D1610);
+  static const Color previewInkBottom = Color(0xFF0A0705);
+  static const Color previewInkLine = Color(0xFFE5C682);
+  static const Color previewInkSoft = Color(0x99F6EAD0);
+  static const Color previewInkCard = Color(0x33FFFFFF);
+
   /// 禁止色：任何蓝色残留。保留常量只为在评审时能检索到"不该出现"。
   /// 生产代码**不得**引用此值。
   @Deprecated('蓝色已全面废弃，保留仅用于合规检查')
@@ -207,36 +302,21 @@ abstract final class MjColors {
 ///
 /// 桌面 12 栏 / 平板 8 栏 / 手机 4 栏；栅距 24/20/16；基准 8px，小组件可用 4px。
 abstract final class MjGrid {
-  /// 基准单位
   static const double unit = 8;
-
-  /// 小组件最小间距（4px）
   static const double unitHalf = 4;
 
-  /// 手机 4 栏
   static const int phoneCols = 4;
-
-  /// 平板 8 栏
   static const int tabletCols = 8;
-
-  /// 桌面 12 栏
   static const int desktopCols = 12;
 
-  /// 手机栅距
   static const double phoneGutter = 16;
-
-  /// 平板栅距
   static const double tabletGutter = 20;
-
-  /// 桌面栅距
   static const double desktopGutter = 24;
 
-  /// 内容最大宽度
   static const double contentMax = 1200;
 
-  // 四边留白 天头:地脚:左右 = 1:1:2:2
   static const EdgeInsets phonePadding = EdgeInsets.symmetric(
-    horizontal: 32,
+    horizontal: 24,
     vertical: 16,
   );
   static const EdgeInsets desktopPadding = EdgeInsets.symmetric(
@@ -244,7 +324,7 @@ abstract final class MjGrid {
     vertical: 24,
   );
 
-  /// 常用间距阶（全部是 8 的倍数，禁止出现 13、17 这类非整数倍）
+  /// 常用间距阶（全部是 4/8 的倍数）
   static const double s1 = 4;
   static const double s2 = 8;
   static const double s3 = 12;
@@ -261,106 +341,56 @@ abstract final class MjGrid {
   static const double breakpointDesktop = 1024;
 }
 
-/// 圆角：卡片与按钮**同心**，外圆角 = 内圆角 + 缝宽。
+/// 圆角：卡片与按钮**同心**，外圆角 = 内圆角 + 缝宽（24 = 16 + 8）。
 abstract final class MjRadius {
-  /// 常用外圆角
   static const double outer = 24;
-
-  /// 内圆角 = 外 24 − 缝 8
   static const double inner = 16;
-
-  /// 缝宽
   static const double gap = 8;
-
-  /// 液态玻璃外圆角区间 16–28
   static const double glassMin = 16;
   static const double glassMax = 28;
-
-  /// 胶囊（胶囊按钮、标签）
   static const double pill = 999;
 }
 
 // ===========================================================================
-// 三、字体：标题衬线 / 正文无衬线
+// 三、字体：标题衬线 / 正文无衬线 / 数字等宽
 // ===========================================================================
 
-/// 字号阶（与网页版 28px 基线一致）。
 abstract final class MjFont {
-  /// 正文 15 / 行高 1.7–1.9
   static const double body = 15;
   static const double bodyHeight = 1.75;
-
-  /// 辅助 13
   static const double caption = 13;
-
-  /// 小字 11（仅用于极弱信息）
   static const double tiny = 11;
-
-  /// H 21
   static const double h = 21;
-
-  /// H1 34
   static const double h1 = 34;
-
-  /// display 55
   static const double display = 55;
 
-  /// 正文行高倍数
   static const double lineBody = 1.75;
-
-  /// 标题行高倍数（标题更紧）
   static const double lineTitle = 1.25;
 
-  // 字体族：全部为 GitHub 开源字体子集，随包分发，离线可用。
-  //   ZWSansSC ← Noto Sans SC（思源黑体）
-  //   ZWWenKai ← LXGW WenKai（霞鹜文楷）
-  //   ZWMono   ← JetBrains Mono
-  // 生成与改名（OFL 保留名条款）见 tools/make_fonts.py。
-
-  /// 正文无衬线（ZWSansSC / 思源黑体）
   static const String sans = 'ZWSansSC';
-
-  /// 标题衬线（ZWWenKai / 霞鹜文楷）
   static const String serif = 'ZWWenKai';
-
-  /// 等宽（ZWMono / JetBrains Mono）——数字、代码、盘面度数用
   static const String mono = 'ZWMono';
 
-  /// 数字统一等宽，避免跳动时左右晃
   static const List<FontFeature> tabularNums = [FontFeature.tabularFigures()];
 }
 
 // ===========================================================================
-// 四、动效：只允许四种形变
+// 四、动效：克制轻量，GPU 友好（200–280ms）
 // ===========================================================================
 
-/// 时长与曲线。
-///
-/// 只允许：透明度、轻微缩放、路径形态、局部填充。
-/// 禁止粒子、3D 翻转、拉伸扭曲。
 abstract final class MjMotion {
-  /// 微交互 100–200ms
-  static const Duration micro = Duration(milliseconds: 160);
-
-  /// 弹窗/抽屉 200–300ms
-  static const Duration panel = Duration(milliseconds: 260);
-
-  /// 页面转场 200–300ms
-  static const Duration page = Duration(milliseconds: 280);
-
-  /// 液态玻璃融合/形变 300–500ms
-  static const Duration glass = Duration(milliseconds: 420);
-
-  /// 大面积转场上限
-  static const Duration maxTransition = Duration(milliseconds: 600);
-
-  /// 开屏：约 3 秒（文档要求"慢一点"）
+  static const Duration micro = Duration(milliseconds: 150);
+  static const Duration panel = Duration(milliseconds: 240);
+  static const Duration page = Duration(milliseconds: 260);
+  static const Duration glass = Duration(milliseconds: 360);
+  static const Duration maxTransition = Duration(milliseconds: 520);
   static const Duration opening = Duration(milliseconds: 3000);
 
-  /// 按压缩放比例 0.97
   static const double pressScale = 0.97;
 
-  /// 水滴回弹 2 次轻微
+  /// Apple 官网节奏：快速起步、柔和收尾，无过度回弹
+  static const Curve appleEase = Cubic(0.22, 1.0, 0.36, 1.0);
+
   static const Curve softOut = Curves.easeOutCubic;
   static const Curve softInOut = Curves.easeInOutCubic;
   static const Curve spring = Curves.easeOutBack;
@@ -370,7 +400,6 @@ abstract final class MjMotion {
 // 五、性能与降级
 // ===========================================================================
 
-/// 性能红线。
 abstract final class MjPerf {
   /// 单页玻璃元素上限
   static const int maxGlassPerPage = 5;
@@ -383,10 +412,9 @@ abstract final class MjPerf {
 }
 
 // ===========================================================================
-// 六、ThemeData 组装
+// 六、ThemeData 组装（全组件统一令牌，杜绝任何 Material 默认蓝色）
 // ===========================================================================
 
-/// 由当前令牌生成全局主题；默认墨金深色，可切换水墨淡灰。
 abstract final class MjTheme {
   static ThemeData build([MjThemeStyle style = MjThemeStyle.ink]) {
     MjColors.apply(style);
@@ -399,6 +427,9 @@ abstract final class MjTheme {
       onSecondary: MjColors.textOnGold,
       surface: MjColors.inkBase,
       onSurface: MjColors.textPrimary,
+      surfaceContainerHighest: MjColors.inkRaised,
+      outline: MjColors.hairline,
+      outlineVariant: MjColors.hairline,
       error: MjColors.error,
       onError: light ? const Color(0xFFFFFFFF) : MjColors.textPrimary,
     );
@@ -411,6 +442,16 @@ abstract final class MjTheme {
       canvasColor: MjColors.inkBase,
       splashFactory: InkRipple.splashFactory,
       fontFamily: MjFont.sans,
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: _MjFadeUpPageTransitionsBuilder(),
+          TargetPlatform.iOS: _MjFadeUpPageTransitionsBuilder(),
+          TargetPlatform.windows: _MjFadeUpPageTransitionsBuilder(),
+          TargetPlatform.macOS: _MjFadeUpPageTransitionsBuilder(),
+          TargetPlatform.linux: _MjFadeUpPageTransitionsBuilder(),
+          TargetPlatform.fuchsia: _MjFadeUpPageTransitionsBuilder(),
+        },
+      ),
     );
 
     return base.copyWith(
@@ -426,7 +467,7 @@ abstract final class MjTheme {
               fontSize: MjFont.display,
               height: MjFont.lineTitle,
               color: MjColors.textPrimary,
-              letterSpacing: 0.5,
+              letterSpacing: 0.6,
               fontWeight: FontWeight.w500,
             ),
             headlineLarge: TextStyle(
@@ -434,6 +475,7 @@ abstract final class MjTheme {
               fontSize: MjFont.h1,
               height: MjFont.lineTitle,
               color: MjColors.textPrimary,
+              letterSpacing: 0.4,
               fontWeight: FontWeight.w500,
             ),
             headlineMedium: TextStyle(
@@ -441,6 +483,7 @@ abstract final class MjTheme {
               fontSize: MjFont.h,
               height: MjFont.lineTitle,
               color: MjColors.textPrimary,
+              letterSpacing: 0.3,
               fontWeight: FontWeight.w500,
             ),
             bodyLarge: TextStyle(
@@ -464,14 +507,14 @@ abstract final class MjTheme {
             ),
           ),
       dividerTheme: DividerThemeData(
-        color: light ? const Color(0x2E1B1F24) : const Color(0x33C8A96A),
+        color: MjColors.hairline,
         thickness: 1,
         space: 1,
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: light ? const Color(0xFF1B1F24) : const Color(0xE6E4C47F),
-          foregroundColor: light ? const Color(0xFFFFFFFF) : MjColors.textOnGold,
+          backgroundColor: MjColors.goldBright,
+          foregroundColor: MjColors.textOnGold,
           minimumSize: const Size(0, 48),
           padding: const EdgeInsets.symmetric(horizontal: MjGrid.s6),
           shape: const StadiumBorder(),
@@ -480,18 +523,15 @@ abstract final class MjTheme {
             fontFamily: MjFont.sans,
             fontSize: MjFont.body,
             fontWeight: FontWeight.w600,
-            letterSpacing: 0.5,
+            letterSpacing: 0.4,
           ),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: MjColors.goldBright,
-          backgroundColor: light ? const Color(0xF2FFFFFF) : const Color(0x3317110C),
-          side: BorderSide(
-            color: light ? const Color(0x471B1F24) : const Color(0x4DF5E7C8),
-            width: 1,
-          ),
+          backgroundColor: MjColors.btnSecondaryFace,
+          side: BorderSide(color: MjColors.hairlineStrong, width: 1),
           minimumSize: const Size(0, 48),
           padding: const EdgeInsets.symmetric(horizontal: MjGrid.s6),
           shape: const StadiumBorder(),
@@ -504,38 +544,42 @@ abstract final class MjTheme {
         ),
       ),
       dialogTheme: DialogThemeData(
-        backgroundColor: light ? const Color(0xFAFAFBFB) : const Color(0xDC1B140E),
+        backgroundColor: MjColors.dialogFace,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        shape: const RoundedSuperellipseBorder(
-          borderRadius: BorderRadius.all(Radius.circular(28)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(MjRadius.outer),
+          side: BorderSide(color: MjColors.hairline, width: 1),
         ),
       ),
       datePickerTheme: DatePickerThemeData(
-        backgroundColor: light ? const Color(0xFAFAFAFA) : const Color(0xE81B140E),
+        backgroundColor: MjColors.dialogFace,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        shape: const RoundedSuperellipseBorder(
-          borderRadius: BorderRadius.all(Radius.circular(28)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(MjRadius.outer),
+          side: BorderSide(color: MjColors.hairline, width: 1),
         ),
-        headerBackgroundColor: light ? const Color(0x141B1F24) : const Color(0x33C8A96A),
+        headerBackgroundColor: MjColors.surfaceSubtle,
         headerForegroundColor: MjColors.textPrimary,
       ),
       snackBarTheme: SnackBarThemeData(
-        backgroundColor: light ? const Color(0xF21B1F24) : const Color(0xEB1D160F),
+        backgroundColor: light ? const Color(0xF5231C15) : const Color(0xF5221A13),
         contentTextStyle: TextStyle(
           fontFamily: MjFont.sans,
           fontSize: MjFont.caption,
-          color: light ? const Color(0xFFFFFFFF) : MjColors.textPrimary,
+          color: light ? const Color(0xFFFAF7F1) : MjColors.textPrimary,
         ),
         behavior: SnackBarBehavior.floating,
         elevation: 0,
-        shape: const StadiumBorder(),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(MjRadius.pill),
+          side: BorderSide(color: MjColors.hairline, width: 0.8),
+        ),
       ),
-      // 表单：纸感浅底 + 细灰边 + 深灰聚焦
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: light ? const Color(0xF2FFFFFF) : const Color(0x5C120D09),
+        fillColor: light ? MjColors.inkRaised : MjColors.surfaceSubtle,
         hintStyle: TextStyle(
           fontFamily: MjFont.sans,
           fontSize: MjFont.caption,
@@ -552,19 +596,15 @@ abstract final class MjTheme {
         ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(MjRadius.inner),
-          borderSide: BorderSide(
-            color: light ? const Color(0x471B1F24) : const Color(0x33FFF1D9),
-          ),
+          borderSide: BorderSide(color: MjColors.hairline),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(MjRadius.inner),
-          borderSide: BorderSide(
-            color: light ? const Color(0x2E1B1F24) : const Color(0x2EFFF1D9),
-          ),
+          borderSide: BorderSide(color: MjColors.hairline),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(MjRadius.inner),
-          borderSide: BorderSide(color: MjColors.goldBright, width: 1.5),
+          borderSide: BorderSide(color: MjColors.goldBright, width: 1.4),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(MjRadius.inner),
@@ -577,34 +617,62 @@ abstract final class MjTheme {
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         modalElevation: 0,
-        shape: RoundedSuperellipseBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(MjRadius.outer),
+          ),
         ),
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(
         color: MjColors.goldBright,
-        linearTrackColor: light ? MjColors.goldLine.withValues(alpha: 0.22) : const Color(0x22C8A96A),
-        circularTrackColor: light ? MjColors.goldLine.withValues(alpha: 0.22) : const Color(0x22C8A96A),
+        linearTrackColor: MjColors.goldLine.withValues(alpha: 0.2),
+        circularTrackColor: MjColors.goldLine.withValues(alpha: 0.2),
       ),
       checkboxTheme: CheckboxThemeData(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
-        side: BorderSide(
-          color: light
-              ? MjColors.goldLine.withValues(alpha: 0.55)
-              : const Color(0x66C8A96A),
-        ),
+        side: BorderSide(color: MjColors.hairlineStrong),
         fillColor: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.selected)
               ? MjColors.goldBright
               : Colors.transparent,
         ),
-        checkColor: WidgetStatePropertyAll(
-          light ? const Color(0xFFFFFFFF) : MjColors.textOnGold,
+        checkColor: WidgetStatePropertyAll(MjColors.textOnGold),
+      ),
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? MjColors.textOnGold
+              : MjColors.textMuted,
+        ),
+        trackColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? MjColors.goldBright
+              : MjColors.surfaceSubtle,
+        ),
+        trackOutlineColor: WidgetStatePropertyAll(MjColors.hairline),
+      ),
+      radioTheme: RadioThemeData(
+        fillColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? MjColors.goldBright
+              : MjColors.textMuted,
         ),
       ),
+      sliderTheme: SliderThemeData(
+        activeTrackColor: MjColors.goldBright,
+        inactiveTrackColor: MjColors.goldLine.withValues(alpha: 0.22),
+        thumbColor: MjColors.goldBright,
+        overlayColor: MjColors.goldBright.withValues(alpha: 0.14),
+        trackHeight: 3,
+      ),
+      textSelectionTheme: TextSelectionThemeData(
+        cursorColor: MjColors.goldBright,
+        selectionColor: MjColors.goldBright.withValues(alpha: 0.24),
+        selectionHandleColor: MjColors.goldBright,
+      ),
       scrollbarTheme: ScrollbarThemeData(
-        thumbColor: WidgetStatePropertyAll(MjColors.goldLine.withValues(alpha: 0.25)),
-        radius: const Radius.circular(999),
+        thumbColor: WidgetStatePropertyAll(MjColors.goldLine.withValues(alpha: 0.28)),
+        radius: const Radius.circular(MjRadius.pill),
         thickness: const WidgetStatePropertyAll(3),
       ),
       splashColor: MjColors.goldBright.withValues(alpha: 0.08),
@@ -612,4 +680,315 @@ abstract final class MjTheme {
       hoverColor: MjColors.goldBright.withValues(alpha: 0.06),
     );
   }
+}
+
+/// 轻量页面转场：短距上移 + 淡入，避免重型合成层掉帧。
+class _MjFadeUpPageTransitionsBuilder extends PageTransitionsBuilder {
+  const _MjFadeUpPageTransitionsBuilder();
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    final curved = CurvedAnimation(
+      parent: animation,
+      curve: MjMotion.softOut,
+      reverseCurve: MjMotion.softInOut,
+    );
+    return FadeTransition(
+      opacity: curved,
+      child: SlideTransition(
+        position: Tween<Offset>(
+          begin: const Offset(0, 0.016),
+          end: Offset.zero,
+        ).animate(curved),
+        child: child,
+      ),
+    );
+  }
+}
+
+
+// ===========================================================================
+// 八、顶部悬浮导航 · 液态玻璃 7 档特效令牌（ink / light 双主题独立配置，严格零蓝色）
+// ===========================================================================
+
+/// 固定 7 档特效强度：0% / 20% / 35% / 50% / 65% / 80% / 100%
+const List<int> kGlassFxLevels = [0, 20, 35, 50, 65, 80, 100];
+
+/// 单一档位的液态玻璃与光感参数。
+class MjGlassFxLevelParams {
+  const MjGlassFxLevelParams({
+    required this.bgOpacity,
+    required this.blurSigma,
+    required this.highlight,
+    required this.innerShadow,
+    required this.floatShadow,
+    required this.ambient,
+    required this.scrollRange,
+  });
+
+  /// 背景不透明度（0.0 ~ 1.0）
+  final double bgOpacity;
+
+  /// 背景模糊半径 sigma（受 maxBlurSigma 上限约束）
+  final double blurSigma;
+
+  /// 边缘高光强度（0.0 ~ 1.0）
+  final double highlight;
+
+  /// 内阴影 / 折射强度（0.0 ~ 1.0）
+  final double innerShadow;
+
+  /// 悬浮阴影强度（0.0 ~ 1.0）
+  final double floatShadow;
+
+  /// 顶部环境光强度（0.0 ~ 1.0）
+  final double ambient;
+
+  /// 滚动三态过渡幅度（0.0 ~ 1.0）
+  final double scrollRange;
+
+  MjGlassFxLevelParams clamped({double maxBlurSigma = 24.0}) =>
+      MjGlassFxLevelParams(
+        bgOpacity: bgOpacity.clamp(0.0, 1.0),
+        blurSigma: blurSigma.clamp(0.0, maxBlurSigma),
+        highlight: highlight.clamp(0.0, 1.0),
+        innerShadow: innerShadow.clamp(0.0, 1.0),
+        floatShadow: floatShadow.clamp(0.0, 1.0),
+        ambient: ambient.clamp(0.0, 1.0),
+        scrollRange: scrollRange.clamp(0.0, 1.0),
+      );
+
+  static MjGlassFxLevelParams lerp(
+    MjGlassFxLevelParams a,
+    MjGlassFxLevelParams b,
+    double t,
+  ) {
+    final k = t.clamp(0.0, 1.0);
+    double mix(double x, double y) => x + (y - x) * k;
+    return MjGlassFxLevelParams(
+      bgOpacity: mix(a.bgOpacity, b.bgOpacity),
+      blurSigma: mix(a.blurSigma, b.blurSigma),
+      highlight: mix(a.highlight, b.highlight),
+      innerShadow: mix(a.innerShadow, b.innerShadow),
+      floatShadow: mix(a.floatShadow, b.floatShadow),
+      ambient: mix(a.ambient, b.ambient),
+      scrollRange: mix(a.scrollRange, b.scrollRange),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'bgOpacity': bgOpacity,
+        'blurSigma': blurSigma,
+        'highlight': highlight,
+        'innerShadow': innerShadow,
+        'floatShadow': floatShadow,
+        'ambient': ambient,
+        'scrollRange': scrollRange,
+      };
+}
+
+/// 双主题独立的液态玻璃色彩（严格零蓝色，不共用同一套色值）。
+class MjGlassFxThemeColors {
+  const MjGlassFxThemeColors({
+    required this.surfaceBase,
+    required this.edgeHighlight,
+    required this.brandShimmer,
+    required this.innerRefract,
+    required this.divider,
+    required this.shadow,
+    required this.ambientGlow,
+    required this.scrimBase,
+  });
+
+  final Color surfaceBase;
+  final Color edgeHighlight;
+  final Color brandShimmer;
+  final Color innerRefract;
+  final Color divider;
+  final Color shadow;
+  final Color ambientGlow;
+  final Color scrimBase;
+
+  /// 墨韵暗色：深灰黑温润底 + 中性微冷白与鎏金微光 + 柔和暖黑影（零蓝色）
+  static const MjGlassFxThemeColors ink = MjGlassFxThemeColors(
+    surfaceBase: Color(0xFF17120E),
+    edgeHighlight: Color(0xFFF5F1EA),
+    brandShimmer: Color(0xFFC9A96E),
+    innerRefract: Color(0xFFEAD9BA),
+    divider: Color(0xFFD8C7A8),
+    shadow: Color(0xFF050403),
+    ambientGlow: Color(0xFFEFE3CC),
+    scrimBase: Color(0xFF0F0B08),
+  );
+
+  /// 宣纸浅色：宣纸暖白低透明叠层 + 柔和白高光 + 浅暖灰影（零蓝色）
+  static const MjGlassFxThemeColors light = MjGlassFxThemeColors(
+    surfaceBase: Color(0xFFFAF6EE),
+    edgeHighlight: Color(0xFFFFFFFF),
+    brandShimmer: Color(0xFF9B7432),
+    innerRefract: Color(0xFFFFFDF8),
+    divider: Color(0xFF3A3228),
+    shadow: Color(0xFF282119),
+    ambientGlow: Color(0xFFFFFCF4),
+    scrimBase: Color(0xFFF4EFE4),
+  );
+
+  static MjGlassFxThemeColors of(MjThemeStyle style) =>
+      style == MjThemeStyle.light ? light : ink;
+}
+
+/// 7 档液态玻璃特效本地默认值（墨韵暗色与宣纸浅色分别配置）。
+abstract final class MjGlassFxDefaults {
+  static const int defaultLevel = 65;
+  static const double maxBlurSigma = 24.0;
+
+  static const Map<int, MjGlassFxLevelParams> inkParams = {
+    0: MjGlassFxLevelParams(
+      bgOpacity: 0.92,
+      blurSigma: 0,
+      highlight: 0,
+      innerShadow: 0,
+      floatShadow: 0,
+      ambient: 0,
+      scrollRange: 0.10,
+    ),
+    20: MjGlassFxLevelParams(
+      bgOpacity: 0.84,
+      blurSigma: 6,
+      highlight: 0.12,
+      innerShadow: 0.10,
+      floatShadow: 0.12,
+      ambient: 0.08,
+      scrollRange: 0.25,
+    ),
+    35: MjGlassFxLevelParams(
+      bgOpacity: 0.78,
+      blurSigma: 10,
+      highlight: 0.20,
+      innerShadow: 0.16,
+      floatShadow: 0.18,
+      ambient: 0.14,
+      scrollRange: 0.40,
+    ),
+    50: MjGlassFxLevelParams(
+      bgOpacity: 0.70,
+      blurSigma: 14,
+      highlight: 0.28,
+      innerShadow: 0.23,
+      floatShadow: 0.26,
+      ambient: 0.20,
+      scrollRange: 0.52,
+    ),
+    65: MjGlassFxLevelParams(
+      bgOpacity: 0.62,
+      blurSigma: 18,
+      highlight: 0.35,
+      innerShadow: 0.30,
+      floatShadow: 0.35,
+      ambient: 0.25,
+      scrollRange: 0.65,
+    ),
+    80: MjGlassFxLevelParams(
+      bgOpacity: 0.54,
+      blurSigma: 21,
+      highlight: 0.45,
+      innerShadow: 0.38,
+      floatShadow: 0.44,
+      ambient: 0.32,
+      scrollRange: 0.82,
+    ),
+    100: MjGlassFxLevelParams(
+      bgOpacity: 0.46,
+      blurSigma: 24,
+      highlight: 0.58,
+      innerShadow: 0.48,
+      floatShadow: 0.54,
+      ambient: 0.40,
+      scrollRange: 1.00,
+    ),
+  };
+
+  static const Map<int, MjGlassFxLevelParams> lightParams = {
+    0: MjGlassFxLevelParams(
+      bgOpacity: 0.96,
+      blurSigma: 0,
+      highlight: 0,
+      innerShadow: 0,
+      floatShadow: 0,
+      ambient: 0,
+      scrollRange: 0.10,
+    ),
+    20: MjGlassFxLevelParams(
+      bgOpacity: 0.88,
+      blurSigma: 6,
+      highlight: 0.16,
+      innerShadow: 0.08,
+      floatShadow: 0.08,
+      ambient: 0.10,
+      scrollRange: 0.25,
+    ),
+    35: MjGlassFxLevelParams(
+      bgOpacity: 0.82,
+      blurSigma: 10,
+      highlight: 0.26,
+      innerShadow: 0.14,
+      floatShadow: 0.13,
+      ambient: 0.16,
+      scrollRange: 0.40,
+    ),
+    50: MjGlassFxLevelParams(
+      bgOpacity: 0.76,
+      blurSigma: 14,
+      highlight: 0.35,
+      innerShadow: 0.20,
+      floatShadow: 0.19,
+      ambient: 0.23,
+      scrollRange: 0.52,
+    ),
+    65: MjGlassFxLevelParams(
+      bgOpacity: 0.70,
+      blurSigma: 18,
+      highlight: 0.45,
+      innerShadow: 0.25,
+      floatShadow: 0.25,
+      ambient: 0.30,
+      scrollRange: 0.65,
+    ),
+    80: MjGlassFxLevelParams(
+      bgOpacity: 0.62,
+      blurSigma: 21,
+      highlight: 0.56,
+      innerShadow: 0.32,
+      floatShadow: 0.33,
+      ambient: 0.38,
+      scrollRange: 0.82,
+    ),
+    100: MjGlassFxLevelParams(
+      bgOpacity: 0.54,
+      blurSigma: 24,
+      highlight: 0.68,
+      innerShadow: 0.40,
+      floatShadow: 0.42,
+      ambient: 0.46,
+      scrollRange: 1.00,
+    ),
+  };
+
+  /// 档位中文描述（用于“我的 → 外观/特效”界面）。
+  static String levelHint(int level) => switch (level) {
+        0 => '关闭玻璃与光感，纯静态最省电',
+        20 => '极简轻感，适合低端设备或省电',
+        35 => '轻度通透，兼顾低功耗',
+        50 => '均衡通透，轻盈流畅',
+        65 => '日常默认，质感与性能平衡',
+        80 => '进阶液态玻璃，层次更鲜明',
+        100 => '完整液态玻璃与沉浸光感',
+        _ => '均衡通透',
+      };
 }

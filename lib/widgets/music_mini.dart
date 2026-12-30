@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 
 import '../design/tokens.dart';
 import '../music/player_controller.dart';
+import '../state/remote_config.dart';
 import 'liquid_glass.dart';
 
 /// 悬浮徽标。挂在主 Stack 顶层（MojingApp 内、底部导航之上）。
@@ -137,8 +138,11 @@ class _MusicPanel extends StatelessWidget {
         ? '音乐播放器'
         : '${song.name} · ${song.artists.join('/')}';
     final note = song == null
-        ? (c.error ?? '点播放键开始 · 服务器流式播放，不占包体')
-        : (c.error ?? '服务器流式播放 · 网易云源');
+        ? (c.error ?? RemoteConfigService.instance.config.defaultTrackNote)
+        : (c.error ??
+            (c.isDefaultTrack
+                ? '默认背景曲 · 切页不打断 · 切到后台自动暂停'
+                : '在线试听 · 网易云源'));
 
     final bar = GestureDetector(
       onHorizontalDragUpdate: (d) {

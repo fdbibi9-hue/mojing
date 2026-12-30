@@ -32,8 +32,9 @@ class MjApiException implements Exception {
   final String path;
   final String body;
 
-  /// 是否需要用户重新登录
-  bool get needsAuth => statusCode == 401 || statusCode == 403;
+  /// 是否需要用户重新登录。仅 401 视为 token 失效；
+  /// 403 可能来自风控、限流或 CDN，不能据此清空登录态。
+  bool get needsAuth => statusCode == 401;
 
   /// 是否只是网络/服务器抖动，可重试
   bool get retryable => statusCode >= 500 || statusCode == 429;

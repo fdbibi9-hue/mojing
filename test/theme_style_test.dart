@@ -19,17 +19,17 @@ void main() {
     expect(state.themeStyle, MjThemeStyle.ink);
     final dark = MjTheme.build(state.themeStyle);
     expect(dark.brightness, Brightness.dark);
-    expect(MjColors.inkBase, const Color(0xFF100B07));
-    expect(MjColors.textPrimary, const Color(0xFFF5E7C8));
+    expect(MjColors.inkBase, const Color(0xFF0F0B08));
+    expect(MjColors.textPrimary, const Color(0xFFF6EAD0));
 
     await state.setThemeStyle(MjThemeStyle.light);
     expect(state.themeStyle, MjThemeStyle.light);
     expect(MjColors.isLight, isTrue);
     final light = MjTheme.build(state.themeStyle);
     expect(light.brightness, Brightness.light);
-    expect(MjColors.inkBase, const Color(0xFFEEF0F0));
-    expect(MjColors.textPrimary, const Color(0xFF111316));
-    expect(MjColors.goldBright, const Color(0xFF1B1F24));
+    expect(MjColors.inkBase, const Color(0xFFF5F1E8));
+    expect(MjColors.textPrimary, const Color(0xFF1A1510));
+    expect(MjColors.goldBright, const Color(0xFF231C15));
 
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getString('mj.themeStyle'), 'light');
@@ -62,8 +62,8 @@ void main() {
     await tester.ensureVisible(lightOption);
     await tester.pump();
     expect(find.text('界面颜色风格'), findsOneWidget);
-    expect(find.text('墨金深色'), findsOneWidget);
-    expect(find.text('水墨'), findsOneWidget);
+    expect(find.text('墨韵暗色'), findsOneWidget);
+    expect(find.text('宣纸浅色'), findsOneWidget);
 
     await tester.tap(lightOption);
     await tester.pump();

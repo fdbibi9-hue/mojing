@@ -4,11 +4,13 @@ export const dynamic = 'force-dynamic';
 import crypto from 'node:crypto';
 import {
   authUser,
+  catalogUnavailable,
   countPaidTrial,
   createPendingOrder,
   findPackage,
   mpayCreate,
   payConfigured,
+  type PurchasePackage,
 } from '@/lib/purchase/mpay';
 
 function clientIp(req: Request): string {
@@ -25,13 +27,18 @@ export async function POST(req: Request): Promise<Response> {
   }
   let body: { packageId?: string; payType?: string } = {};
   try { body = await req.json(); } catch { /* ignore */ }
-  const pkg = findPackage(String(body.packageId || ''));
+  let pkg: PurchasePackage | undefined;
+  try {
+    pkg = findPackage(String(body?.packageId || ''));
+  } catch (e) {
+    return catalogUnavailable(e);
+  }
   if (!pkg) return Response.json({ error: 'bad_package', message: '请选择有效的积分套餐。' }, { status: 400 });
   const payType = body.payType === 'wxpay' ? 'wxpay' : 'alipay';
 
   if (pkg.limitOnce) {
     try {
-      if ((await countPaidTrial(user.id)) > 0) {
+      if ((await countPaidTrial(user.id, pkg.id)) > 0) {
         return Response.json({ error: 'sold_out', message: '体验装每人限购 1 次，你已购买过啦。' }, { status: 409 });
       }
     } catch { /* ignore */ }

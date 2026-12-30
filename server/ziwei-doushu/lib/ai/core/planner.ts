@@ -6,7 +6,9 @@ import { makeModelId, parseModelId, type Upstream } from './http';
 import { resolveUpstreams } from './sources';
 import { TEXT_DISPLAY_IDS, isTextModelAllowed, smartTextIds } from '../model-policy';
 import { isModelAllowedForGroups } from '../model-access';
-import { splitModelLayers } from '../runtime-health';
+import { isModelTemporarilyDisabled, splitModelLayers } from '../runtime-health';
+import { readConcurrencyConfig } from '../model-concurrency';
+import { notePreferredCooledSkip, isExplicitPreferred } from '../points-waiver';
 
 export type Candidate = { up: Upstream; model: string; id: string };
 
@@ -54,9 +56,21 @@ export function planTextCandidates(input: {
 
   const list = layerPoolIds([...byId.keys()]).map((id) => byId.get(id)!);
   const preferred = (input.preferred || '').trim();
-  if (preferred && preferred !== '__smart__') {
+  if (isExplicitPreferred(preferred)) {
     const p = parseModelId(preferred);
-    const hit = list.find((c) => c.model === p.model && (!p.source || c.up.source === p.source));
+    const match = (c: Candidate) => c.model === p.model && (!p.source || c.up.source === p.source);
+    // 指定的模型若处于临时停用（冷却）层：不调用它，从候选中剔除，改用其他可用模型。
+    const cooledHit = readConcurrencyConfig().skipCooledManual
+      ? [...byId.values()].find((c) => match(c) && isModelTemporarilyDisabled(c.id))
+      : undefined;
+    if (cooledHit) {
+      notePreferredCooledSkip(cooledHit.id);
+      const rest = list.filter((c) => c.id !== cooledHit.id);
+      const live = rest.filter((c) => !isModelTemporarilyDisabled(c.id));
+      // 仍有启用层模型时只用启用层；全部处于冷却时沿用旧规则使用停用层，但绝不回到被指定的冷却模型。
+      return live.length ? live : rest;
+    }
+    const hit = list.find(match);
     if (hit) return [hit, ...list.filter((c) => c.id !== hit.id)];
   }
   return list;

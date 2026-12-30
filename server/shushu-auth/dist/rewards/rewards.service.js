@@ -51,13 +51,6 @@ let RewardsService = class RewardsService {
                 reference: today,
             },
         });
-        const musicDownloadsToday = await this.pointTransactions.count({
-            where: {
-                userId,
-                type: point_transaction_entity_1.PointTransactionType.MusicDownload,
-                reference: (0, typeorm_2.Like)(`music:${today}:%`),
-            },
-        });
         const base = this.pricing();
         const s = this.settings();
         const mul = (n) => Math.round(Number(n) * 100) / 100;
@@ -74,9 +67,7 @@ let RewardsService = class RewardsService {
             emailVerified: !!user.emailVerifiedAt,
             checkinPoints: s.checkin,
             referralBonus: s.referralBonus,
-            musicDownloadCost: s.musicDownloadCost,
-            musicDownloadDailyLimit: s.musicDownloadDailyLimit,
-            musicDownloadsToday,
+            musicSearchCost: s.musicSearchCost,
         };
     }
     async ledger(userId, limit = 30) {
@@ -172,15 +163,13 @@ let RewardsService = class RewardsService {
             return { ...result, mode, cost };
         });
     }
-    async consumeMusicDownload(userId, songId, songName, artist, requestId) {
-        const cost = this.configService.getOrThrow('rewards.musicDownloadCost', {
-            infer: true,
-        });
-        const dailyLimit = this.configService.getOrThrow('rewards.musicDownloadDailyLimit', { infer: true });
+    async consumeMusicSearch(userId, keyword, requestId) {
+        const s = this.settings();
+        const cost = Number(s.musicSearchCost ?? 300);
         const today = this.today();
-        const prefix = `music:${today}:`;
-        const idempotencyKey = requestId?.trim();
-        const reference = `${prefix}${idempotencyKey || `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`}`;
+        const idempotencyKey = (requestId || '').trim().slice(0, 64);
+        const suffix = idempotencyKey || `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+        const reference = `music-search:${suffix}`.slice(0, 96);
         return this.dataSource.transaction(async (manager) => {
             const user = await this.lockUser(manager, userId);
             const repo = manager.getRepository(point_transaction_entity_1.PointTransactionEntity);
@@ -188,51 +177,25 @@ let RewardsService = class RewardsService {
                 const existing = await repo.findOne({
                     where: {
                         userId,
-                        type: point_transaction_entity_1.PointTransactionType.MusicDownload,
+                        type: point_transaction_entity_1.PointTransactionType.MusicSearch,
                         reference,
                     },
                 });
                 if (existing) {
-                    const usedToday = await repo.count({
-                        where: {
-                            userId,
-                            type: point_transaction_entity_1.PointTransactionType.MusicDownload,
-                            reference: (0, typeorm_2.Like)(`${prefix}%`),
-                        },
-                    });
                     return {
                         amount: existing.amount,
                         balance: existing.balanceAfter,
                         transactionId: existing.id,
                         alreadyProcessed: true,
                         cost,
-                        songId,
-                        remainingToday: Math.max(0, dailyLimit - usedToday),
                     };
                 }
-            }
-            const usedToday = await repo.count({
-                where: {
-                    userId,
-                    type: point_transaction_entity_1.PointTransactionType.MusicDownload,
-                    reference: (0, typeorm_2.Like)(`${prefix}%`),
-                },
-            });
-            if (usedToday >= dailyLimit) {
-                throw new common_1.HttpException({
-                    statusCode: common_1.HttpStatus.TOO_MANY_REQUESTS,
-                    error: 'Daily music download limit reached',
-                    errors: {
-                        music: 'dailyLimit',
-                        limit: dailyLimit,
-                        usedToday,
-                    },
-                }, common_1.HttpStatus.TOO_MANY_REQUESTS);
             }
             if (Number(user.points) < cost) {
                 throw new common_1.HttpException({
                     statusCode: common_1.HttpStatus.PAYMENT_REQUIRED,
                     error: 'Insufficient points',
+                    message: `积分不足，搜索音乐需消耗 ${cost} 积分`,
                     errors: {
                         points: 'insufficientPoints',
                         required: cost,
@@ -241,22 +204,63 @@ let RewardsService = class RewardsService {
                 }, common_1.HttpStatus.PAYMENT_REQUIRED);
             }
             const result = await this.applyChange(manager, user, -cost, {
-                type: point_transaction_entity_1.PointTransactionType.MusicDownload,
+                type: point_transaction_entity_1.PointTransactionType.MusicSearch,
                 reference,
                 metadata: {
-                    songId,
-                    songName: songName || null,
-                    artist: artist || null,
+                    reason: '音乐搜索',
+                    keyword: (keyword || '').trim().slice(0, 120) || null,
                     date: today,
+                    cost,
                     requestId: idempotencyKey || null,
                 },
             });
-            return {
-                ...result,
-                cost,
-                songId,
-                remainingToday: Math.max(0, dailyLimit - usedToday - 1),
-            };
+            return { ...result, cost };
+        });
+    }
+    async refundMusicSearch(userId, requestId, reason) {
+        const idempotencyKey = (requestId || '').trim().slice(0, 64);
+        if (!idempotencyKey) return { refunded: false };
+        const chargeRef = `music-search:${idempotencyKey}`.slice(0, 96);
+        const refundRef = `refund:music-search:${idempotencyKey}`.slice(0, 96);
+        return this.dataSource.transaction(async (manager) => {
+            const user = await this.lockUser(manager, userId);
+            const repo = manager.getRepository(point_transaction_entity_1.PointTransactionEntity);
+            const orig = await repo.findOne({
+                where: {
+                    userId,
+                    type: point_transaction_entity_1.PointTransactionType.MusicSearch,
+                    reference: chargeRef,
+                },
+            });
+            if (!orig) return { refunded: false, balance: Number(user.points) };
+            const existingRefund = await repo.findOne({
+                where: {
+                    userId,
+                    type: point_transaction_entity_1.PointTransactionType.MusicSearchRefund,
+                    reference: refundRef,
+                },
+            });
+            if (existingRefund) {
+                return { refunded: true, alreadyProcessed: true, balance: existingRefund.balanceAfter };
+            }
+            let refundAmount = Math.abs(Number(orig.amount || 0));
+            const conversions = await manager.query('SELECT id, reference FROM point_transaction WHERE "userId" = $1 AND id > $2 AND reference IN ($3, $4) ORDER BY id', [userId, orig.id, 't59v2-rescale-1to1', 't61-rescale-1to100']);
+            for (const conversion of conversions) {
+                refundAmount = conversion.reference === 't61-rescale-1to100'
+                    ? Math.round(refundAmount * 100 * 100) / 100
+                    : Math.ceil(refundAmount * 0.3 * 100 - 0.0000001) / 100;
+            }
+            if (refundAmount <= 0) return { refunded: false, balance: Number(user.points) };
+            const result = await this.applyChange(manager, user, refundAmount, {
+                type: point_transaction_entity_1.PointTransactionType.MusicSearchRefund,
+                reference: refundRef,
+                metadata: {
+                    reason: (reason || '音乐搜索上游异常退还').slice(0, 120),
+                    originalTransactionId: orig.id,
+                    requestId: idempotencyKey,
+                },
+            });
+            return { ...result, refunded: true };
         });
     }
     async applyChange(manager, user, amount, options) {

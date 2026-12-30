@@ -22,7 +22,6 @@
 library;
 
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:archive/archive.dart';
@@ -67,6 +66,9 @@ class UpdateManifest {
     this.packSize = 0,
     this.packSha256,
     this.apkUrl,
+    this.apkUrlArm64,
+    this.apkSha256,
+    this.apkSha256Arm64,
     this.notes = '',
   });
 
@@ -77,7 +79,26 @@ class UpdateManifest {
   final int packSize;
   final String? packSha256;
   final String? apkUrl;
+  final String? apkUrlArm64;
+  final String? apkSha256;
+  final String? apkSha256Arm64;
   final String notes;
+
+  /// 应用内下载用的安装包地址。优先 64 位直链，其次本身就是 apk 的地址。
+  String? get inAppApkUrl {
+    final arm = (apkUrlArm64 ?? '').trim();
+    if (arm.isNotEmpty) return arm;
+    final apk = (apkUrl ?? '').trim();
+    if (apk.contains('.apk')) return apk;
+    return null;
+  }
+
+  String? get inAppApkSha256 {
+    final arm = (apkSha256Arm64 ?? '').trim();
+    if (arm.isNotEmpty) return arm;
+    final sha = (apkSha256 ?? '').trim();
+    return sha.isEmpty ? null : sha;
+  }
 
   bool get hasPack => (packUrl ?? '').isNotEmpty;
 
@@ -95,6 +116,9 @@ class UpdateManifest {
       packSize: (map['packSize'] as num?)?.toInt() ?? 0,
       packSha256: map['packSha256'] as String? ?? map['sha256'] as String?,
       apkUrl: map['apkUrl'] as String?,
+      apkUrlArm64: map['apkUrlArm64'] as String?,
+      apkSha256: map['apkSha256'] as String?,
+      apkSha256Arm64: map['apkSha256Arm64'] as String?,
       notes: (map['notes'] ?? '').toString(),
     );
   }
@@ -699,7 +723,3 @@ class AppUpdater {
     return false;
   }
 }
-
-/// 清单 JSON 便于调试输出
-String debugManifest(UpdateManifest? m) =>
-    m == null ? 'null' : const JsonEncoder.withIndent('  ').convert(m.toJson());
