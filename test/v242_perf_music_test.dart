@@ -96,7 +96,7 @@ void main() {
     expect(result.vipEnabled, isTrue);
   });
 
-  testWidgets('音乐搜索区域显示 1000 积分提示且无下载按钮', (tester) async {
+  testWidgets('音乐搜索区域显示积分试听提示且无下载按钮', (tester) async {
     tester.view.physicalSize = const Size(390 * 3, 844 * 3);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
@@ -111,7 +111,7 @@ void main() {
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    expect(find.text('每次搜索消耗 1000 积分 · 仅支持在线试听'), findsOneWidget);
+    expect(find.text('搜索会消耗少量积分，具体以页面显示为准 · 仅支持在线试听'), findsOneWidget);
     expect(find.textContaining('下载'), findsNothing);
     expect(find.byIcon(Icons.download), findsNothing);
     expect(find.byIcon(Icons.download_rounded), findsNothing);

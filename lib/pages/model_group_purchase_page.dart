@@ -15,6 +15,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../design/tokens.dart';
 import '../remote/api_client.dart';
 import '../state/app_state.dart';
+import '../state/ux_copy.dart';
 import '../widgets/ink_paper.dart';
 import '../widgets/page_shell.dart';
 import '../widgets/surface.dart';
@@ -176,9 +177,11 @@ class _ModelGroupPurchasePageState extends State<ModelGroupPurchasePage>
       } catch (_) {}
       if (e.needsAuth) return '请先登录后再购买。';
       if (e.statusCode == 503) return '支付服务暂时不可用，请稍后再试。';
-      return '请求失败（${e.statusCode}），请检查网络后重试。';
     }
-    return '网络连接失败，请检查网络后重试。';
+    return MjUxCopy.friendlyError(
+      e,
+      fallback: '网络不太稳定，请检查网络后重试。',
+    );
   }
 
   Future<void> _submit() async {

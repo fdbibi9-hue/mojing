@@ -6,10 +6,11 @@ library;
 
 /// 后端服务根地址。
 ///
-/// 本仓库不内置任何后端地址，需在构建时通过
-/// `--dart-define=MJ_API=https://your-server.example` 指定你自己部署的服务；
-/// 未配置时本地排盘等离线功能可正常使用，联网功能会提示「后端地址未配置」。
-const String mjApiBase = String.fromEnvironment('MJ_API', defaultValue: '');
+/// 公开仓库默认留空；构建时请通过 `--dart-define=MJ_API=https://your-server.example` 指定后端地址。
+const String mjApiBase = String.fromEnvironment(
+  'MJ_API',
+  defaultValue: '',
+);
 
 /// 是否已配置后端地址。
 bool get isMjApiConfigured => mjApiBase.isNotEmpty;

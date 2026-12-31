@@ -2974,28 +2974,65 @@ class _PricingBlock extends StatelessWidget {
 
   final MjRewards rewards;
 
-  static String _n(double v) => v.toStringAsFixed(2);
+  static String _n(double v) {
+    if (v == v.roundToDouble()) return v.round().toString();
+    final one = (v * 10).round() / 10.0;
+    if (one == one.roundToDouble()) return one.round().toString();
+    return one.toStringAsFixed(1);
+  }
+
+  static String _surchargeLine({
+    required double surcharge,
+    required double chart,
+    required double quick,
+    required double full,
+  }) {
+    final detail =
+        '排盘 ${_n(chart)} 积分 · 快速 ${_n(quick)} 积分 · 完整 ${_n(full)} 积分';
+    if ((surcharge - 1).abs() < 0.001) return detail;
+    return '×${_n(surcharge)} ｜ $detail';
+  }
 
   @override
   Widget build(BuildContext context) {
     final r = rewards;
+    final discountLabel = _n(r.discountRate * 10);
     final rows = <(String, String)>[
-      ('排盘 · 盘面', '${_n(r.chart)} 分'),
+      ('排盘 · 盘面', '${_n(r.chart)} 积分'),
       ('本地解读', '免费'),
-      ('快速解读', '${_n(r.quick)} 分'),
-      ('完整解读', '${_n(r.full)} 分'),
+      (
+        '快速解读',
+        '${_n(r.quick)} 积分（验证邮箱 ${_n(r.quick * r.discountRate)}）',
+      ),
+      (
+        '完整解读',
+        '${_n(r.full)} 积分（验证邮箱 ${_n(r.full * r.discountRate)}）',
+      ),
       (
         '紫微斗数',
-        '×${_n(r.ziweiSurcharge)} ｜ 排盘 ${_n(r.ziweiChart)} · 快速 ${_n(r.ziweiQuick)} · 完整 ${_n(r.ziweiFull)}',
+        _surchargeLine(
+          surcharge: r.ziweiSurcharge,
+          chart: r.ziweiChart,
+          quick: r.ziweiQuick,
+          full: r.ziweiFull,
+        ),
       ),
       (
         '双人合盘',
-        '×${_n(r.hemingSurcharge)} ｜ 排盘 ${_n(r.hemingChart)} · 快速 ${_n(r.hemingQuick)} · 完整 ${_n(r.hemingFull)}',
+        _surchargeLine(
+          surcharge: r.hemingSurcharge,
+          chart: r.hemingChart,
+          quick: r.hemingQuick,
+          full: r.hemingFull,
+        ),
       ),
-      ('邮箱已验证', '${_n(r.discountRate * 10)} 折'),
-      ('每日签到', '+${_n(r.checkinPoints)} 分'),
-      ('邀请好友', '+${_n(r.referralBonus)} 分'),
-      ('音乐搜索', '1000 分/次 ｜ 仅支持在线试听'),
+      ('邮箱已验证', '$discountLabel 折'),
+      ('每日签到', '+${_n(r.checkinPoints)} 积分'),
+      ('邀请好友', '+${_n(r.referralBonus)} 积分'),
+      (
+        '音乐搜索',
+        '${RemoteConfigService.instance.config.musicSearchPoints} 积分/次 ｜ 仅支持在线试听',
+      ),
     ];
     return Container(
       width: double.infinity,
@@ -3013,6 +3050,16 @@ class _PricingBlock extends StatelessWidget {
               fontFamily: MjFont.mono,
               fontSize: 9,
               letterSpacing: 1.6,
+              color: MjColors.textMuted,
+            ),
+          ),
+          const SizedBox(height: MjGrid.s2),
+          Text(
+            '换算标准：1 元 = 100 积分（验证邮箱后 AI 解读享 $discountLabel 折）',
+            style: TextStyle(
+              fontFamily: MjFont.sans,
+              fontSize: 11,
+              height: 1.5,
               color: MjColors.textMuted,
             ),
           ),

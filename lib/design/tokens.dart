@@ -137,7 +137,7 @@ abstract final class MjColors {
     goldBright: Color(0xFF231C15),
     textPrimary: Color(0xFF1A1510),
     textSecondary: Color(0xFF4F463C),
-    textMuted: Color(0xFF847A6D),
+    textMuted: Color(0xFF6B6053),
     textOnGold: Color(0xFFFAF7F1),
     jade: Color(0xFF3A6B58),
     amber: Color(0xFF8E632D),

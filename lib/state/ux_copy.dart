@@ -141,6 +141,13 @@ class MjUxCopy {
       _pick('ux.knowledgeEasternLabel', '东方命理');
   static String get knowledgeWesternLabel =>
       _pick('ux.knowledgeWesternLabel', '西洋占星');
+
+  /// 把底层异常翻译成普通用户能看懂的白话提示。
+  static String friendlyError(
+    Object error, {
+    String fallback = '操作暂时没有成功，请点「重试」再试一次。',
+  }) =>
+      friendlyErrorText(error, fallback: fallback);
 }
 
 /// 把底层异常翻译成小白能看懂的大白话，并给出可执行建议。
@@ -163,7 +170,7 @@ String friendlyErrorText(Object error, {String fallback = '操作暂时没有成
     if (error.statusCode == 404) return '请求的内容暂时找不到，请返回上一页刷新试试。';
     if (error.statusCode == 429) return '操作有点频繁，请稍等几秒再试。';
     if (error.statusCode >= 500) return '服务这会儿有点忙，请稍等片刻后点「重试」。';
-    return '请求没有成功（代码 ${error.statusCode}），请检查网络后点「重试」。';
+    return fallback;
   }
   if (error is TimeoutException) {
     return '网络响应超时了，请检查网络是否通畅后点「重试」。';

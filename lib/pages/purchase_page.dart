@@ -18,12 +18,29 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../design/tokens.dart';
 import '../remote/api_client.dart';
-import '../remote/auth_api.dart' show fmtPoints;
+import '../remote/auth_api.dart' show MjRewards, fmtPoints;
 import '../state/app_state.dart';
+import '../state/ux_copy.dart';
 import '../widgets/ink_paper.dart';
 import '../widgets/page_shell.dart';
 import '../widgets/surface.dart';
 import 'auth_page.dart';
+
+/// 按当前积分规则，估算一套餐大约能做几次快速 / 完整解读。
+String packageUsageSummary(
+  int points, {
+  double? quickCost,
+  double? fullCost,
+}) {
+  final quick = (quickCost ?? 300).round();
+  final full = (fullCost ?? 900).round();
+  final quickTimes = quick <= 0 ? 0 : points ~/ quick;
+  final fullTimes = full <= 0 ? 0 : points ~/ full;
+  if (fullTimes < 1) {
+    return '约可做 $quickTimes 次快速解读';
+  }
+  return '约可做 $quickTimes 次快速解读，或 $fullTimes 次完整解读';
+}
 
 T? _firstWhereOrNull<T>(List<T> list, bool Function(T) test) {
   for (final e in list) {
@@ -188,9 +205,11 @@ class _PurchasePageState extends State<PurchasePage> with WidgetsBindingObserver
       } catch (_) {}
       if (e.needsAuth) return '请先登录后再充值。';
       if (e.statusCode == 503) return '充值服务暂时不可用，请稍后再试。';
-      return '请求失败（${e.statusCode}），请检查网络后重试。';
     }
-    return '网络连接失败，请检查网络后重试。';
+    return MjUxCopy.friendlyError(
+      e,
+      fallback: '网络不太稳定，请检查网络后重试。',
+    );
   }
 
   Future<void> _submit() async {
@@ -418,6 +437,7 @@ class _PurchasePageState extends State<PurchasePage> with WidgetsBindingObserver
                   _PackageCard(
                     pkg: p,
                     selected: p.id == _selectedId,
+                    rewards: state.rewards,
                     onTap: p.soldOut
                         ? null
                         : () => setState(() => _selectedId = p.id),
@@ -650,111 +670,133 @@ class _PackageCard extends StatelessWidget {
     required this.pkg,
     required this.selected,
     required this.onTap,
+    this.rewards,
   });
 
   final _Pkg pkg;
   final bool selected;
   final VoidCallback? onTap;
+  final MjRewards? rewards;
 
   @override
   Widget build(BuildContext context) {
     final disabled = pkg.soldOut;
+    final usage = packageUsageSummary(
+      pkg.points,
+      quickCost: rewards?.quick,
+      fullCost: rewards?.full,
+    );
     return Opacity(
       opacity: disabled ? 0.45 : 1,
       child: MjInkPaper(
         radius: MjRadius.outer,
         padding: const EdgeInsets.all(MjGrid.s4),
         onTap: onTap,
-        child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Text(
-                          pkg.title,
-                          style: TextStyle(
-                            fontFamily: MjFont.serif,
-                            fontSize: 16,
-                            color: MjColors.textPrimary,
-                            letterSpacing: 0.5,
-                          ),
-                        ),
-                        if (pkg.badge != null) ...[
-                          const SizedBox(width: 6),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 6, vertical: 1),
-                            decoration: BoxDecoration(
-                              borderRadius:
-                                  BorderRadius.circular(MjRadius.pill),
-                              border: Border.all(
-                                color: MjColors.goldLine.withValues(alpha: 0.5),
-                              ),
-                            ),
-                            child: Text(
-                              disabled ? '已购' : pkg.badge!,
-                              style: TextStyle(
-                                fontFamily: MjFont.sans,
-                                fontSize: 9.5,
-                                color: MjColors.goldBright,
-                              ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Text(
+                            pkg.title,
+                            style: TextStyle(
+                              fontFamily: MjFont.serif,
+                              fontSize: 16,
+                              color: MjColors.textPrimary,
+                              letterSpacing: 0.5,
                             ),
                           ),
+                          if (pkg.badge != null) ...[
+                            const SizedBox(width: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 6, vertical: 1),
+                              decoration: BoxDecoration(
+                                borderRadius:
+                                    BorderRadius.circular(MjRadius.pill),
+                                border: Border.all(
+                                  color: MjColors.goldLine.withValues(alpha: 0.5),
+                                ),
+                              ),
+                              child: Text(
+                                disabled ? '已购' : pkg.badge!,
+                                style: TextStyle(
+                                  fontFamily: MjFont.sans,
+                                  fontSize: 9.5,
+                                  color: MjColors.goldBright,
+                                ),
+                              ),
+                            ),
+                          ],
                         ],
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      pkg.desc,
-                      style: TextStyle(
-                        fontFamily: MjFont.sans,
-                        fontSize: 11.5,
-                        height: 1.5,
-                        color: MjColors.textMuted,
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: 4),
+                      Text(
+                        pkg.desc,
+                        style: TextStyle(
+                          fontFamily: MjFont.sans,
+                          fontSize: 11.5,
+                          height: 1.5,
+                          color: MjColors.textMuted,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(width: MjGrid.s2),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  if (selected)
-                    Padding(
-                      padding: EdgeInsets.only(bottom: 3),
-                      child: Icon(
-                        Icons.check_circle_rounded,
-                        size: 15,
+                const SizedBox(width: MjGrid.s2),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    if (selected)
+                      Padding(
+                        padding: EdgeInsets.only(bottom: 3),
+                        child: Icon(
+                          Icons.check_circle_rounded,
+                          size: 15,
+                          color: MjColors.goldBright,
+                        ),
+                      ),
+                    Text(
+                      '¥${pkg.price}',
+                      style: TextStyle(
+                        fontFamily: MjFont.serif,
+                        fontSize: 20,
+                        height: 1.1,
                         color: MjColors.goldBright,
                       ),
                     ),
-                  Text(
-                    '¥${pkg.price}',
-                    style: TextStyle(
-                      fontFamily: MjFont.serif,
-                      fontSize: 20,
-                      height: 1.1,
-                      color: MjColors.goldBright,
-                    ),
-                  ),
-                  if (pkg.original != pkg.price)
-                    Text(
-                      '¥${pkg.original}',
-                      style: TextStyle(
-                        fontFamily: MjFont.sans,
-                        fontSize: 10.5,
-                        color: MjColors.textMuted,
-                        decoration: TextDecoration.lineThrough,
+                    if (pkg.original != pkg.price)
+                      Text(
+                        '¥${pkg.original}',
+                        style: TextStyle(
+                          fontFamily: MjFont.sans,
+                          fontSize: 10.5,
+                          color: MjColors.textMuted,
+                          decoration: TextDecoration.lineThrough,
+                        ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
+              ],
+            ),
+            const SizedBox(height: MjGrid.s2),
+            Text(
+              usage,
+              style: TextStyle(
+                fontFamily: MjFont.sans,
+                fontSize: 11,
+                height: 1.5,
+                color: MjColors.textMuted,
               ),
-            ],
-          ),
+            ),
+          ],
+        ),
       ),
     );
   }

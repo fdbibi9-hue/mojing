@@ -314,6 +314,7 @@ class InterpretResultCard extends StatefulWidget {
 
 class _InterpretResultCardState extends State<InterpretResultCard> {
   final TextEditingController _searchCtrl = TextEditingController();
+  final GlobalKey _cardTopKey = GlobalKey();
   final Map<int, GlobalKey> _chapterKeys = {};
   bool _tocOpen = false;
   bool _searchOpen = false;
@@ -376,6 +377,36 @@ class _InterpretResultCardState extends State<InterpretResultCard> {
       );
   }
 
+  Future<void> _copyChapter(String body) async {
+    AppScope.maybeRead(context)?.triggerHaptic();
+    await Clipboard.setData(ClipboardData(text: body));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text(
+            '已复制本章内容',
+            style: TextStyle(fontFamily: MjFont.sans, fontSize: 12.5),
+          ),
+          duration: Duration(milliseconds: 1400),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+  }
+
+  void _backToTop() {
+    AppScope.maybeRead(context)?.triggerHaptic();
+    final ctx = _cardTopKey.currentContext;
+    if (ctx == null) return;
+    Scrollable.ensureVisible(
+      ctx,
+      duration: const Duration(milliseconds: 280),
+      alignment: 0.0,
+      curve: Curves.easeOutCubic,
+    );
+  }
+
   void _jumpToChapter(int index) {
     setState(() {
       _chapterFilter = index;
@@ -406,6 +437,8 @@ class _InterpretResultCardState extends State<InterpretResultCard> {
     final fontSize = 13.5 * scale;
 
     return RepaintBoundary(
+      child: KeyedSubtree(
+      key: _cardTopKey,
       child: Container(
       key: const ValueKey('interpret-result-card'),
       decoration: BoxDecoration(
@@ -538,10 +571,38 @@ class _InterpretResultCardState extends State<InterpretResultCard> {
                     ),
                   ),
                 ),
+                if (interpretCharCount(widget.text) >= 600 ||
+                    chapters.length >= 2)
+                  TextButton(
+                    key: const ValueKey('interpret-back-to-top'),
+                    onPressed: _backToTop,
+                    style: TextButton.styleFrom(
+                      foregroundColor: MjColors.goldBright,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      minimumSize: const Size(0, 28),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      visualDensity: VisualDensity.compact,
+                      textStyle: const TextStyle(
+                        fontFamily: MjFont.sans,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w500,
+                      ),
+                      shape: StadiumBorder(
+                        side: BorderSide(
+                          color: MjColors.goldLine.withValues(alpha: 0.32),
+                        ),
+                      ),
+                    ),
+                    child: const Text('回到开头'),
+                  ),
               ],
             ),
           ),
         ],
+      ),
       ),
       ),
     );
@@ -555,18 +616,22 @@ class _InterpretResultCardState extends State<InterpretResultCard> {
       bool active = false,
       Key? key,
     }) {
-      return Tooltip(
-        message: tip,
-        child: InkWell(
-          key: key,
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(8),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-            child: Icon(
-              icon,
-              size: 16,
-              color: active ? MjColors.goldBright : MjColors.textSecondary,
+      return Semantics(
+        button: true,
+        label: tip,
+        child: Tooltip(
+          message: tip,
+          child: InkWell(
+            key: key,
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(8),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+              child: Icon(
+                icon,
+                size: 16,
+                color: active ? MjColors.goldBright : MjColors.textSecondary,
+              ),
             ),
           ),
         ),
@@ -801,10 +866,57 @@ class _InterpretResultCardState extends State<InterpretResultCard> {
           if (i != visible.first) const SizedBox(height: 12),
           KeyedSubtree(
             key: _chapterKeys.putIfAbsent(i, GlobalKey.new),
-            child: _selectable(
-              chapters[i].body,
-              style,
-              key: i == 0 ? const ValueKey('interpret-selectable-text') : null,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        chapters[i].title,
+                        style: TextStyle(
+                          fontFamily: MjFont.serif,
+                          fontSize: fontSize,
+                          color: MjColors.goldBright,
+                        ),
+                      ),
+                    ),
+                    TextButton(
+                      key: ValueKey('interpret-copy-chapter-$i'),
+                      onPressed: () => _copyChapter(chapters[i].body),
+                      style: TextButton.styleFrom(
+                        foregroundColor: MjColors.goldBright,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        minimumSize: const Size(0, 28),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        visualDensity: VisualDensity.compact,
+                        textStyle: const TextStyle(
+                          fontFamily: MjFont.sans,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w500,
+                        ),
+                        shape: StadiumBorder(
+                          side: BorderSide(
+                            color: MjColors.goldLine.withValues(alpha: 0.32),
+                          ),
+                        ),
+                      ),
+                      child: const Text('复制本章'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                _selectable(
+                  chapters[i].body,
+                  style,
+                  key: i == 0
+                      ? const ValueKey('interpret-selectable-text')
+                      : null,
+                ),
+              ],
             ),
           ),
         ],

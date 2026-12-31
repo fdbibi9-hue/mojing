@@ -25,8 +25,8 @@ bool _isBlueDominant(Color c) {
 
 void main() {
   test('版本号升级为 2.5.0 (2000040) 且同心圆角与性能上限符合规范', () {
-    expect(kAppVersion, '2.6.4');
-    expect(kAppBuildNumber, 2000048);
+    expect(kAppVersion, '2.7.0');
+    expect(kAppBuildNumber, 2000049);
     expect(MjRadius.outer, 24);
     expect(MjRadius.inner, 16);
     expect(MjRadius.gap, 8);
@@ -68,7 +68,7 @@ void main() {
     }
   });
 
-  testWidgets('音乐页清晰呈现 1000 积分搜索提醒与默认背景曲且无下载按钮', (tester) async {
+  testWidgets('音乐页清晰呈现积分搜索提醒与默认背景曲且无下载按钮', (tester) async {
     SharedPreferences.setMockInitialValues({});
     MjColors.apply(MjThemeStyle.ink);
     tester.view.physicalSize = const Size(1080, 2400);
@@ -87,7 +87,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(MjReminderBanner), findsOneWidget);
-    expect(find.textContaining('1000 积分'), findsOneWidget);
+    expect(find.textContaining('仅支持在线试听'), findsOneWidget);
     expect(find.textContaining('下载'), findsNothing);
     expect(tester.widgetList(find.byType(BackdropFilter)).length, lessThanOrEqualTo(MjPerf.maxGlassPerPage));
   });

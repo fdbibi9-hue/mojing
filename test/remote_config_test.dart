@@ -28,7 +28,7 @@ void main() {
         expect(c.support.qq, kSupportQq);
         expect(c.support.qqGroup, kSupportQqGroup);
         expect(c.support.website, kOfficialSite);
-        expect(c.musicSearchPoints, 1000);
+        expect(c.musicSearchPoints, 300);
         expect(c.defaultTrackName, '空山•野马');
         expect(c.feature('musicSearch'), isTrue);
       }
@@ -105,7 +105,7 @@ void main() {
       expect(c.changelog, same(kChangelog));
       expect(c.support.email, kSupportEmail);
       expect(c.support.qq, '123');
-      expect(c.musicSearchPoints, 1000);
+      expect(c.musicSearchPoints, 300);
       expect(c.defaultTrackName, '空山•野马');
       expect(c.announcements, isEmpty);
     });

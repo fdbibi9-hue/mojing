@@ -348,7 +348,7 @@ void main() {
     expect(find.textContaining('当前模式：'), findsNothing);
   });
 
-  testWidgets('音乐页展示默认背景曲且搜索仍扣 1000 积分、无下载', (tester) async {
+  testWidgets('音乐页展示默认背景曲且展示积分试听提醒、无下载', (tester) async {
     tester.view.physicalSize = const Size(390 * 3, 844 * 3);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
@@ -364,7 +364,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('空山•野马'), findsOneWidget);
-    expect(find.text('每次搜索消耗 1000 积分 · 仅支持在线试听'), findsOneWidget);
+    expect(find.text('搜索会消耗少量积分，具体以页面显示为准 · 仅支持在线试听'), findsOneWidget);
     expect(find.textContaining('下载'), findsNothing);
     expect(find.byIcon(Icons.download), findsNothing);
   });
