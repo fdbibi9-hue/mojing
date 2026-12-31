@@ -23,8 +23,8 @@ void main() {
       ],
     );
     final b = blocksOf(r);
-    expect(b.length, 1);
     expect(b.first, isA<KvBlock>());
+    expect(b.whereType<KvBlock>().length, 1);
     final kv = b.first as KvBlock;
     expect(kv.title, '卦象');
     expect(kv.items.map((e) => e.$1).toList(), ['本卦', '互卦']);

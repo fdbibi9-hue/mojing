@@ -11,6 +11,7 @@ import '../data/catalog.dart';
 import '../design/tokens.dart';
 import '../state/stores.dart';
 import '../widgets/page_shell.dart';
+import '../widgets/states.dart';
 import '../widgets/surface.dart';
 import 'buqua_page.dart';
 import 'dataset_page.dart';
@@ -561,16 +562,20 @@ class _CatalogPageState extends State<CatalogPage> {
 
           // ── 条目列表 ──
           if (list.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: MjGrid.s4),
-              child: Text(
-                _query.isEmpty ? '当前筛选下没有术数。' : '没有找到匹配「$_query」的术数。',
-                style: TextStyle(
-                  fontFamily: MjFont.sans,
-                  fontSize: 12.5,
-                  color: MjColors.textMuted,
-                ),
-              ),
+            MjEmptyState(
+              title: '没有匹配的术数',
+              message: _query.isEmpty
+                  ? '当前筛选下没有术数。可以换个分类，或清空筛选再看看。'
+                  : '没有找到与「$_query」相关的术数。可以换个词，或清空筛选再看看。',
+              actionLabel: '清空筛选',
+              onAction: () {
+                _search.clear();
+                setState(() {
+                  _query = '';
+                  _liveOnly = false;
+                  _pillar = null;
+                });
+              },
             )
           else
             GridView.builder(
@@ -599,7 +604,7 @@ class _CatalogPageState extends State<CatalogPage> {
 
           const SizedBox(height: MjGrid.s4),
           Text(
-            '标注「仅研习」的几门依赖家传条文库（铁板、邵子神数一类），条文未收录，'
+            '标注「仅研习」的几门依赖家传条文库（邵子神数一类），条文未收录，'
             '不硬凑结果。其余全部可排盘，结果由本地引擎算出，不靠网络。'
             '所有内容仅供传统文化研究与娱乐参考。',
             style: TextStyle(
@@ -673,9 +678,7 @@ class _CatGridCard extends StatelessWidget {
             color: MjColors.inkCard,
             borderRadius: BorderRadius.circular(MjRadius.inner),
             border: Border.all(
-              color: item.status == MjSystemStatus.live
-                  ? MjColors.goldLine.withValues(alpha: 0.28)
-                  : MjColors.goldLine.withValues(alpha: 0.14),
+              color: MjColors.goldLine.withValues(alpha: 0.18),
             ),
           ),
           child: Column(
@@ -719,6 +722,8 @@ class _CatGridCard extends StatelessWidget {
                 style: TextStyle(
                   fontFamily: MjFont.serif,
                   fontSize: 15,
+                  height: MjFont.lineTitle,
+                  fontWeight: FontWeight.w500,
                   color: MjColors.textPrimary,
                 ),
               ),
@@ -730,30 +735,11 @@ class _CatGridCard extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontFamily: MjFont.sans,
-                    fontSize: 11.5,
-                    height: 1.5,
-                    color: MjColors.textMuted,
+                    fontSize: 12,
+                    height: MjFont.lineBody,
+                    color: MjColors.textSecondary,
                   ),
                 ),
-              ),
-              Row(
-                children: [
-                  Text(
-                    '${pillarName(item.pillar)} · ${item.group}',
-                    style: TextStyle(
-                      fontFamily: MjFont.sans,
-                      fontSize: 10,
-                      color: MjColors.goldLine,
-                    ),
-                  ),
-                  const Spacer(),
-                  if (item.status == MjSystemStatus.live)
-                    Icon(
-                      Icons.arrow_forward_rounded,
-                      size: 13,
-                      color: MjColors.goldBright,
-                    ),
-                ],
               ),
             ],
           ),
@@ -832,39 +818,26 @@ class _CatRow extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.baseline,
-                      textBaseline: TextBaseline.alphabetic,
-                      children: [
-                        Text(
-                          item.name,
-                          style: TextStyle(
-                            fontFamily: MjFont.serif,
-                            fontSize: 15,
-                            color: MjColors.textPrimary,
-                          ),
-                        ),
-                        const SizedBox(width: MjGrid.s2),
-                        Text(
-                          item.group,
-                          style: TextStyle(
-                            fontFamily: MjFont.sans,
-                            fontSize: 10,
-                            color: MjColors.textMuted,
-                          ),
-                        ),
-                      ],
+                    Text(
+                      item.name,
+                      style: TextStyle(
+                        fontFamily: MjFont.serif,
+                        fontSize: 15,
+                        height: MjFont.lineTitle,
+                        fontWeight: FontWeight.w500,
+                        color: MjColors.textPrimary,
+                      ),
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: 4),
                     Text(
                       item.desc,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontFamily: MjFont.sans,
-                        fontSize: 11.5,
-                        height: 1.5,
-                        color: MjColors.textMuted,
+                        fontSize: 12.5,
+                        height: MjFont.lineBody,
+                        color: MjColors.textSecondary,
                       ),
                     ),
                   ],

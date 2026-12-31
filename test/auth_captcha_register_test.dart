@@ -55,8 +55,8 @@ void main() {
 
   group('版本一致性 2.5.0', () {
     test('kAppVersion / kAppBuildNumber 已递增且 changelog 顶部同步', () {
-      expect(kAppVersion, '2.7.1');
-      expect(kAppBuildNumber, 2000050);
+      expect(kAppVersion, '2.7.2');
+      expect(kAppBuildNumber, 2000051);
       expect(kChangelog.first.version, kAppVersion);
     });
 

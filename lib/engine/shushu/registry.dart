@@ -321,8 +321,6 @@ const List<ShushuDef> kPlayable = [
     category: '相',
     input: ShushuInput.image,
     brief: '三停五官、五岳四渎、十二宫；气色骨相痣相',
-    aiOnly: true,
-    needsNetwork: true,
     serverMethod: 'xiangtu',
   ),
   ShushuDef(
@@ -331,8 +329,14 @@ const List<ShushuDef> kPlayable = [
     category: '相',
     input: ShushuInput.image,
     brief: '三大主线、掌丘、掌型、指纹与掌色',
-    aiOnly: true,
-    needsNetwork: true,
+    serverMethod: 'xiangtu',
+  ),
+  ShushuDef(
+    id: 'face',
+    name: '面相手相',
+    category: '相',
+    input: ShushuInput.text,
+    brief: '三停五岳 / 掌型三主线结构化盘，可另传照片',
     serverMethod: 'xiangtu',
   ),
   ShushuDef(
@@ -340,9 +344,7 @@ const List<ShushuDef> kPlayable = [
     name: '测字拆字',
     category: '卜',
     input: ShushuInput.text,
-    brief: '以字形体势、偏旁、笔画与外应取象',
-    aiOnly: true,
-    needsNetwork: true,
+    brief: '笔画五行、梅花起卦与增减离合四法',
   ),
   ShushuDef(
     id: 'mengzhan',
@@ -350,17 +352,90 @@ const List<ShushuDef> kPlayable = [
     category: '卜',
     input: ShushuInput.text,
     brief: '周公解梦、敦煌梦书与梦林玄解的意象分类',
-    aiOnly: true,
-    needsNetwork: true,
+  ),
+  ShushuDef(
+    id: 'jiemeng',
+    name: '周公解梦',
+    category: '卜',
+    input: ShushuInput.text,
+    brief: '梦象五行分类与时辰梅花小象',
   ),
   ShushuDef(
     id: 'kabbalah',
     name: '卡巴拉本命',
     category: '命',
     input: ShushuInput.text,
-    brief: '生命之树源质、路径与希伯来字母对应',
-    aiOnly: true,
-    needsNetwork: true,
+    brief: '生命之树十质点、三柱与二十二路径',
+  ),
+  ShushuDef(
+    id: 'geomancy',
+    name: '西方地占术',
+    category: '卜',
+    input: ShushuInput.text,
+    brief: '十六卦点阵盾牌：母女侄证人裁决',
+  ),
+  ShushuDef(
+    id: 'human_design',
+    name: '人类图',
+    category: '命',
+    input: ShushuInput.birth,
+    brief: '64 闸门、通道、九中心与五大类型',
+  ),
+  ShushuDef(
+    id: 'ogham',
+    name: '凯尔特欧甘',
+    category: '卜',
+    input: ShushuInput.text,
+    brief: '二十枝树文，单枝或三枝抽签',
+  ),
+  ShushuDef(
+    id: 'mayan_tzolkin',
+    name: '玛雅卓尔金历',
+    category: '命',
+    input: ShushuInput.birth,
+    brief: 'GMT 584283 经典 260 天卓尔金历',
+  ),
+  ShushuDef(
+    id: 'angel_numbers',
+    name: '天使数字',
+    category: '杂',
+    input: ShushuInput.number,
+    brief: '重复、镜像、递增与数根归约',
+  ),
+  ShushuDef(
+    id: 'iching_west',
+    name: '易经西传',
+    category: '卜',
+    input: ShushuInput.text,
+    brief: '三硬币起卦，荣格共时性读法',
+  ),
+  ShushuDef(
+    id: 'pendulum',
+    name: '灵摆占卜',
+    category: '卜',
+    input: ShushuInput.text,
+    brief: '四类摆向：肯定、暂缓、观察、换问',
+  ),
+  ShushuDef(
+    id: 'crystal_healing',
+    name: '水晶与脉轮',
+    category: '相',
+    input: ShushuInput.text,
+    brief: '七脉轮定位、水晶与呼吸建议',
+  ),
+  ShushuDef(
+    id: 'tasseography',
+    name: '茶叶咖啡渣',
+    category: '卜',
+    input: ShushuInput.text,
+    brief: '三十六符号与杯中三区',
+  ),
+  ShushuDef(
+    id: 'tieban',
+    name: '铁板神数',
+    category: '命',
+    input: ShushuInput.birth,
+    brief: '太玄数、先天后天八卦与考刻框架',
   ),
   ShushuDef(
     id: 'west-palm',
@@ -467,7 +542,6 @@ const List<(String, String)> kStudyOnly = [
   ('焦氏易林', '四千零九十六卦变占'),
   ('太玄经', '扬雄三进制拟易'),
   ('元包经', '卫元嵩拟易'),
-  ('铁板神数', '条文推命，重考刻'),
   ('邵子神数', '邵雍一系推命'),
   ('南极神数', '神数类'),
   ('北极神数', '神数类'),
@@ -507,10 +581,24 @@ const List<(String, String)> kStudyOnly = [
 /// 全部体系数量（47 术数入口 + 40 研习体系 + 3 主盘 = 90，用于目录页计数）
 int get totalSystems => kPlayable.length + kStudyOnly.length + 3; // + 紫微/八字/吠陀
 
-/// 按 id 取定义
+/// 知识库 / 热更目录里的别名 → 本地术数 id。
+const Map<String, String> kShushuAliases = {
+  'zeji': 'huangli',
+  'xingming': 'name',
+  'runes': 'rune',
+  'astro_dice': 'dice',
+  'jiemeng': 'jiemeng',
+  'dream': 'dream',
+  'face': 'face',
+  'mianxiang': 'mianxiang',
+  'shouxiang': 'shouxiang',
+};
+
+/// 按 id 取定义（含别名）。
 ShushuDef? shushuById(String id) {
+  final resolved = kShushuAliases[id] ?? id;
   for (final d in kPlayable) {
-    if (d.id == id) return d;
+    if (d.id == resolved || d.id == id) return d;
   }
   return null;
 }

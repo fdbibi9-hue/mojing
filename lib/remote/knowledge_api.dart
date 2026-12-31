@@ -111,7 +111,7 @@ const List<DatasetMeta> kDatasetSets = [
     desc: '弗雷、海姆达尔、提尔三组共 24 枚古弗萨克符文正逆位含义，及单符文/诺伦三阵/五符文十字阵。',
     tags: ['西玄 · 卜', '24 符文', '北欧传统'],
     chunkCount: 4,
-    route: '/runes',
+    route: '/rune',
     routeLabel: '去抽卢恩',
   ),
   DatasetMeta(
@@ -137,7 +137,7 @@ const List<DatasetMeta> kDatasetSets = [
     desc: '12 行星与南北交 × 12 星座 × 12 宫位三维组合速断法则、尊贵加权与高频问事范例。',
     tags: ['西玄 · 卜', '三维速断', '问事范例'],
     chunkCount: 3,
-    route: '/astro_dice',
+    route: '/dice',
     routeLabel: '去掷占星骰',
   ),
 
@@ -217,7 +217,7 @@ const List<DatasetMeta> kDatasetSets = [
     desc: '十二建除、黄黑道十二神、大事择吉要诀与流年犯太岁平和调适指南。',
     tags: ['东玄 · 历', '建除黄道', '太岁调适'],
     chunkCount: 6,
-    route: '/almanac',
+    route: '/huangli',
     routeLabel: '去看黄历',
   ),
   DatasetMeta(
@@ -243,7 +243,7 @@ const List<DatasetMeta> kDatasetSets = [
     desc: '面相十二宫与手相主线图解，配合图像解读使用。',
     tags: ['东玄 · 相', '面相', '手相'],
     chunkCount: 120,
-    route: '/xiangshu',
+    route: '/face',
     routeLabel: '去看相理',
   ),
 ];

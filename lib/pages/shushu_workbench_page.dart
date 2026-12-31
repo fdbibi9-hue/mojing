@@ -27,12 +27,15 @@ import '../engine/lunar_bridge.dart';
 import '../engine/shushu/astro_arts.dart';
 import '../engine/shushu/calendar_arts.dart';
 import '../engine/shushu/cards.dart';
+import '../engine/shushu/eastern_extended.dart';
 import '../engine/shushu/folk_arts.dart';
 import '../engine/shushu/hexagram.dart';
 import '../engine/shushu/misc_arts.dart';
 import '../engine/shushu/models.dart';
 import '../engine/shushu/qimen.dart';
 import '../engine/shushu/registry.dart';
+import '../engine/shushu/western_extended.dart';
+import '../engine/shushu/western_lifestyle.dart';
 import '../engine/types.dart';
 import '../remote/ai_api.dart';
 import '../remote/auth_api.dart' show MjRewards;
@@ -123,6 +126,7 @@ class _ShushuWorkbenchPageState extends State<ShushuWorkbenchPage> {
   // 手相 / 面相：照片（data URL）与类型
   String? _xiangImage;
   String _xiangKind = 'face';
+  BirthInfo? _baZhaiBirth;
 
   @override
   void initState() {
@@ -561,6 +565,9 @@ class _ShushuWorkbenchPageState extends State<ShushuWorkbenchPage> {
   }
 
   Widget _buildInput() {
+    if (def.id == 'mianxiang' || def.id == 'shouxiang' || def.id == 'face') {
+      return _buildFaceInput();
+    }
     if (def.aiOnly) return _buildAiOnlyInput();
 
     switch (def.input) {
@@ -578,15 +585,16 @@ class _ShushuWorkbenchPageState extends State<ShushuWorkbenchPage> {
           onSubmit: _runBirth,
         );
       case ShushuInput.house:
+        if (def.id == 'bazhai') return _buildBaZhaiInput();
         return HousePicker(
           onSubmit: (picked) => _run(
             () => xuanKongResult(
               buildXuanKong(
-                yun: 9,
+                yun: picked.yun,
                 sittingMountain: picked.sitting,
                 facingMountain: picked.facing,
               ),
-              houseLabel: '坐${picked.sitting}向${picked.facing}',
+              houseLabel: '坐${picked.sitting}向${picked.facing} · ${picked.yun}运',
             ),
           ),
         );
@@ -782,6 +790,28 @@ class _ShushuWorkbenchPageState extends State<ShushuWorkbenchPage> {
       );
     }
 
+    if (def.id == 'angel_numbers') {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _TextLine(
+            label: '反复看到的数字',
+            controller: _texts['question']!,
+            hint: '如 111、222、444、1111、1234、717，1–8 位',
+            digits: true,
+          ),
+          const SizedBox(height: MjGrid.s6),
+          MjPillButton(
+            label: '看这个数字',
+            expand: true,
+            onPressed: () => _run(
+              () => angelNumbers(raw: _texts['question']!.text.trim()),
+            ),
+          ),
+        ],
+      );
+    }
+
     if (def.id == 'lingqian') {
       return NumberPad(
         count: 1,
@@ -898,6 +928,49 @@ class _ShushuWorkbenchPageState extends State<ShushuWorkbenchPage> {
             date: DateTime(birth.year, birth.month, birth.day),
             label: '${birth.year}-${birth.month.toString().padLeft(2, '0')}-'
                 '${birth.day.toString().padLeft(2, '0')}',
+          );
+        case 'kabbalah':
+          return kabbalahTree(
+            birth: DateTime(birth.year, birth.month, birth.day),
+            name: birth.name,
+            question: _texts['question']?.text.trim(),
+          );
+        case 'human_design':
+          final o = birth.origInput;
+          final local = DateTime(
+            o?.year ?? birth.year,
+            o?.month ?? birth.month,
+            o?.day ?? birth.day,
+            o?.clockHour ?? (birth.hour == 0 ? 0 : birth.hour * 2),
+            o?.clockMinute ?? 0,
+          );
+          return humanDesignFromBirth(
+            birthLocal: local,
+            longitude: birth.longitude ?? 104.07,
+            label: _birthLabel(birth),
+          );
+        case 'mayan_tzolkin':
+          return mayanTzolkin(
+            date: DateTime(birth.year, birth.month, birth.day),
+            label: '${birth.year}-${birth.month.toString().padLeft(2, '0')}-'
+                '${birth.day.toString().padLeft(2, '0')}',
+          );
+        case 'tieban':
+          final o = birth.origInput;
+          return tieBanShenShu(
+            yearStem: snap.baziYearStem,
+            yearBranch: snap.baziYearBranch,
+            monthStem: snap.baziMonthStem,
+            monthBranch: snap.baziMonthBranch,
+            dayStem: snap.dayStemIndex,
+            dayBranch: snap.dayBranchIndex,
+            hourStem: snap.hourStemIndex,
+            hourBranch: birth.hour,
+            male: birth.gender != 'female',
+            birthLabel: _birthLabel(birth),
+            clockHour: o?.clockHour ?? (birth.hour == 0 ? 0 : birth.hour * 2),
+            clockMinute: o?.clockMinute ?? 0,
+            hasClock: o != null,
           );
         default:
           // 兜底：给出八字，总比空白强
@@ -1210,7 +1283,194 @@ class _ShushuWorkbenchPageState extends State<ShushuWorkbenchPage> {
       return _buildMbtiInput();
     }
 
+    if (def.id == 'kabbalah') {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _TextLine(
+            label: '所问（可留空）',
+            controller: _texts['question']!,
+            hint: '可写姓名或想问的方向',
+            maxLines: 2,
+          ),
+          BirthForm(
+            submitLabel: '排出生命之树',
+            initial: widget.initialBirth ?? AppScope.read(context).lastBirth,
+            onSubmit: _runBirth,
+          ),
+        ],
+      );
+    }
+
+    if (def.id == 'geomancy') {
+      return _questionThenCast(
+        hint: '写下所问之事，点起卦生成十五宫盾牌',
+        label: '点阵起卦',
+        onCast: () => geomancyCast(
+          seed: DateTime.now().microsecondsSinceEpoch,
+          question: _texts['question']!.text.trim(),
+        ),
+      );
+    }
+
+    if (def.id == 'ogham') {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _TextLine(
+            label: '所问之事',
+            controller: _texts['question']!,
+            hint: '可留空。写下具体问题再抽枝。',
+            maxLines: 2,
+          ),
+          const SizedBox(height: MjGrid.s4),
+          MjPillButton(
+            label: '抽一枝启示',
+            expand: true,
+            onPressed: () => _run(
+              () => oghamCast(
+                count: 1,
+                seed: DateTime.now().microsecondsSinceEpoch,
+                question: _texts['question']!.text.trim(),
+              ),
+            ),
+          ),
+          const SizedBox(height: MjGrid.s3),
+          MjPillButton(
+            label: '抽三枝（现状 / 阻碍 / 指引）',
+            expand: true,
+            filled: false,
+            onPressed: () => _run(
+              () => oghamCast(
+                count: 3,
+                seed: DateTime.now().microsecondsSinceEpoch,
+                question: _texts['question']!.text.trim(),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+
+    if (def.id == 'iching_west') {
+      return _questionThenCast(
+        hint: '写下所问。将模拟三枚硬币掷六次（正面 3、反面 2）。',
+        label: '投币起卦',
+        onCast: () => ichingWestCast(
+          seed: DateTime.now().microsecondsSinceEpoch,
+          question: _texts['question']!.text.trim(),
+        ),
+      );
+    }
+
+    if (def.id == 'pendulum') {
+      return _questionThenCast(
+        hint: '请写一句能用「是 / 否」回答的问题',
+        label: '静心校准 · 起摆',
+        onCast: () => pendulumCast(
+          question: _texts['question']!.text.trim(),
+          seed: DateTime.now().microsecondsSinceEpoch,
+        ),
+      );
+    }
+
+    if (def.id == 'crystal_healing') {
+      return _questionThenCast(
+        hint: '如：焦虑失眠、工作压力、情感疗愈、行动力不足、表达卡顿',
+        label: '看脉轮与水晶',
+        labelField: '最想调理的主题',
+        onCast: () => crystalHealing(theme: _texts['question']!.text.trim()),
+      );
+    }
+
+    if (def.id == 'tasseography') {
+      return _questionThenCast(
+        hint: '写下杯中看到的形状，如山、桥、鸟、钥匙、船、月亮、树；可留空按三区引导',
+        label: '看杯中意象',
+        labelField: '杯中形状 / 关键词',
+        onCast: () => tasseography(
+          description: _texts['question']!.text.trim(),
+          seed: DateTime.now().microsecondsSinceEpoch,
+        ),
+      );
+    }
+
+    if (def.id == 'cezi') {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _TextLine(
+            label: '要测的字',
+            controller: _texts['name']!,
+            hint: '只填一个汉字',
+          ),
+          _TextLine(
+            label: '所问之事',
+            controller: _texts['question']!,
+            hint: '这件事越具体越好',
+            maxLines: 2,
+          ),
+          const SizedBox(height: MjGrid.s6),
+          MjPillButton(
+            label: '拆字起卦',
+            expand: true,
+            onPressed: () {
+              final now = DateTime.now();
+              _run(
+                () => ceziCast(
+                  character: _texts['name']!.text.trim(),
+                  question: _texts['question']!.text.trim(),
+                  hourBranch: _hourOf(now),
+                ),
+              );
+            },
+          ),
+        ],
+      );
+    }
+
+    if (def.id == 'jiemeng' || def.id == 'mengzhan') {
+      return _questionThenCast(
+        hint: '如飞翔、掉牙、水、蛇、考试、亲人、迷路……尽量写下最记得的画面',
+        label: '解这场梦',
+        labelField: '梦境内容或关键词',
+        onCast: () {
+          final now = DateTime.now();
+          return jiemengCast(
+            dream: _texts['question']!.text.trim(),
+            hourBranch: _hourOf(now),
+            at: now,
+          );
+        },
+      );
+    }
+
     return _buildAiOnlyInput();
+  }
+
+  Widget _questionThenCast({
+    required String hint,
+    required String label,
+    required ShushuResult Function() onCast,
+    String labelField = '所问之事',
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _TextLine(
+          label: labelField,
+          controller: _texts['question']!,
+          hint: hint,
+          maxLines: 4,
+        ),
+        const SizedBox(height: MjGrid.s6),
+        MjPillButton(
+          label: label,
+          expand: true,
+          onPressed: () => _run(onCast),
+        ),
+      ],
+    );
   }
 
   // ---- MBTI：两套题库逐题作答 ----
@@ -1427,6 +1687,169 @@ class _ShushuWorkbenchPageState extends State<ShushuWorkbenchPage> {
                   });
                 },
         ),
+      ],
+    );
+  }
+
+  Widget _buildBaZhaiInput() {
+    final last = _baZhaiBirth ?? widget.initialBirth ?? AppScope.read(context).lastBirth;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          '八宅先用出生年与性别算出命卦（东四命 / 西四命），再选房屋坐向。',
+          style: TextStyle(
+            fontFamily: MjFont.sans,
+            fontSize: 13,
+            height: 1.7,
+            color: MjColors.textSecondary,
+          ),
+        ),
+        const SizedBox(height: MjGrid.s3),
+        BirthForm(
+          submitLabel: last == null ? '记下出生信息' : '更新出生信息',
+          showName: false,
+          initial: last,
+          onSubmit: (b) => setState(() => _baZhaiBirth = b),
+        ),
+        const SizedBox(height: MjGrid.s4),
+        HousePicker(
+          onSubmit: (picked) {
+            final b = _baZhaiBirth ?? last;
+            if (b == null) {
+              setState(() => _error = '请先填写出生年与性别，再选坐向。');
+              return;
+            }
+            _run(
+              input: {
+                'method': 'bazhai',
+                'year': b.year,
+                'gender': b.gender,
+                'sitting': picked.sitting,
+              },
+              () => baZhaiResult(
+                birthYear: b.year,
+                gender: b.gender,
+                houseSitting: mountainToBaGua(picked.sitting),
+              ),
+            );
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _buildFaceInput() {
+    final isPalm = def.id == 'shouxiang';
+    final note = methodNoteOf(def.id);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        MjNotice(
+          text: isPalm
+              ? '可写下掌型、三主线等特征生成本地格局盘；照片可选，仅在你点 AI 解读时上传，不存档。'
+              : '可写下三停五官等特征生成本地格局盘；照片可选，仅在你点 AI 解读时上传，不存档。',
+          tone: MjNoticeTone.info,
+        ),
+        const SizedBox(height: MjGrid.s4),
+        if (def.id == 'face') ...[
+          Text(
+            '看相类型',
+            style: TextStyle(
+              fontFamily: MjFont.sans,
+              fontSize: MjFont.tiny,
+              letterSpacing: 1.5,
+              color: MjColors.textMuted,
+            ),
+          ),
+          const SizedBox(height: MjGrid.s2),
+          Row(
+            children: [
+              for (final k in const [('face', '面相'), ('hand', '手相')])
+                Padding(
+                  padding: const EdgeInsets.only(right: MjGrid.s2),
+                  child: GestureDetector(
+                    onTap: () => setState(() => _xiangKind = k.$1),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: MjGrid.s3,
+                        vertical: MjGrid.s2,
+                      ),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(MjRadius.pill),
+                        color: _xiangKind == k.$1
+                            ? MjColors.goldBright
+                            : Colors.transparent,
+                        border: Border.all(
+                          color: MjColors.goldLine.withValues(alpha: 0.35),
+                        ),
+                      ),
+                      child: Text(
+                        k.$2,
+                        style: TextStyle(
+                          fontFamily: MjFont.sans,
+                          fontSize: MjFont.caption,
+                          color: _xiangKind == k.$1
+                              ? MjColors.textOnGold
+                              : MjColors.textSecondary,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: MjGrid.s4),
+        ],
+        _TextLine(
+          label: isPalm ? '手相特征' : '面相 / 手相特征',
+          controller: _texts['question']!,
+          hint: isPalm
+              ? '如：掌厚指长、生命线深长、智慧线清'
+              : '如：额头宽广、眉眼清秀、鼻梁挺直；或掌厚指长',
+          maxLines: 4,
+        ),
+        const SizedBox(height: MjGrid.s3),
+        MjPillButton(
+          label: '生成格局盘',
+          expand: true,
+          onPressed: () {
+            final kind = def.id == 'shouxiang'
+                ? 'palm'
+                : def.id == 'face'
+                    ? (_xiangKind == 'hand' ? 'palm' : 'face')
+                    : 'face';
+            _run(
+              () => faceChart(
+                description: _texts['question']!.text.trim(),
+                kind: kind,
+              ),
+            );
+          },
+        ),
+        const SizedBox(height: MjGrid.s4),
+        MjPillButton(
+          label: _xiangImage == null ? '可选：选择照片（给 AI 细看）' : '重新选择照片',
+          expand: true,
+          filled: false,
+          onPressed: _pickPhoto,
+        ),
+        if (_xiangImage != null) ...[
+          const SizedBox(height: MjGrid.s3),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: Image.memory(
+              base64Decode(_xiangImage!.split(',').last),
+              height: 180,
+              width: double.infinity,
+              fit: BoxFit.cover,
+            ),
+          ),
+        ],
+        if (note != null) ...[
+          const SizedBox(height: MjGrid.s4),
+          MjDisclaimer(note.detail),
+        ],
       ],
     );
   }
@@ -2218,13 +2641,13 @@ String? _datasetIdForMethod(String id) => switch (id) {
       'lenormand' => 'lenormand',
       'astrology' => 'western_astro',
       'rune' || 'runes' => 'runes',
-      'numerology' => 'numerology',
+      'numerology' || 'kabbalah' => 'numerology',
       'dice' || 'astro_dice' => 'astro_dice',
       'qimen' => 'qimen',
       'liuyao' => 'liuyao',
       'meihua' => 'meihua',
-      'huangli' => 'zeji',
+      'huangli' || 'zeji' => 'zeji',
       'huangji' => 'huangji',
-      'xiangshu' || 'xiangtu' => 'face',
+      'xiangshu' || 'xiangtu' || 'face' || 'mianxiang' || 'shouxiang' => 'face',
       _ => null,
     };

@@ -78,9 +78,97 @@ class _MjLoadingState extends State<MjLoading>
   }
 }
 
-/// 错误态：永远给出可执行动作，不甩一段堆栈。
-class MjErrorView extends StatelessWidget {
-  const MjErrorView({
+/// 空状态：圆角 24、充裕留白、极简暖金细线徽章 + 衬线标题 + 白话说明 + 可选胶囊行动。
+///
+/// 与 [MjLoading]、[MjErrorBox] 共同构成全应用加载 / 空 / 报错三态。
+class MjEmptyState extends StatelessWidget {
+  const MjEmptyState({
+    super.key,
+    required this.title,
+    this.message,
+    this.icon = Icons.auto_stories_outlined,
+    this.actionLabel,
+    this.onAction,
+  });
+
+  final String title;
+  final String? message;
+  final IconData icon;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: MjGrid.s6,
+          vertical: MjGrid.s10,
+        ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 360),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 56,
+                height: 56,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(MjRadius.outer),
+                  color: MjColors.surfaceSubtle,
+                  border: Border.all(
+                    color: MjColors.goldLine.withValues(alpha: 0.18),
+                    width: 1,
+                  ),
+                ),
+                child: Icon(icon, size: 22, color: MjColors.goldLine),
+              ),
+              const SizedBox(height: MjGrid.s5),
+              Text(
+                title,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontFamily: MjFont.serif,
+                  fontSize: 20,
+                  height: MjFont.lineSection,
+                  letterSpacing: 0.8,
+                  fontWeight: FontWeight.w500,
+                  color: MjColors.textPrimary,
+                ),
+              ),
+              if (message != null && message!.trim().isNotEmpty) ...[
+                const SizedBox(height: MjGrid.s3),
+                Text(
+                  message!,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontFamily: MjFont.sans,
+                    fontSize: MjFont.caption,
+                    height: MjFont.lineBody,
+                    color: MjColors.textMuted,
+                  ),
+                ),
+              ],
+              if (actionLabel != null && onAction != null) ...[
+                const SizedBox(height: MjGrid.s6),
+                MjPillButton(
+                  label: actionLabel!,
+                  onPressed: onAction,
+                  filled: false,
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 报错态：白话温和、无刺眼红框，带胶囊形「重试」按钮。
+class MjErrorBox extends StatelessWidget {
+  const MjErrorBox({
     super.key,
     required this.message,
     this.detail,
@@ -97,57 +185,110 @@ class MjErrorView extends StatelessWidget {
   Widget build(BuildContext context) {
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(MjGrid.s6),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.error_outline,
-              size: 28,
-              color: MjColors.error,
+        padding: const EdgeInsets.symmetric(
+          horizontal: MjGrid.s4,
+          vertical: MjGrid.s8,
+        ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 400),
+          child: MjPaperCard(
+            padding: const EdgeInsets.fromLTRB(
+              MjGrid.s6,
+              MjGrid.s6,
+              MjGrid.s6,
+              MjGrid.s5,
             ),
-            const SizedBox(height: MjGrid.s4),
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontFamily: MjFont.sans,
-                fontSize: MjFont.body,
-                height: MjFont.lineBody,
-                color: MjColors.textPrimary,
-              ),
-            ),
-            if (detail != null && detail!.isNotEmpty) ...[
-              const SizedBox(height: MjGrid.s3),
-              Text(
-                detail!,
-                textAlign: TextAlign.center,
-                maxLines: 4,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontFamily: MjFont.sans,
-                  fontSize: MjFont.tiny,
-                  height: 1.6,
-                  color: MjColors.textMuted,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 48,
+                  height: 48,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(MjRadius.outer),
+                    color: MjColors.error.withValues(alpha: 0.08),
+                    border: Border.all(
+                      color: MjColors.goldLine.withValues(alpha: 0.18),
+                      width: 1,
+                    ),
+                  ),
+                  child: Icon(
+                    Icons.info_outline_rounded,
+                    size: 22,
+                    color: MjColors.amber,
+                  ),
                 ),
-              ),
-            ],
-            if (onRetry != null) ...[
-              const SizedBox(height: MjGrid.s6),
-              MjPillButton(
-                label: retryLabel,
-                onPressed: onRetry,
-                filled: false,
-              ),
-            ],
-          ],
+                const SizedBox(height: MjGrid.s4),
+                Text(
+                  message,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontFamily: MjFont.serif,
+                    fontSize: 18,
+                    height: MjFont.lineSection,
+                    letterSpacing: 0.4,
+                    fontWeight: FontWeight.w500,
+                    color: MjColors.textPrimary,
+                  ),
+                ),
+                if (detail != null && detail!.trim().isNotEmpty) ...[
+                  const SizedBox(height: MjGrid.s3),
+                  Text(
+                    detail!,
+                    textAlign: TextAlign.center,
+                    maxLines: 4,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: MjFont.sans,
+                      fontSize: MjFont.caption,
+                      height: MjFont.lineBody,
+                      color: MjColors.textMuted,
+                    ),
+                  ),
+                ],
+                if (onRetry != null) ...[
+                  const SizedBox(height: MjGrid.s5),
+                  MjPillButton(
+                    label: retryLabel,
+                    onPressed: onRetry,
+                    filled: false,
+                  ),
+                ],
+              ],
+            ),
+          ),
         ),
       ),
     );
   }
 }
 
-/// 空态
+/// 错误态：永远给出可执行动作，不甩一段堆栈。委托给 [MjErrorBox]。
+class MjErrorView extends StatelessWidget {
+  const MjErrorView({
+    super.key,
+    required this.message,
+    this.detail,
+    this.onRetry,
+    this.retryLabel = '重试',
+  });
+
+  final String message;
+  final String? detail;
+  final VoidCallback? onRetry;
+  final String retryLabel;
+
+  @override
+  Widget build(BuildContext context) => MjErrorBox(
+        message: message,
+        detail: detail,
+        onRetry: onRetry,
+        retryLabel: retryLabel,
+      );
+}
+
+/// 空态（兼容旧调用）。委托给 [MjEmptyState]。
 class MjEmptyView extends StatelessWidget {
   const MjEmptyView({super.key, required this.message, this.hint});
 
@@ -155,39 +296,10 @@ class MjEmptyView extends StatelessWidget {
   final String? hint;
 
   @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(MjGrid.s8),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              message,
-              style: TextStyle(
-                fontFamily: MjFont.serif,
-                fontSize: MjFont.h,
-                color: MjColors.textSecondary,
-              ),
-            ),
-            if (hint != null) ...[
-              const SizedBox(height: MjGrid.s3),
-              Text(
-                hint!,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontFamily: MjFont.sans,
-                  fontSize: MjFont.caption,
-                  height: MjFont.lineBody,
-                  color: MjColors.textMuted,
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => MjEmptyState(
+        title: message,
+        message: hint,
+      );
 }
 
 /// 键值网格：把 [ShushuSection] 渲染成整齐的两列/单列。

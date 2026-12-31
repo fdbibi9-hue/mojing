@@ -17,6 +17,7 @@ import '../state/ux_copy.dart';
 import '../remote/knowledge_api.dart' show DatasetMeta, KnowledgeApi, kDatasetSets;
 import '../state/stores.dart';
 import '../widgets/page_shell.dart';
+import '../widgets/states.dart';
 import '../widgets/surface.dart';
 import 'bazi_page.dart';
 import 'buqua_page.dart';
@@ -225,6 +226,22 @@ class _KnowledgePageState extends State<KnowledgePage> {
         subtitle: '${traditionName(e.tradition)} · ${pillarName(e.pillar)}',
       ),
     );
+    // 去排盘 / 去抽牌 / 去算：一律进本门独立排盘页，不再借用别的术数。
+    final route = e.route;
+    if (route != null) {
+      final note = trialNoteOf(e);
+      if (note == null) {
+        _enterRoute(route);
+        return;
+      }
+      final id = kRouteToWorkbenchId[route];
+      if (id != null) {
+        _push(buildMethodPage(id, trial: note));
+        return;
+      }
+      _enterRoute(route);
+      return;
+    }
     final knowledge = _knowledgeRoute[e.id];
     if (knowledge != null) {
       if (knowledge == 'ziwei') {
@@ -232,18 +249,7 @@ class _KnowledgePageState extends State<KnowledgePage> {
       } else {
         _push(DatasetPage(initialId: knowledge, onOpenRoute: _enterRoute));
       }
-      return;
     }
-    final route = e.route;
-    if (route == null) return;
-    final note = trialNoteOf(e);
-    if (note == null) {
-      _enterRoute(route);
-      return;
-    }
-    final id = kRouteToWorkbenchId[route];
-    if (id == null) return;
-    _push(buildMethodPage(id, trial: note));
   }
 
   void _openDataset(DatasetMeta set) {
@@ -436,7 +442,14 @@ class _KnowledgePageState extends State<KnowledgePage> {
               const SizedBox(height: MjGrid.s4),
 
               if (_query.isNotEmpty)
-                _SearchResultList(query: _query, hits: _searchHits(books))
+                _SearchResultList(
+                  query: _query,
+                  hits: _searchHits(books),
+                  onClear: () {
+                    _search.clear();
+                    setState(() => _query = '');
+                  },
+                )
               else ...[
                 // ── 横向胶囊分类导航 ──
                 _CategoryBar(
@@ -536,7 +549,7 @@ class _KnowledgePageState extends State<KnowledgePage> {
         ),
         const SizedBox(height: MjGrid.s3),
         if (books.isEmpty)
-          const _EmptyHint(text: '正在加载离线古籍…')
+          const MjLoading(message: '正在加载离线古籍')
         else
           for (final b in books) ...[
             _BookCard(book: b, onTap: () => _openBook(b)),
@@ -585,7 +598,7 @@ class _KnowledgePageState extends State<KnowledgePage> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (books.isEmpty)
-          const _EmptyHint(text: '正在加载离线古籍…')
+          const MjLoading(message: '正在加载离线古籍')
         else
           for (final b in books) ...[
             _BookCard(book: b, onTap: () => _openBook(b)),
@@ -1021,9 +1034,6 @@ class _DatasetRowCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final purpose = knowledgeDatasetPurpose(set);
-    final meta = set.chunkCount > 0
-        ? '${set.category} · ${set.chunkCount} 条目'
-        : set.category;
     return GestureDetector(
       onTap: onTap,
       child: MjPaperCard(
@@ -1059,31 +1069,17 @@ class _DatasetRowCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          set.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontFamily: MjFont.serif,
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                            color: MjColors.textPrimary,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: MjGrid.s2),
-                      Text(
-                        meta,
-                        style: TextStyle(
-                          fontFamily: MjFont.sans,
-                          fontSize: MjFont.tiny,
-                          color: MjColors.textMuted,
-                        ),
-                      ),
-                    ],
+                  Text(
+                    set.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: MjFont.serif,
+                      fontSize: 16,
+                      height: MjFont.lineTitle,
+                      fontWeight: FontWeight.w500,
+                      color: MjColors.textPrimary,
+                    ),
                   ),
                   const SizedBox(height: 6),
                   Text(
@@ -1093,7 +1089,7 @@ class _DatasetRowCard extends StatelessWidget {
                     style: TextStyle(
                       fontFamily: MjFont.sans,
                       fontSize: 13,
-                      height: 1.5,
+                      height: MjFont.lineBody,
                       color: MjColors.textSecondary,
                     ),
                   ),
@@ -1164,33 +1160,25 @@ class _BookCard extends StatelessWidget {
                     style: TextStyle(
                       fontFamily: MjFont.serif,
                       fontSize: 16,
-                      fontWeight: FontWeight.w600,
+                      height: MjFont.lineTitle,
+                      fontWeight: FontWeight.w500,
                       color: MjColors.textPrimary,
                     ),
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 6),
                   Text(
-                    meta,
+                    book.intro.trim().isNotEmpty
+                        ? book.intro.trim()
+                        : meta,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontFamily: MjFont.sans,
-                      fontSize: MjFont.tiny,
-                      color: MjColors.textMuted,
+                      fontSize: 13,
+                      height: MjFont.lineBody,
+                      color: MjColors.textSecondary,
                     ),
                   ),
-                  if (book.intro.trim().isNotEmpty) ...[
-                    const SizedBox(height: 6),
-                    Text(
-                      book.intro.trim(),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontFamily: MjFont.sans,
-                        fontSize: 13,
-                        height: 1.5,
-                        color: MjColors.textSecondary,
-                      ),
-                    ),
-                  ],
                 ],
               ),
             ),
@@ -1356,6 +1344,20 @@ class _MiniFilterChip extends StatelessWidget {
   }
 }
 
+String _systemActionLabel(MjSystemEntry e) {
+  final id = (e.route ?? '').replaceAll('/', '');
+  if (id == 'tarot' || id == 'lenormand' || id == 'rune' || id == 'ogham') {
+    return '去抽牌';
+  }
+  if (id == 'numerology' ||
+      id == 'angel_numbers' ||
+      id == 'chenggu' ||
+      id == 'name') {
+    return '去算';
+  }
+  return '去排盘';
+}
+
 class _SystemRowCard extends StatelessWidget {
   const _SystemRowCard({
     required this.entry,
@@ -1369,11 +1371,11 @@ class _SystemRowCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final actionText = hasDataset
-        ? '看资料'
-        : entry.route != null
-        ? '去排盘'
-        : '典籍研习';
+    final actionText = entry.route != null
+        ? _systemActionLabel(entry)
+        : hasDataset
+            ? '看资料'
+            : '典籍研习';
     final interactive = onTap != null;
 
     return GestureDetector(
@@ -1390,31 +1392,17 @@ class _SystemRowCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      Flexible(
-                        child: Text(
-                          entry.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontFamily: MjFont.serif,
-                            fontSize: 15.5,
-                            fontWeight: FontWeight.w600,
-                            color: MjColors.textPrimary,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: MjGrid.s2),
-                      Text(
-                        '${traditionName(entry.tradition)} · ${pillarName(entry.pillar)}',
-                        style: TextStyle(
-                          fontFamily: MjFont.sans,
-                          fontSize: MjFont.tiny,
-                          color: MjColors.textMuted,
-                        ),
-                      ),
-                    ],
+                  Text(
+                    entry.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: MjFont.serif,
+                      fontSize: 15.5,
+                      height: MjFont.lineTitle,
+                      fontWeight: FontWeight.w500,
+                      color: MjColors.textPrimary,
+                    ),
                   ),
                   const SizedBox(height: 4),
                   Text(
@@ -1423,8 +1411,8 @@ class _SystemRowCard extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontFamily: MjFont.sans,
-                      fontSize: 12.5,
-                      height: 1.45,
+                      fontSize: 13,
+                      height: MjFont.lineBody,
                       color: MjColors.textSecondary,
                     ),
                   ),
@@ -1482,15 +1470,25 @@ class _KnowHit {
 }
 
 class _SearchResultList extends StatelessWidget {
-  const _SearchResultList({required this.query, required this.hits});
+  const _SearchResultList({
+    required this.query,
+    required this.hits,
+    required this.onClear,
+  });
 
   final String query;
   final List<_KnowHit> hits;
+  final VoidCallback onClear;
 
   @override
   Widget build(BuildContext context) {
     if (hits.isEmpty) {
-      return _EmptyHint(text: '未找到与「$query」相关的典籍或术数');
+      return MjEmptyState(
+        title: '没有找到相关内容',
+        message: '没有找到与「$query」相关的典籍或术数。可以换个词，或清空筛选再看看。',
+        actionLabel: '清空筛选',
+        onAction: onClear,
+      );
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1500,6 +1498,7 @@ class _SearchResultList extends StatelessWidget {
           style: TextStyle(
             fontFamily: MjFont.sans,
             fontSize: 12.5,
+            height: 1.6,
             color: MjColors.textMuted,
           ),
         ),
@@ -1507,7 +1506,10 @@ class _SearchResultList extends StatelessWidget {
         for (final hit in hits) ...[
           GestureDetector(
             onTap: hit.onTap,
-            child: MjPaperCard(
+            child: Semantics(
+              label: '${hit.kind} ${hit.title} ${hit.meta}',
+              button: true,
+              child: MjPaperCard(
               padding: const EdgeInsets.all(MjGrid.s4),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1516,45 +1518,17 @@ class _SearchResultList extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 7,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: MjColors.goldBright.withValues(
-                                  alpha: 0.14,
-                                ),
-                                borderRadius: BorderRadius.circular(
-                                  MjRadius.pill,
-                                ),
-                              ),
-                              child: Text(
-                                hit.kind,
-                                style: TextStyle(
-                                  fontFamily: MjFont.sans,
-                                  fontSize: 10.5,
-                                  color: MjColors.goldBright,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: MjGrid.s2),
-                            Expanded(
-                              child: Text(
-                                hit.title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontFamily: MjFont.serif,
-                                  fontSize: 15.5,
-                                  fontWeight: FontWeight.w600,
-                                  color: MjColors.textPrimary,
-                                ),
-                              ),
-                            ),
-                          ],
+                        Text(
+                          hit.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontFamily: MjFont.serif,
+                            fontSize: 15.5,
+                            height: MjFont.lineTitle,
+                            fontWeight: FontWeight.w500,
+                            color: MjColors.textPrimary,
+                          ),
                         ),
                         const SizedBox(height: 6),
                         Text(
@@ -1564,17 +1538,8 @@ class _SearchResultList extends StatelessWidget {
                           style: TextStyle(
                             fontFamily: MjFont.sans,
                             fontSize: 13,
-                            height: 1.5,
+                            height: MjFont.lineBody,
                             color: MjColors.textSecondary,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          hit.meta,
-                          style: TextStyle(
-                            fontFamily: MjFont.sans,
-                            fontSize: MjFont.tiny,
-                            color: MjColors.textMuted,
                           ),
                         ),
                       ],
@@ -1592,36 +1557,11 @@ class _SearchResultList extends StatelessWidget {
                 ],
               ),
             ),
+            ),
           ),
           const SizedBox(height: MjGrid.s2),
         ],
       ],
-    );
-  }
-}
-
-class _EmptyHint extends StatelessWidget {
-  const _EmptyHint({required this.text});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return MjPaperCard(
-      padding: const EdgeInsets.symmetric(
-        horizontal: MjGrid.s4,
-        vertical: MjGrid.s6,
-      ),
-      child: Center(
-        child: Text(
-          text,
-          style: TextStyle(
-            fontFamily: MjFont.sans,
-            fontSize: 13.5,
-            color: MjColors.textMuted,
-          ),
-        ),
-      ),
     );
   }
 }

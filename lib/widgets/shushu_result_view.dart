@@ -20,6 +20,7 @@ import 'package:flutter/material.dart';
 
 import '../design/tokens.dart';
 import '../engine/local_conclusion.dart';
+import '../engine/shushu/guides.dart';
 import '../engine/shushu/models.dart';
 import 'local_conclusion_card.dart';
 import 'pan_board.dart';
@@ -161,6 +162,14 @@ List<ShushuBlock> blocksOf(ShushuResult r) {
     }
   }
 
+  final hasGuide = r.sections.any((s) => s.title == kGuideTitle);
+  if (!hasGuide) {
+    final g = shushuHowToGuide(r.kind);
+    if (g != null && g.trim().isNotEmpty) {
+      out.add(TextBlock(title: kGuideTitle, text: g));
+    }
+  }
+
   if (r.disclaimer != null && r.disclaimer!.trim().isNotEmpty) {
     out.add(TextBlock(title: '口径与免责', text: r.disclaimer!));
   }
@@ -226,13 +235,13 @@ class ShushuResultView extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         LocalConclusionCard(conclusion: conclusion),
-        const SizedBox(height: MjGrid.s3),
+        const SizedBox(height: MjGrid.s4),
         MjBoardTitle(
           caption: caption,
           title: result.headline,
           subtitle: result.subtitle,
         ),
-        const SizedBox(height: MjGrid.s3),
+        const SizedBox(height: MjGrid.s4),
         Theme(
           data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
           child: ExpansionTile(

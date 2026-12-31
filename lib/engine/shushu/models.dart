@@ -70,6 +70,22 @@ class ShushuSection {
       };
 }
 
+/// 每张盘都应有的白话导读：怎么排出来、怎么看。
+ShushuSection shushuReadingGuide({
+  required String howCast,
+  required String howRead,
+}) {
+  return ShushuSection(
+    title: '怎么排出来的 · 怎么看这张盘',
+    columns: 1,
+    rows: [
+      ShushuRow('怎么排出来的', howCast),
+      ShushuRow('怎么看这张盘', howRead),
+    ],
+    note: '【怎么排出来的】$howCast\n\n【怎么看这张盘】$howRead',
+  );
+}
+
 /// 六爻的一爻
 class YaoLine {
   const YaoLine({

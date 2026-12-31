@@ -25,8 +25,8 @@ bool _isBlueDominant(Color c) {
 
 void main() {
   test('版本号升级为 2.5.0 (2000040) 且同心圆角与性能上限符合规范', () {
-    expect(kAppVersion, '2.7.1');
-    expect(kAppBuildNumber, 2000050);
+    expect(kAppVersion, '2.7.2');
+    expect(kAppBuildNumber, 2000051);
     expect(MjRadius.outer, 24);
     expect(MjRadius.inner, 16);
     expect(MjRadius.gap, 8);

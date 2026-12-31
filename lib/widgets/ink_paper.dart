@@ -39,7 +39,7 @@ class MjInkPaper extends StatelessWidget {
           );
     final border = tint == null
         ? MjColors.hairline
-        : tint!.withValues(alpha: light ? 0.34 : 0.38);
+        : tint!.withValues(alpha: light ? 0.18 : 0.20);
 
     final card = RepaintBoundary(
       child: DecoratedBox(
@@ -51,9 +51,9 @@ class MjInkPaper extends StatelessWidget {
               ? [
                   BoxShadow(
                     color: MjColors.cardShadow,
-                    blurRadius: 14,
-                    offset: const Offset(0, 4),
-                    spreadRadius: -4,
+                    blurRadius: 10,
+                    offset: const Offset(0, 3),
+                    spreadRadius: -5,
                   ),
                 ]
               : null,
@@ -64,19 +64,19 @@ class MjInkPaper extends StatelessWidget {
             children: [
               if (highlight && !kNoEffectsBuild)
                 Positioned(
-                  left: 18,
-                  right: 18,
+                  left: 22,
+                  right: 22,
                   top: 0,
                   child: IgnorePointer(
                     child: DecoratedBox(
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
                           colors: [
-                            MjColors.glassHighlight.withValues(alpha: 0),
-                            MjColors.glassHighlight.withValues(
-                              alpha: light ? 0.85 : 0.28,
+                            MjColors.goldLine.withValues(alpha: 0),
+                            MjColors.goldLine.withValues(
+                              alpha: light ? 0.16 : 0.18,
                             ),
-                            MjColors.glassHighlight.withValues(alpha: 0),
+                            MjColors.goldLine.withValues(alpha: 0),
                           ],
                         ),
                       ),

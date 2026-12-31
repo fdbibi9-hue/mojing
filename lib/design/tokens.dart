@@ -114,7 +114,7 @@ abstract final class MjColors {
     amber: Color(0xFFD2A45A),
     error: Color(0xFFC85B4B),
     glassFace: Color(0xB818120D),
-    glassHighlight: Color(0x4DF6EAD0),
+    glassHighlight: Color(0x33C9A96E),
     shadowWarm: Color(0x66000000),
     glowGold: Color(0x14C9A96E),
     glowUmber: Color(0x0F8A6838),
@@ -143,7 +143,7 @@ abstract final class MjColors {
     amber: Color(0xFF8E632D),
     error: Color(0xFFA83B2C),
     glassFace: Color(0xE8FBF9F4),
-    glassHighlight: Color(0xCCFFFFFF),
+    glassHighlight: Color(0x2E9C8A70),
     shadowWarm: Color(0x1F2A2014),
     glowGold: Color(0x148E6A38),
     glowUmber: Color(0x109E8B70),
@@ -190,15 +190,15 @@ abstract final class MjColors {
   static Color get cinnabar =>
       isLight ? const Color(0xFFA83B2C) : const Color(0xFFC85B4B);
 
-  /// 1px 常规发丝线边框。
+  /// 1px 常规发丝线边框：哑光暖金细线，透明度约 0.14–0.22，避免刺眼高光。
   static Color get hairline => isLight
-      ? const Color(0x479C8A70)
-      : const Color(0x3DC9A96E);
+      ? const Color(0x2E9C8A70)
+      : const Color(0x33C9A96E);
 
   /// 1px 加强发丝线边框（选中态、输入框、悬浮栏）。
   static Color get hairlineStrong => isLight
-      ? const Color(0x706E5D46)
-      : const Color(0x66E5C682);
+      ? const Color(0x4D6E5D46)
+      : const Color(0x47C9A96E);
 
   /// 柔和次级底面（内嵌块、未选胶囊、表格表头）。
   static Color get surfaceSubtle => isLight
@@ -228,17 +228,17 @@ abstract final class MjColors {
       ? const Color(0x521A1510)
       : const Color(0xB3000000);
 
-  /// 主胶囊按钮三段渐变（墨韵鎏金 / 宣纸徽墨）。
+  /// 主胶囊按钮三段渐变（克制哑光暖金 / 宣纸徽墨，避免浮夸高光）。
   static Color get btnPrimaryTop =>
-      isLight ? const Color(0xFF332A20) : const Color(0xF5F3DC9E);
+      isLight ? const Color(0xFF2E261C) : const Color(0xE8D4B06A);
   static Color get btnPrimaryMid =>
-      isLight ? const Color(0xFF231C15) : const Color(0xEFE5C682);
+      isLight ? const Color(0xFF231C15) : const Color(0xE0C9A96E);
   static Color get btnPrimaryBottom =>
-      isLight ? const Color(0xFF17120D) : const Color(0xE8C8A55F);
+      isLight ? const Color(0xFF1A140F) : const Color(0xD8B89558);
 
-  /// 次胶囊按钮底色。
+  /// 次胶囊按钮底色（轻盈通透）。
   static Color get btnSecondaryFace =>
-      isLight ? const Color(0xF2FFFEFC) : const Color(0xCC1E1711);
+      isLight ? const Color(0xB8FFFEFC) : const Color(0x731E1711);
 
   /// 页头悬浮胶囊两段渐变。
   static Color get headerTop =>
@@ -365,7 +365,8 @@ abstract final class MjFont {
   static const double display = 55;
 
   static const double lineBody = 1.75;
-  static const double lineTitle = 1.25;
+  static const double lineTitle = 1.35;
+  static const double lineSection = 1.65;
 
   static const String sans = 'ZWSansSC';
   static const String serif = 'ZWWenKai';

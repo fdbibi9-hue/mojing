@@ -246,7 +246,7 @@ class _NumberPadState extends State<NumberPad> {
 class HousePicker extends StatefulWidget {
   const HousePicker({super.key, required this.onSubmit});
 
-  final ValueChanged<({String sitting, String facing})> onSubmit;
+  final ValueChanged<({String sitting, String facing, int yun})> onSubmit;
 
   @override
   State<HousePicker> createState() => _HousePickerState();
@@ -313,7 +313,7 @@ class _HousePickerState extends State<HousePicker> {
           label: '排宅盘',
           expand: true,
           onPressed: () => widget.onSubmit(
-            (sitting: _mountains[_sitting], facing: facing),
+            (sitting: _mountains[_sitting], facing: facing, yun: _yun),
           ),
         ),
       ],

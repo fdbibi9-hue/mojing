@@ -248,15 +248,15 @@ class _MjGlassPanelState extends State<MjGlassPanel> {
     }
 
     final borderColor = widget.tinted
-        ? tintColor.withValues(alpha: light ? 0.34 : 0.38)
+        ? tintColor.withValues(alpha: light ? 0.18 : 0.20)
         : MjColors.hairline;
 
     final shadows = perf.shadowsEnabled && !kNoEffectsBuild
         ? [
             BoxShadow(
               color: MjColors.cardShadow,
-              blurRadius: light ? 18 : 22,
-              offset: Offset(0, light ? 6 : 10),
+              blurRadius: light ? 12 : 14,
+              offset: Offset(0, light ? 4 : 6),
               spreadRadius: -6,
             ),
           ]
@@ -285,11 +285,11 @@ class _MjGlassPanelState extends State<MjGlassPanel> {
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
                           colors: [
-                            MjColors.glassHighlight.withValues(alpha: 0),
-                            MjColors.glassHighlight.withValues(
-                              alpha: light ? 0.85 : 0.32,
+                            MjColors.goldLine.withValues(alpha: 0),
+                            MjColors.goldLine.withValues(
+                              alpha: light ? 0.16 : 0.18,
                             ),
-                            MjColors.glassHighlight.withValues(alpha: 0),
+                            MjColors.goldLine.withValues(alpha: 0),
                           ],
                         ),
                       ),

@@ -176,6 +176,30 @@ Widget _buildMethodPageInner(String id, {String? trial}) {
       return CandleMethodPage(trial: trial);
     case 'electional':
       return ElectionalMethodPage(trial: trial);
+    case 'geomancy':
+      return MjMethodPage(id: id, fallbackName: '西方地占术', no: 48, header: MjMethodHeaderKind.atlas, trial: trial);
+    case 'human_design':
+      return MjMethodPage(id: id, fallbackName: '人类图', no: 49, header: MjMethodHeaderKind.arcBanner, trial: trial);
+    case 'ogham':
+      return MjMethodPage(id: id, fallbackName: '凯尔特欧甘', no: 50, header: MjMethodHeaderKind.sealRoll, trial: trial);
+    case 'mayan_tzolkin':
+      return MjMethodPage(id: id, fallbackName: '玛雅卓尔金历', no: 51, header: MjMethodHeaderKind.folio, trial: trial);
+    case 'angel_numbers':
+      return MjMethodPage(id: id, fallbackName: '天使数字', no: 52, header: MjMethodHeaderKind.tablet, trial: trial);
+    case 'iching_west':
+      return MjMethodPage(id: id, fallbackName: '易经西传', no: 53, header: MjMethodHeaderKind.folio, trial: trial);
+    case 'pendulum':
+      return MjMethodPage(id: id, fallbackName: '灵摆占卜', no: 54, header: MjMethodHeaderKind.sealRoll, trial: trial);
+    case 'crystal_healing':
+      return MjMethodPage(id: id, fallbackName: '水晶与脉轮', no: 55, header: MjMethodHeaderKind.atlas, trial: trial);
+    case 'tasseography':
+      return MjMethodPage(id: id, fallbackName: '茶叶咖啡渣', no: 56, header: MjMethodHeaderKind.tablet, trial: trial);
+    case 'tieban':
+      return MjMethodPage(id: id, fallbackName: '铁板神数', no: 57, header: MjMethodHeaderKind.folio, trial: trial);
+    case 'jiemeng':
+      return MjMethodPage(id: id, fallbackName: '周公解梦', no: 58, header: MjMethodHeaderKind.sealRoll, trial: trial);
+    case 'face':
+      return MjMethodPage(id: id, fallbackName: '面相手相', no: 59, header: MjMethodHeaderKind.atlas, trial: trial);
     default:
       return ShushuWorkbenchPage(id: id, trial: trial);
   }

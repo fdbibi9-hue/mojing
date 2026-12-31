@@ -69,6 +69,9 @@ class UpdateManifest {
     this.apkUrlArm64,
     this.apkSha256,
     this.apkSha256Arm64,
+    this.iosIpaUrl,
+    this.iosIpaSha256,
+    this.iosIpaSize = 0,
     this.notes = '',
   });
 
@@ -82,6 +85,15 @@ class UpdateManifest {
   final String? apkUrlArm64;
   final String? apkSha256;
   final String? apkSha256Arm64;
+
+  /// iOS 16 兼容包直链，来自 `platforms.ios.ios16.url`。
+  final String? iosIpaUrl;
+
+  /// iOS 16 兼容包 SHA-256，来自 `platforms.ios.ios16.sha256`。
+  final String? iosIpaSha256;
+
+  /// iOS 16 兼容包大小（字节），来自 `platforms.ios.ios16.size`（或 `bytes`）。
+  final int iosIpaSize;
   final String notes;
 
   /// 应用内下载用的安装包地址。优先 64 位直链，其次本身就是 apk 的地址。
@@ -100,7 +112,45 @@ class UpdateManifest {
     return sha.isEmpty ? null : sha;
   }
 
+  /// iOS 应用内下载用的 IPA 直链。
+  String? get inAppIosUrl {
+    final url = (iosIpaUrl ?? '').trim();
+    return url.isEmpty ? null : url;
+  }
+
+  /// iOS 应用内下载用的 IPA SHA-256。
+  String? get inAppIosSha256 {
+    final sha = (iosIpaSha256 ?? '').trim();
+    return sha.isEmpty ? null : sha;
+  }
+
+  /// 当前运行平台的应用内直链：iOS 用 IPA，其它平台用 APK。
+  String? get inAppPackageUrl => Platform.isIOS ? inAppIosUrl : inAppApkUrl;
+
+  /// 当前运行平台的安装包 SHA-256。
+  String? get inAppPackageSha256 =>
+      Platform.isIOS ? inAppIosSha256 : inAppApkSha256;
+
   bool get hasPack => (packUrl ?? '').isNotEmpty;
+
+  static Map<String, dynamic>? _asMap(dynamic value) {
+    if (value is Map) return Map<String, dynamic>.from(value);
+    return null;
+  }
+
+  /// `platforms.ios.ios16.size` 可能是字节数，也可能是「10.67 MB」这类展示文案。
+  static int _readIos16Size(Map<String, dynamic>? ios16) {
+    if (ios16 == null) return 0;
+    final size = ios16['size'];
+    if (size is num) return size.toInt();
+    if (size is String) {
+      final n = int.tryParse(size.trim());
+      if (n != null) return n;
+    }
+    final bytes = ios16['bytes'];
+    if (bytes is num) return bytes.toInt();
+    return 0;
+  }
 
   static UpdateManifest? tryParse(dynamic json) {
     if (json is! Map) return null;
@@ -108,6 +158,7 @@ class UpdateManifest {
     final rv = (map['resourceVersion'] ?? map['webVersion'] ?? '').toString();
     final cv = (map['codeVersion'] ?? map['versionName'] ?? '').toString();
     if (rv.isEmpty && cv.isEmpty) return null;
+    final ios16 = _asMap(_asMap(_asMap(map['platforms'])?['ios'])?['ios16']);
     return UpdateManifest(
       resourceVersion: rv,
       codeVersion: cv,
@@ -119,6 +170,9 @@ class UpdateManifest {
       apkUrlArm64: map['apkUrlArm64'] as String?,
       apkSha256: map['apkSha256'] as String?,
       apkSha256Arm64: map['apkSha256Arm64'] as String?,
+      iosIpaUrl: ios16?['url'] as String?,
+      iosIpaSha256: ios16?['sha256'] as String?,
+      iosIpaSize: _readIos16Size(ios16),
       notes: (map['notes'] ?? '').toString(),
     );
   }

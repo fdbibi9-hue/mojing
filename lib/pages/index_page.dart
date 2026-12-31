@@ -57,13 +57,14 @@ class _IndexPageState extends State<IndexPage> {
       title: widget.kind.label,
       subtitle: '${widget.kind.en} · 本命关系底色',
       child: r == null
-          ? (Uri.tryParse(_error ?? '') != null && _error != null
-              ? MjEmptyView(message: '这份资料起不了盘', hint: _error)
+          ? (_error != null
+              ? MjErrorBox(
+                  message: '这份资料起不了盘',
+                  detail: _error,
+                )
               : const Padding(
                   padding: EdgeInsets.symmetric(vertical: MjGrid.s10),
-                  child: Center(
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
+                  child: MjLoading(message: '正在起盘'),
                 ))
           : Column(
               crossAxisAlignment: CrossAxisAlignment.start,

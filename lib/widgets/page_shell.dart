@@ -101,7 +101,7 @@ class _MjPageShellState extends State<MjPageShell> {
             ),
             padding: EdgeInsets.fromLTRB(
               MjGrid.s4,
-              reserve + MjGrid.s2,
+              reserve + MjGrid.s4,
               MjGrid.s4,
               MjGrid.s12 + 76 + bottomInset,
             ),
@@ -115,7 +115,7 @@ class _MjPageShellState extends State<MjPageShell> {
         : Padding(
             padding: EdgeInsets.fromLTRB(
               MjGrid.s4,
-              reserve + MjGrid.s2,
+              reserve + MjGrid.s4,
               MjGrid.s4,
               0,
             ),
@@ -288,8 +288,8 @@ class _DiscNavBody extends StatelessWidget {
     final radius = MjRadius.outer - (fxOff ? 0.0 : 2.0 * p * sr);
     final vPad = 8.0 - (fxOff ? 0.0 : 1.5 * p * sr);
     final borderAlpha = fxOff
-        ? 0.18
-        : (0.14 + params.highlight * (0.28 + 0.24 * p)).clamp(0.08, 0.65);
+        ? 0.16
+        : (0.12 + params.highlight * (0.16 + 0.12 * p)).clamp(0.08, 0.28);
     final shadowAlpha = fxOff
         ? 0.0
         : (params.floatShadow * (0.16 + 0.26 * p)).clamp(0.0, 0.45);
@@ -341,14 +341,14 @@ class _DiscNavBody extends StatelessWidget {
                   style: TextStyle(
                     fontFamily: MjFont.serif,
                     fontSize: 19,
-                    height: 1.2,
-                    letterSpacing: 0.5,
+                    height: MjFont.lineTitle,
+                    letterSpacing: 0.8,
                     fontWeight: FontWeight.w500,
                     color: MjColors.textPrimary,
                   ),
                 ),
                 if (subtitle != null && subtitle!.isNotEmpty) ...[
-                  const SizedBox(height: 2),
+                  const SizedBox(height: 3),
                   Text(
                     subtitle!,
                     maxLines: 1,
@@ -356,7 +356,8 @@ class _DiscNavBody extends StatelessWidget {
                     style: TextStyle(
                       fontFamily: MjFont.sans,
                       fontSize: 11.5,
-                      height: 1.2,
+                      height: 1.5,
+                      letterSpacing: 0.3,
                       color: MjColors.textMuted,
                     ),
                   ),
@@ -407,10 +408,10 @@ class _DiscNavBody extends StatelessWidget {
                     colors: [
                       colors.edgeHighlight.withValues(alpha: 0),
                       colors.edgeHighlight.withValues(
-                        alpha: (params.highlight * 0.65).clamp(0.0, 0.72),
+                        alpha: (params.highlight * 0.28).clamp(0.0, 0.22),
                       ),
                       colors.brandShimmer.withValues(
-                        alpha: (params.innerShadow * 0.42).clamp(0.0, 0.45),
+                        alpha: (params.innerShadow * 0.18).clamp(0.0, 0.20),
                       ),
                       colors.edgeHighlight.withValues(alpha: 0),
                     ],

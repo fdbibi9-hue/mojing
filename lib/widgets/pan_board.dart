@@ -16,7 +16,7 @@ import 'package:flutter/material.dart';
 
 import '../design/tokens.dart';
 
-Color get _hair => MjColors.goldLine.withValues(alpha: 0.24);
+Color get _hair => MjColors.goldLine.withValues(alpha: 0.18);
 
 /// 盘面标题：眉标（等宽小字）+ 盘名（宋体金字）+ 菱形分隔 + 可选副题。
 class MjBoardTitle extends StatelessWidget {
@@ -56,12 +56,7 @@ class MjBoardTitle extends StatelessWidget {
             fontWeight: FontWeight.w500,
             letterSpacing: 5,
             color: MjColors.goldBright,
-            shadows: [
-              Shadow(
-                color: MjColors.goldLine.withValues(alpha: 0.28),
-                blurRadius: 14,
-              ),
-            ],
+            height: MjFont.lineSection,
           ),
         ),
         const SizedBox(height: 8),
@@ -91,7 +86,7 @@ class _BoardDivider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final line = MjColors.goldLine.withValues(alpha: 0.42);
+    final line = MjColors.goldLine.withValues(alpha: 0.20);
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
@@ -111,7 +106,7 @@ class _BoardDivider extends StatelessWidget {
             width: 4.5,
             height: 4.5,
             decoration: BoxDecoration(
-              color: MjColors.goldLine.withValues(alpha: 0.85),
+              color: MjColors.goldLine.withValues(alpha: 0.40),
               borderRadius: BorderRadius.circular(0.8),
             ),
           ),
@@ -146,40 +141,26 @@ class MjBoard extends StatelessWidget {
     }
     return Container(
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(14),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            Color.alphaBlend(
-              MjColors.goldLine.withValues(alpha: 0.055),
-              MjColors.inkBase,
-            ),
-            MjColors.inkBase,
-            Color.alphaBlend(
-              MjColors.textMuted.withValues(alpha: 0.025),
-              MjColors.inkBase,
-            ),
-          ],
-          stops: const [0.0, 0.45, 1.0],
-        ),
+        borderRadius: BorderRadius.circular(MjRadius.inner),
+        color: MjColors.inkCard,
         border: Border.all(
-          color: MjColors.goldLine.withValues(alpha: 0.30),
+          color: MjColors.goldLine.withValues(alpha: 0.18),
         ),
         boxShadow: [
           BoxShadow(
-            color: MjColors.shadowWarm.withValues(alpha: 0.28),
-            blurRadius: 20,
-            offset: const Offset(0, 9),
+            color: MjColors.cardShadow,
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+            spreadRadius: -5,
           ),
         ],
       ),
       clipBehavior: Clip.antiAlias,
       child: Container(
         foregroundDecoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(MjRadius.inner),
           border: Border.all(
-            color: MjColors.goldBright.withValues(alpha: 0.12),
+            color: MjColors.goldLine.withValues(alpha: 0.10),
             width: 0.8,
           ),
         ),
@@ -222,7 +203,7 @@ class MjBoardBlock extends StatelessWidget {
                     width: 4.5,
                     height: 4.5,
                     decoration: BoxDecoration(
-                      color: MjColors.goldLine.withValues(alpha: 0.82),
+                      color: MjColors.goldLine.withValues(alpha: 0.40),
                       borderRadius: BorderRadius.circular(0.8),
                     ),
                   ),

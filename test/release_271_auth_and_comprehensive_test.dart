@@ -95,10 +95,10 @@ void main() {
     MjColors.apply(MjThemeStyle.ink);
   });
 
-  test('版本号为 2.7.1 / 2000050，更新日志顶部同步', () {
-    expect(kAppVersion, '2.7.1');
-    expect(kAppBuildNumber, 2000050);
-    expect(kChangelog.first.version, '2.7.1');
+  test('版本号为 2.7.2 / 2000051，更新日志顶部同步', () {
+    expect(kAppVersion, '2.7.2');
+    expect(kAppBuildNumber, 2000051);
+    expect(kChangelog.first.version, '2.7.2');
     expect(kChangelog.first.date, '2026-12-30');
   });
 

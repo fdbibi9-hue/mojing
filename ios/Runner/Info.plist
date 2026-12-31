@@ -72,5 +72,15 @@
 	<string>墨荆需要使用相机，用于拍摄手相或面相照片进行解读。</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>墨荆需要写入相册，用于保存你主动保存的图片。</string>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>apple-magnifier</string>
+		<string>sidestore</string>
+		<string>altstore</string>
+		<string>esign</string>
+		<string>gbox</string>
+		<string>scarlet</string>
+		<string>feather</string>
+	</array>
 </dict>
 </plist>

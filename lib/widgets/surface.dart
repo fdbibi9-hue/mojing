@@ -182,10 +182,10 @@ class _MjLiquidButtonState extends State<_MjLiquidButton> {
                 BoxShadow(
                   color: light
                       ? MjColors.cardShadow
-                      : MjColors.goldBright.withValues(alpha: 0.16),
-                  blurRadius: 16,
-                  offset: const Offset(0, 6),
-                  spreadRadius: -4,
+                      : MjColors.goldLine.withValues(alpha: 0.08),
+                  blurRadius: 10,
+                  offset: const Offset(0, 4),
+                  spreadRadius: -5,
                 ),
               ]
             : null,
@@ -326,7 +326,7 @@ class MjCopyCapsule extends StatelessWidget {
 
 /// 1px 东方发丝分隔线。
 class MjHairLine extends StatelessWidget {
-  const MjHairLine({super.key, this.vertical = false, this.opacity = 0.24});
+  const MjHairLine({super.key, this.vertical = false, this.opacity = 0.18});
 
   final bool vertical;
   final double opacity;
@@ -377,7 +377,7 @@ class MjSectionTitle extends StatelessWidget {
                 alpha: MjColors.isLight ? 0.08 : 0.14,
               ),
               border: Border.all(
-                color: MjColors.goldLine.withValues(alpha: 0.35),
+                color: MjColors.goldLine.withValues(alpha: 0.20),
                 width: 0.8,
               ),
             ),
@@ -402,8 +402,8 @@ class MjSectionTitle extends StatelessWidget {
               style: TextStyle(
                 fontFamily: MjFont.serif,
                 fontSize: 20,
-                height: 1.25,
-                letterSpacing: 0.5,
+                height: MjFont.lineSection,
+                letterSpacing: 0.8,
                 fontWeight: FontWeight.w500,
                 color: MjColors.textPrimary,
               ),
