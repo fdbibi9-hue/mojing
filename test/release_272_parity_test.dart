@@ -17,9 +17,9 @@ import 'package:mojing_app/widgets/surface.dart';
 
 void main() {
   test('版本号为 2.7.2 / 2000051，与 pubspec、更新日志顶部同步', () {
-    expect(kAppVersion, '2.7.2');
-    expect(kAppBuildNumber, 2000051);
-    expect(kChangelog.first.version, '2.7.2');
+    expect(kAppVersion, '2.7.3');
+    expect(kAppBuildNumber, 2000052);
+    expect(kChangelog.first.version, '2.7.3');
 
     final pubspec = File('pubspec.yaml').readAsStringSync();
     final m = RegExp(
@@ -27,8 +27,8 @@ void main() {
       multiLine: true,
     ).firstMatch(pubspec);
     expect(m, isNotNull, reason: 'pubspec.yaml 缺少 version 行');
-    expect(m!.group(1), '2.7.2');
-    expect(int.parse(m.group(2)!), 2000051);
+    expect(m!.group(1), '2.7.3');
+    expect(int.parse(m.group(2)!), 2000052);
   });
 
   test('UpdateManifest 正确解析 platforms.ios.ios16.url / sha256 / size', () {
@@ -218,10 +218,11 @@ void main() {
   });
 
   test('kChangelog.first.version 为 2.7.2，顾客向白话覆盖独立排盘与高级感', () {
-    expect(kChangelog.first.version, '2.7.2');
-    expect(kChangelog.first.date, '2026-12-30');
-    expect(kChangelog.first.title, contains('33 门术数'));
-    final joined = kChangelog.first.items.join('\n');
+    expect(kChangelog.first.version, '2.7.3');
+    expect(kChangelog.first.date, '2026-12-31');
+    final e272 = kChangelog.firstWhere((e) => e.version == '2.7.2');
+    expect(e272.title, contains('33 门术数'));
+    final joined = e272.items.join('\n');
     expect(joined, contains('独立排盘'));
     expect(joined, contains('哑光暖金'));
     expect(joined, contains('草稿'));

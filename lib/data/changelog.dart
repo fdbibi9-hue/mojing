@@ -19,6 +19,16 @@ class MjChangelogEntry {
 
 const List<MjChangelogEntry> kChangelog = [
   MjChangelogEntry(
+    version: '2.7.3',
+    date: '2026-12-31',
+    title: '登录状态更持久 · 找回密码邮件恢复发送',
+    items: [
+      '登录后长时间使用不再突然提示要重新登录：登录凭证过期时，软件会自动续上，AI 解读、签到、积分记录照常使用',
+      '修复了「忘记密码」收不到验证码邮件的问题，现在可以正常收到重置密码的验证码（旧版本也同样恢复）',
+      '苹果 iOS 16 与安卓同步更新，功能和界面一比一保持一致',
+    ],
+  ),
+  MjChangelogEntry(
     version: '2.7.2',
     date: '2026-12-30',
     title: '33 门术数全独立排盘 · 界面高级感焕新 · iOS 与安卓一比一同步',

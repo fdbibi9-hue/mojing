@@ -102,7 +102,10 @@ PerfTier glassFxLevelToPerfTier(int level) {
 class AppState extends ChangeNotifier {
   AppState({LunarBridge? lunar, AuthApi auth = const AuthApi()})
     : lunar = lunar ?? defaultLunarBridge,
-      _auth = auth;
+      _auth = auth {
+    // 业务请求 401 时由 HTTP 层回调这里续期；并发 401 共用同一次 refresh。
+    MjHttp.instance.onUnauthorized = _refreshSession;
+  }
 
   /// 农历桥接（引擎统一入口，页面不要自己 new）
   final LunarBridge lunar;
@@ -631,6 +634,22 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  Future<String?>? _refreshInFlight;
+
+  /// 并发多个 401 只发一次 refresh，共用同一个 Future。
+  Future<String?> _refreshSession() {
+    final existing = _refreshInFlight;
+    if (existing != null) return existing;
+    late final Future<String?> created;
+    created = _tryRefresh().whenComplete(() {
+      if (identical(_refreshInFlight, created)) {
+        _refreshInFlight = null;
+      }
+    });
+    _refreshInFlight = created;
+    return created;
+  }
+
   /// 发送重置密码验证码（不需要登录态）
   Future<void> forgotPassword(String email) => _auth.forgot(email);
 
@@ -675,7 +694,7 @@ class AppState extends ChangeNotifier {
       // 仅 401 才视为 token 失效；403 / 5xx / 限流一律保留现有登录态。
       if (e.statusCode == 401) {
         // 先尝试用 refresh token 续期，成功就当没发生（否则用户会「登录信息没了」）
-        final fresh = await _tryRefresh();
+        final fresh = await _refreshSession();
         if (fresh != null) {
           try {
             final u = await _auth.me(fresh);

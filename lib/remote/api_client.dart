@@ -38,11 +38,68 @@ class MjHttp {
   /// 调用方未显式传 token 时，出站请求自动带上 `x-auth-token`。
   String? sessionToken;
 
+  /// 测试用：覆盖 [mjApiBase]。生产代码保持 null。
+  String? baseUrlOverride;
+
+  String get _apiBase =>
+      (baseUrlOverride != null && baseUrlOverride!.isNotEmpty)
+          ? baseUrlOverride!
+          : mjApiBase;
+
+  /// access token 过期时由 [AppState] 注入的续期逻辑。
+  /// 返回新 token；失败返回 null。HTTP 层不会清登录态。
+  Future<String?> Function()? onUnauthorized;
+
   String? _resolveToken(String? token) {
     if (token != null && token.isNotEmpty) return token;
     final session = sessionToken;
     if (session != null && session.isNotEmpty) return session;
     return null;
+  }
+
+  static bool _isSessionRefreshExcluded(String path) {
+    return path.contains('/auth/refresh') ||
+        path.contains('/auth/email/login') ||
+        path.contains('/auth/email/register') ||
+        path.contains('/auth/logout');
+  }
+
+  bool _usedCurrentSessionToken(String? token) {
+    final session = sessionToken;
+    if (session == null || session.isEmpty) return false;
+    if (token != null && token.isNotEmpty) return token == session;
+    return true;
+  }
+
+  bool _shouldRefreshOn401({
+    required String path,
+    required String? token,
+    String? bearer,
+  }) {
+    if (onUnauthorized == null) return false;
+    if (bearer != null && bearer.isNotEmpty) return false;
+    if (_isSessionRefreshExcluded(path)) return false;
+    return _usedCurrentSessionToken(token);
+  }
+
+  /// 401 且带的是当前登录 token 时续期并重试一次。续期失败不改登录态。
+  Future<String> _withUnauthorizedRetry({
+    required String path,
+    required String? token,
+    String? bearer,
+    required Future<String> Function(String? effectiveToken) send,
+  }) async {
+    try {
+      return await send(_resolveToken(token));
+    } on MjApiException catch (e) {
+      if (e.statusCode != 401 ||
+          !_shouldRefreshOn401(path: path, token: token, bearer: bearer)) {
+        rethrow;
+      }
+      final fresh = await onUnauthorized!.call();
+      if (fresh == null || fresh.isEmpty) rethrow;
+      return await send(fresh);
+    }
   }
 
   /// 移动网络（尤其 5G 切换、阅读邮件后返回）偶尔会复用已被对端关闭的
@@ -69,12 +126,18 @@ class MjHttp {
     await Future<void>.delayed(const Duration(milliseconds: 200));
   }
 
+  /// 测试用：丢掉缓存的 HttpClient，下次请求按当前 [HttpOverrides] 新建。
+  void resetClientForTest() {
+    _client?.close(force: true);
+    _client = null;
+  }
+
   Map<String, String> _headers({String? token, bool withReferer = true, String? requestId, String? bearer}) => {
         'Accept': 'application/json, text/plain, */*',
         if (withReferer) ...{
           // 同源门禁需要：Referer 指向本站
-          'Referer': '$mjApiBase/',
-          'Origin': mjApiBase,
+          'Referer': '$_apiBase/',
+          'Origin': _apiBase,
         },
         if (token != null && token.isNotEmpty) 'x-auth-token': token,
         if (requestId != null && requestId.isNotEmpty) 'x-request-id': requestId,
@@ -91,20 +154,24 @@ class MjHttp {
     Duration timeout = const Duration(seconds: 25),
   }) async {
     if (!isMjApiConfigured) throw const MjApiNotConfiguredException();
-    final uri = Uri.parse('$mjApiBase$path').replace(queryParameters: query);
-    final result = await _withReconnect(() async {
-      final req = await _c.getUrl(uri).timeout(timeout);
-      // 认证接口一次性连接，避免切后台读邮件回来后复用失效连接。
-      if (path.startsWith('/api/auth/')) req.persistentConnection = false;
-      _headers(token: _resolveToken(token), requestId: requestId)
-          .forEach(req.headers.set);
-      final res = await req.close().timeout(timeout);
-      final body = await res.transform(utf8.decoder).join();
-      if (res.statusCode < 200 || res.statusCode >= 300) {
-        throw MjApiException(res.statusCode, path, body);
-      }
-      return body;
-    });
+    final uri = Uri.parse('$_apiBase$path').replace(queryParameters: query);
+    final result = await _withUnauthorizedRetry(
+      path: path,
+      token: token,
+      send: (effectiveToken) => _withReconnect(() async {
+        final req = await _c.getUrl(uri).timeout(timeout);
+        // 认证接口一次性连接，避免切后台读邮件回来后复用失效连接。
+        if (path.startsWith('/api/auth/')) req.persistentConnection = false;
+        _headers(token: effectiveToken, requestId: requestId)
+            .forEach(req.headers.set);
+        final res = await req.close().timeout(timeout);
+        final body = await res.transform(utf8.decoder).join();
+        if (res.statusCode < 200 || res.statusCode >= 300) {
+          throw MjApiException(res.statusCode, path, body);
+        }
+        return body;
+      }),
+    );
     if (result.isEmpty) return null;
     return jsonDecode(result);
   }
@@ -122,26 +189,32 @@ class MjHttp {
     void Function(String accumulated)? onData,
   }) async {
     if (!isMjApiConfigured) throw const MjApiNotConfiguredException();
-    final uri = Uri.parse('$mjApiBase$path');
-    final req = await _c.postUrl(uri).timeout(timeout);
-    _headers(token: _resolveToken(token), requestId: requestId)
-        .forEach(req.headers.set);
-    req.headers.contentType = ContentType.json;
-    if (body != null) {
-      req.add(utf8.encode(jsonEncode(body)));
-    }
-    final res = await req.close().timeout(timeout);
-    // 逐块读取 SSE 正文：AI 解读页据此实时展示进度条与预计等待时间。
-    final sb = StringBuffer();
-    await for (final chunk in res.transform(utf8.decoder)) {
-      sb.write(chunk);
-      onData?.call(sb.toString());
-    }
-    final text = sb.toString();
-    if (res.statusCode < 200 || res.statusCode >= 300) {
-      throw MjApiException(res.statusCode, path, text);
-    }
-    return text;
+    return _withUnauthorizedRetry(
+      path: path,
+      token: token,
+      send: (effectiveToken) async {
+        final uri = Uri.parse('$_apiBase$path');
+        final req = await _c.postUrl(uri).timeout(timeout);
+        _headers(token: effectiveToken, requestId: requestId)
+            .forEach(req.headers.set);
+        req.headers.contentType = ContentType.json;
+        if (body != null) {
+          req.add(utf8.encode(jsonEncode(body)));
+        }
+        final res = await req.close().timeout(timeout);
+        // 逐块读取 SSE 正文：AI 解读页据此实时展示进度条与预计等待时间。
+        final sb = StringBuffer();
+        await for (final chunk in res.transform(utf8.decoder)) {
+          sb.write(chunk);
+          onData?.call(sb.toString());
+        }
+        final text = sb.toString();
+        if (res.statusCode < 200 || res.statusCode >= 300) {
+          throw MjApiException(res.statusCode, path, text);
+        }
+        return text;
+      },
+    );
   }
 
   /// POST JSON。
@@ -154,23 +227,31 @@ class MjHttp {
     Duration timeout = const Duration(seconds: 60),
   }) async {
     if (!isMjApiConfigured) throw const MjApiNotConfiguredException();
-    final uri = Uri.parse('$mjApiBase$path');
-    final text = await _withReconnect(() async {
-      final req = await _c.postUrl(uri).timeout(timeout);
-      if (path.startsWith('/api/auth/')) req.persistentConnection = false;
-      _headers(token: _resolveToken(token), requestId: requestId, bearer: bearer)
-          .forEach(req.headers.set);
-      req.headers.contentType = ContentType.json;
-      if (body != null) {
-        req.add(utf8.encode(jsonEncode(body)));
-      }
-      final res = await req.close().timeout(timeout);
-      final t = await res.transform(utf8.decoder).join();
-      if (res.statusCode < 200 || res.statusCode >= 300) {
-        throw MjApiException(res.statusCode, path, t);
-      }
-      return t;
-    });
+    final uri = Uri.parse('$_apiBase$path');
+    final text = await _withUnauthorizedRetry(
+      path: path,
+      token: token,
+      bearer: bearer,
+      send: (effectiveToken) => _withReconnect(() async {
+        final req = await _c.postUrl(uri).timeout(timeout);
+        if (path.startsWith('/api/auth/')) req.persistentConnection = false;
+        _headers(
+          token: effectiveToken,
+          requestId: requestId,
+          bearer: bearer,
+        ).forEach(req.headers.set);
+        req.headers.contentType = ContentType.json;
+        if (body != null) {
+          req.add(utf8.encode(jsonEncode(body)));
+        }
+        final res = await req.close().timeout(timeout);
+        final t = await res.transform(utf8.decoder).join();
+        if (res.statusCode < 200 || res.statusCode >= 300) {
+          throw MjApiException(res.statusCode, path, t);
+        }
+        return t;
+      }),
+    );
     if (text.isEmpty) return null;
     return jsonDecode(text);
   }

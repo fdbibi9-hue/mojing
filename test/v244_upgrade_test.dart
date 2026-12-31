@@ -43,9 +43,9 @@ void main() {
   });
 
   test('版本号升级至 2.4.6+2000040 且更新日志无内部术语', () {
-    expect(kAppVersion, '2.7.2');
-    expect(kAppBuildNumber, 2000051);
-    expect(kChangelog.first.version, '2.7.2');
+    expect(kAppVersion, '2.7.3');
+    expect(kAppBuildNumber, 2000052);
+    expect(kChangelog.first.version, '2.7.3');
     final joined = kChangelog.first.items.join(' ');
     for (final forbidden in ['nginx', '运维', '服务器', '内网', '接口', '热更']) {
       expect(joined.contains(forbidden), isFalse, reason: '不应包含内部词 $forbidden');
