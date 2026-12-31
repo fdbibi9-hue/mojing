@@ -46,9 +46,23 @@ class _AuthPageState extends State<AuthPage> {
 
   /// 找回密码第二步：验证码已发出，进入「验证码 + 新密码」表单。
   bool _resetSent = false;
+  bool _emailPrefillDone = false;
 
   String? _error;
   String? _info;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_emailPrefillDone) return;
+    _emailPrefillDone = true;
+    if (_email.text.isEmpty) {
+      final last = AppScope.maybeRead(context)?.lastUserEmail;
+      if (last != null && last.isNotEmpty) {
+        _email.text = last;
+      }
+    }
+  }
 
   @override
   void dispose() {

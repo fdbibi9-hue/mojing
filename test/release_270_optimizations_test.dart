@@ -49,10 +49,10 @@ const _chapterText = '''
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('版本号为 2.7.0 / 2000049，日志顶部同步且不含过时音乐搜索积分文案', () {
-    expect(kAppVersion, '2.7.0');
-    expect(kAppBuildNumber, 2000049);
-    expect(kChangelog.first.version, '2.7.0');
+  test('版本号为 2.7.1 / 2000050，日志顶部同步且不含过时音乐搜索积分文案', () {
+    expect(kAppVersion, '2.7.1');
+    expect(kAppBuildNumber, 2000050);
+    expect(kChangelog.first.version, '2.7.1');
     expect(kChangelog.first.date, '2026-12-30');
 
     final changelogText = kChangelog

@@ -1,10 +1,9 @@
-/// /comprehensive — 综合：严格绑定单人已排盘命主的全景档案中心（v2.6.4 重构）。
+/// /comprehensive — 综合：严格绑定单人已排盘命主的全景档案中心（v2.7.1 吸顶跳转）。
 ///
 /// 设计结构：
-/// - 顶部：当前人物选择器（切换已排盘的人）+ 7 大场景快捷分类胶囊
-/// - 无排盘时：清晰的价值预告空状态 + 「立即排盘」引导按钮，不无故渲染空白模块
-/// - 有排盘后：按「运势走势 / 性格与天赋 / 事业财运 / 感情关系 / 健康作息 / 择日与开运 / 多术数对照」
-///   7 大类别清晰分组，每张卡片写清中文说明并标明「本地免费」或「AI 详批 · 消耗积分」。
+/// - 顶部：当前人物选择器 + 吸顶横向胶囊快捷跳转（今日 / 运势 / 性格 / 事业 / 感情 / 健康 / 开运 / 对照）
+/// - 点击胶囊平滑滚到对应板块，滚动时自动高亮当前胶囊
+/// - 每个板块默认只展示 1 张核心卡片，次要细节收入「展开更多细节」
 library;
 
 import 'package:flutter/material.dart';
@@ -35,7 +34,6 @@ import 'heming_page.dart';
 import 'index_page.dart';
 import 'synthesis_page.dart';
 
-
 String _klineLabel(KLineSystem s) => switch (s) {
       KLineSystem.ziwei => '紫微斗数',
       KLineSystem.bazi => '四柱八字',
@@ -49,17 +47,18 @@ String _klineLabel(KLineSystem s) => switch (s) {
       KLineSystem.qizheng => '七政四余',
     };
 
-enum _CompSection {
-  all('全部'),
-  fortune('运势走势'),
-  talent('性格与天赋'),
-  career('事业财运'),
-  love('感情关系'),
-  health('健康作息'),
-  lucky('择日与开运'),
-  compare('多术数对照');
+enum _CompJump {
+  today('today', '今日'),
+  fortune('fortune', '运势'),
+  talent('talent', '性格'),
+  career('career', '事业'),
+  love('love', '感情'),
+  health('health', '健康'),
+  lucky('lucky', '开运'),
+  compare('compare', '对照');
 
-  const _CompSection(this.label);
+  const _CompJump(this.id, this.label);
+  final String id;
   final String label;
 }
 
@@ -84,26 +83,41 @@ class _ComprehensivePageState extends State<ComprehensivePage> {
   LifeKLineData? _klineCache;
   String? _klineStamp;
   bool _initialBound = false;
-  _CompSection _section = _CompSection.all;
   List<CastHistoryEntry> _recentCasts = const [];
+  String? _castScope;
+
+  _CompJump _activeJump = _CompJump.today;
+  final Set<_CompJump> _expanded = <_CompJump>{};
+  bool _jumpLock = false;
+
+  final ScrollController _listController = ScrollController();
+  final ScrollController _jumpBarController = ScrollController();
+
+  late final Map<_CompJump, GlobalKey> _sectionKeys = {
+    for (final j in _CompJump.values) j: GlobalKey(),
+  };
+  late final Map<_CompJump, GlobalKey> _capsuleKeys = {
+    for (final j in _CompJump.values) j: GlobalKey(),
+  };
 
   @override
   void initState() {
     super.initState();
-    _loadRecentCasts();
+    _listController.addListener(_onListScroll);
   }
 
-  Future<void> _loadRecentCasts() async {
-    try {
-      final list = await HistoryStore.load(scope: 'guest');
-      if (!mounted) return;
-      setState(() => _recentCasts = list.take(5).toList(growable: false));
-    } catch (_) {}
+  @override
+  void dispose() {
+    _listController.removeListener(_onListScroll);
+    _listController.dispose();
+    _jumpBarController.dispose();
+    super.dispose();
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _syncCastScope();
     if (_initialBound) return;
     final target = widget.initialBirth;
     if (target == null) {
@@ -128,6 +142,76 @@ class _ComprehensivePageState extends State<ComprehensivePage> {
         });
       });
     }
+  }
+
+  void _syncCastScope() {
+    final scope = AppScope.maybeOf(context)?.user?.id ?? 'guest';
+    if (scope == _castScope) return;
+    _castScope = scope;
+    _loadRecentCasts(scope);
+  }
+
+  Future<void> _loadRecentCasts(String scope) async {
+    try {
+      final list = await HistoryStore.load(scope: scope);
+      if (!mounted) return;
+      setState(() => _recentCasts = list.take(5).toList(growable: false));
+    } catch (_) {}
+  }
+
+  void _onListScroll() {
+    if (_jumpLock || !_listController.hasClients) return;
+    _syncSpy();
+  }
+
+  void _syncSpy() {
+    _CompJump? hit;
+    // 取「顶部已越过探测线」的最后一个板块，作为当前高亮。
+    const probe = 168.0;
+    for (final j in _CompJump.values) {
+      final ctx = _sectionKeys[j]?.currentContext;
+      if (ctx == null) continue;
+      final box = ctx.findRenderObject();
+      if (box is! RenderBox || !box.hasSize) continue;
+      final top = box.localToGlobal(Offset.zero).dy;
+      if (top <= probe) hit = j;
+    }
+    if (hit != null && hit != _activeJump) {
+      setState(() => _activeJump = hit!);
+      _ensureCapsuleVisible(hit);
+    }
+  }
+
+  void _ensureCapsuleVisible(_CompJump j) {
+    final ctx = _capsuleKeys[j]?.currentContext;
+    if (ctx == null) return;
+    Scrollable.ensureVisible(
+      ctx,
+      alignment: 0.45,
+      duration: MjMotion.micro,
+      curve: MjMotion.softOut,
+    );
+  }
+
+  Future<void> _jumpTo(_CompJump j) async {
+    setState(() => _activeJump = j);
+    _jumpLock = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      _ensureCapsuleVisible(j);
+      final ctx = _sectionKeys[j]?.currentContext;
+      if (ctx != null && ctx.mounted) {
+        try {
+          await Scrollable.ensureVisible(
+            ctx,
+            alignment: 0.0,
+            duration: MjMotion.panel,
+            curve: MjMotion.appleEase,
+          );
+        } catch (_) {}
+      }
+      if (mounted) _jumpLock = false;
+    });
   }
 
   void _openChartForNew() {
@@ -159,219 +243,289 @@ class _ComprehensivePageState extends State<ComprehensivePage> {
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
+    _syncCastScope();
     final history = state.history;
     final synastryDone = state.synastryDone;
     final activeBirth = history.isEmpty
         ? null
         : history[_activeHistory.clamp(0, history.length - 1)];
+    final bottomInset = MediaQuery.of(context).viewPadding.bottom;
 
     return MjPageShell(
       title: '综合',
       subtitle: '单人命盘全景档案',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // ── 顶部人物选择器 / 无盘空状态 ──
-          if (activeBirth == null)
-            _buildEmptyState()
-          else ...[
-            _buildPersonPicker(history),
-            const SizedBox(height: MjGrid.s3),
-            _buildSectionFilter(),
-            const SizedBox(height: MjGrid.s4),
-            // 今日概览（可热更新开关 comprehensive.todayOverview / uiModules）
-            if (RemoteConfigService.instance.config.feature('comprehensive.todayOverview') &&
-                RemoteConfigService.instance.config.uiModules.sectionEnabled('todayOverview')) ...[
-              TodayOverviewCard(birth: activeBirth),
-              const SizedBox(height: MjGrid.s5),
-            ],
-
-            // ── 01 运势走势 ──
-            if (_show(_CompSection.fortune)) ...[
-              const _GroupHeading(
-                no: '01',
-                title: '运势走势',
-                desc: '年度提要、12 个月流月、人生 K 线与本周 7 天提醒，全部本地免费推演',
-              ),
-              AnnualAndMonthlyCard(
-                birth: activeBirth,
-                onAskAi: (q) => _askAiForBirth(activeBirth, q),
-              ),
-              const SizedBox(height: MjGrid.s3),
-              _buildKLineCard(activeBirth),
-              const SizedBox(height: MjGrid.s3),
-              WeeklyReminderCard(birth: activeBirth),
-              const SizedBox(height: MjGrid.s6),
-            ],
-
-            // ── 02 性格与天赋 ──
-            if (_show(_CompSection.talent)) ...[
-              const _GroupHeading(
-                no: '02',
-                title: '性格与天赋',
-                desc: '五行能量平衡雷达 + 天赋脑图与前世剧场，帮你看清自身长板',
-              ),
-              FiveElementsRadarCard(birth: activeBirth),
-              const SizedBox(height: MjGrid.s3),
-              _pairGrid(
-                _FeatureEntryCard(
-                  title: '天赋脑图',
-                  desc: '按命盘拆出六类核心能力，并附上对应星曜依据（白话说明）',
-                  isAi: false,
-                  onTap: () => _openSynthesis(activeBirth, SynthKind.talent),
-                ),
-                _FeatureEntryCard(
-                  title: '前世剧场',
-                  desc: '以命宫、福德、迁移星曜为文学母题的三幕故事（虚构娱乐）',
-                  isAi: false,
-                  onTap: () => _openSynthesis(activeBirth, SynthKind.theatre),
-                ),
-              ),
-              const SizedBox(height: MjGrid.s6),
-            ],
-
-            // ── 03 事业财运 ──
-            if (_show(_CompSection.career)) ...[
-              const _GroupHeading(
-                no: '03',
-                title: '事业财运',
-                desc: '官禄财帛核心速览与日常问事决策辅助',
-              ),
-              CareerWealthCard(
-                birth: activeBirth,
-                onAskAi: (q) => _askAiForBirth(activeBirth, q),
-              ),
-              const SizedBox(height: MjGrid.s6),
-            ],
-
-            // ── 04 感情关系 ──
-            if (_show(_CompSection.love)) ...[
-              const _GroupHeading(
-                no: '04',
-                title: '感情关系',
-                desc: '支持两个已排盘的人快速匹配，并可深入紫微合盘与四维关系指数',
-              ),
-              QuickPairMatchCard(
-                primary: activeBirth,
-                allBirths: history,
-                onOpenHeming: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(builder: (_) => const HemingPage()),
-                ),
-              ),
-              const SizedBox(height: MjGrid.s3),
-              _FeatureEntryCard(
-                title: '紫微合盘 · 深度双人关系',
-                desc: '把两张命盘叠在一起，看夫妻宫、福德宫与四化如何互相触发',
-                badgeLabel: synastryDone ? '已出结果 · 查看' : '本地免费 · 可选 AI',
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(builder: (_) => const HemingPage()),
-                ),
-              ),
-              const SizedBox(height: MjGrid.s3),
-              _pairGrid(
-                _indexCard(IndexKind.affinity, activeBirth, synastryDone),
-                _indexCard(IndexKind.reunion, activeBirth, synastryDone),
-              ),
-              const SizedBox(height: MjGrid.s3),
-              _pairGrid(
-                _indexCard(IndexKind.business, activeBirth, synastryDone),
-                _indexCard(IndexKind.friend, activeBirth, synastryDone),
-              ),
-              const SizedBox(height: MjGrid.s3),
-              _FeatureEntryCard(
-                title: '命定三人',
-                desc: '按大限给夫妻宫打分，挑出人生三个关键关系窗口期',
-                isAi: false,
-                onTap: () => _openSynthesis(activeBirth, SynthKind.encounters),
-              ),
-              const SizedBox(height: MjGrid.s6),
-            ],
-
-            // ── 05 健康作息 ──
-            if (_show(_CompSection.health)) ...[
-              const _GroupHeading(
-                no: '05',
-                title: '健康作息',
-                desc: '按五行偏弱提供作息饮食提醒与四维命理体检（不代替医疗建议）',
-              ),
-              HealthRhythmCard(birth: activeBirth),
-              const SizedBox(height: MjGrid.s3),
-              _FeatureEntryCard(
-                title: '命理体检',
-                desc: '健康、关系、事业、财务四维打分与弱宫提醒',
-                isAi: false,
-                onTap: () => _openSynthesis(activeBirth, SynthKind.checkup),
-              ),
-              const SizedBox(height: MjGrid.s6),
-            ],
-
-            // ── 06 择日与开运 ──
-            if (_show(_CompSection.lucky)) ...[
-              const _GroupHeading(
-                no: '06',
-                title: '择日与开运',
-                desc: '复用每日黄历筛选专属吉日吉时，并提供幸运色、数字与方位参考',
-              ),
-              LuckyAndAuspiciousCard(birth: activeBirth),
-              const SizedBox(height: MjGrid.s3),
-              _FeatureEntryCard(
-                title: '旺运地图',
-                desc: '结合八宅命卦与八字喜用，给出床位与书桌方位建议',
-                isAi: false,
-                onTap: () => _openSynthesis(activeBirth, SynthKind.atlas),
-              ),
-              const SizedBox(height: MjGrid.s6),
-            ],
-
-            // ── 07 多术数对照（含三盘共振雷达、今日决策罗盘与未来十年节点） ──
-            if (_show(_CompSection.compare)) ...[
-              const _GroupHeading(
-                no: '07',
-                title: '多术数对照',
-                desc: '把紫微、八字、吠陀、西洋占星与近期塔罗/占卜记录放在一起印证',
-              ),
-              MultiMethodCompareCard(
-                birth: activeBirth,
-                recentCasts: _recentCasts,
-              ),
-              const SizedBox(height: MjGrid.s3),
-              ComprehensiveInsightCards(
-                birth: activeBirth,
-                onNeedChart: _openChartForNew,
-                onOpenAi: _askAiForBirth,
-              ),
-              const SizedBox(height: MjGrid.s3),
-              _FeatureEntryCard(
-                title: '典籍资料库 · 跨术数速查',
-                desc: '查看西洋占星、塔罗、紫微、八字原典与专业条文',
-                isAi: false,
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const DatasetPage(initialId: 'western_astro'),
+      scroll: activeBirth == null,
+      child: activeBirth == null
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _buildEmptyState(),
+                _buildDisclaimer(),
+              ],
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _buildPersonPicker(history),
+                const SizedBox(height: MjGrid.s2),
+                _buildJumpBar(),
+                const SizedBox(height: MjGrid.s2),
+                Expanded(
+                  child: SingleChildScrollView(
+                    controller: _listController,
+                    physics: const BouncingScrollPhysics(
+                      parent: AlwaysScrollableScrollPhysics(),
+                    ),
+                    padding: EdgeInsets.only(
+                      bottom: MjGrid.s12 + 76 + bottomInset,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: _buildSections(
+                        birth: activeBirth,
+                        history: history,
+                        synastryDone: synastryDone,
+                      ),
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: MjGrid.s6),
-            ],
-          ],
+              ],
+            ),
+    );
+  }
 
-          Divider(color: MjColors.goldLine.withValues(alpha: 0.15), height: 1),
+  List<Widget> _buildSections({
+    required BirthInfo birth,
+    required List<BirthInfo> history,
+    required bool synastryDone,
+  }) {
+    final todayOn =
+        RemoteConfigService.instance.config.feature('comprehensive.todayOverview') &&
+            RemoteConfigService.instance.config.uiModules
+                .sectionEnabled('todayOverview');
+
+    return [
+      _sectionWrap(
+        _CompJump.today,
+        title: '今日',
+        core: todayOn
+            ? TodayOverviewCard(birth: birth)
+            : const SizedBox.shrink(),
+      ),
+      _sectionWrap(
+        _CompJump.fortune,
+        title: '运势',
+        core: AnnualAndMonthlyCard(
+          birth: birth,
+          onAskAi: (q) => _askAiForBirth(birth, q),
+        ),
+        extras: [
+          _buildKLineCard(birth),
           const SizedBox(height: MjGrid.s3),
-          Text(
-            '以上综合推演均为传统文化与算法演示，本地模块免费即时呈现，AI 深度解读需手动点击开始；不构成医疗、投资、法律或重大决策建议。',
-            style: TextStyle(
-              fontFamily: MjFont.sans,
-              fontSize: 11,
-              height: 1.65,
-              color: MjColors.textMuted,
+          WeeklyReminderCard(birth: birth),
+        ],
+      ),
+      _sectionWrap(
+        _CompJump.talent,
+        title: '性格',
+        core: FiveElementsRadarCard(birth: birth),
+        extras: [
+          _pairGrid(
+            _FeatureEntryCard(
+              title: '天赋脑图',
+              desc: '按命盘拆出六类核心能力，并附上对应星曜依据（白话说明）',
+              isAi: false,
+              onTap: () => _openSynthesis(birth, SynthKind.talent),
+            ),
+            _FeatureEntryCard(
+              title: '前世剧场',
+              desc: '以命宫、福德、迁移星曜为文学母题的三幕故事（虚构娱乐）',
+              isAi: false,
+              onTap: () => _openSynthesis(birth, SynthKind.theatre),
             ),
           ),
         ],
       ),
+      _sectionWrap(
+        _CompJump.career,
+        title: '事业',
+        core: CareerWealthCard(
+          birth: birth,
+          onAskAi: (q) => _askAiForBirth(birth, q),
+        ),
+      ),
+      _sectionWrap(
+        _CompJump.love,
+        title: '感情',
+        core: QuickPairMatchCard(
+          primary: birth,
+          allBirths: history,
+          onOpenHeming: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const HemingPage()),
+          ),
+        ),
+        extras: [
+          _FeatureEntryCard(
+            title: '紫微合盘 · 深度双人关系',
+            desc: '把两张命盘叠在一起，看夫妻宫、福德宫与四化如何互相触发',
+            badgeLabel: synastryDone ? '已出结果 · 查看' : '本地免费 · 可选 AI',
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const HemingPage()),
+            ),
+          ),
+          const SizedBox(height: MjGrid.s3),
+          _pairGrid(
+            _indexCard(IndexKind.affinity, birth, synastryDone),
+            _indexCard(IndexKind.reunion, birth, synastryDone),
+          ),
+          const SizedBox(height: MjGrid.s3),
+          _pairGrid(
+            _indexCard(IndexKind.business, birth, synastryDone),
+            _indexCard(IndexKind.friend, birth, synastryDone),
+          ),
+          const SizedBox(height: MjGrid.s3),
+          _FeatureEntryCard(
+            title: '命定三人',
+            desc: '按大限给夫妻宫打分，挑出人生三个关键关系窗口期',
+            isAi: false,
+            onTap: () => _openSynthesis(birth, SynthKind.encounters),
+          ),
+        ],
+      ),
+      _sectionWrap(
+        _CompJump.health,
+        title: '健康',
+        core: HealthRhythmCard(birth: birth),
+        extras: [
+          _FeatureEntryCard(
+            title: '命理体检',
+            desc: '健康、关系、事业、财务四维打分与弱宫提醒',
+            isAi: false,
+            onTap: () => _openSynthesis(birth, SynthKind.checkup),
+          ),
+        ],
+      ),
+      _sectionWrap(
+        _CompJump.lucky,
+        title: '开运',
+        core: LuckyAndAuspiciousCard(birth: birth),
+        extras: [
+          _FeatureEntryCard(
+            title: '旺运地图',
+            desc: '结合八宅命卦与八字喜用，给出床位与书桌方位建议',
+            isAi: false,
+            onTap: () => _openSynthesis(birth, SynthKind.atlas),
+          ),
+        ],
+      ),
+      _sectionWrap(
+        _CompJump.compare,
+        title: '对照',
+        core: MultiMethodCompareCard(
+          birth: birth,
+          recentCasts: _recentCasts,
+        ),
+        extras: [
+          ComprehensiveInsightCards(
+            birth: birth,
+            onNeedChart: _openChartForNew,
+            onOpenAi: _askAiForBirth,
+          ),
+          const SizedBox(height: MjGrid.s3),
+          _FeatureEntryCard(
+            title: '典籍资料库 · 跨术数速查',
+            desc: '查看西洋占星、塔罗、紫微、八字原典与专业条文',
+            isAi: false,
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const DatasetPage(initialId: 'western_astro'),
+              ),
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: MjGrid.s4),
+      _buildDisclaimer(),
+    ];
+  }
+
+  Widget _sectionWrap(
+    _CompJump jump, {
+    required String title,
+    required Widget core,
+    List<Widget> extras = const [],
+  }) {
+    return KeyedSubtree(
+      key: _sectionKeys[jump],
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: MjGrid.s5),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _GroupHeading(title: title),
+            core,
+            if (extras.isNotEmpty) _fold(jump, extras),
+          ],
+        ),
+      ),
     );
   }
 
-  bool _show(_CompSection s) => _section == _CompSection.all || _section == s;
+  Widget _fold(_CompJump id, List<Widget> extras) {
+    final open = _expanded.contains(id);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: MjGrid.s2),
+        Center(
+          child: MjInkCapsule(
+            key: ValueKey('comp-expand-${id.id}'),
+            label: open ? '收起细节' : '展开更多细节',
+            active: open,
+            onTap: () => setState(() {
+              if (open) {
+                _expanded.remove(id);
+              } else {
+                _expanded.add(id);
+              }
+            }),
+          ),
+        ),
+        ClipRect(
+          child: Align(
+            alignment: Alignment.topCenter,
+            heightFactor: open ? 1.0 : 0.0,
+            child: Padding(
+              padding: const EdgeInsets.only(top: MjGrid.s3),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: extras,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildDisclaimer() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Divider(color: MjColors.goldLine.withValues(alpha: 0.15), height: 1),
+        const SizedBox(height: MjGrid.s3),
+        Text(
+          '以上综合推演均为传统文化与算法演示，本地模块免费即时呈现，AI 深度解读需手动点击开始；不构成医疗、投资、法律或重大决策建议。',
+          style: TextStyle(
+            fontFamily: MjFont.sans,
+            fontSize: 11,
+            height: 1.65,
+            color: MjColors.textMuted,
+          ),
+        ),
+      ],
+    );
+  }
 
   /// 无排盘记录时的清晰价值预告空状态（不渲染任何虚假或无归属的模块）。
   Widget _buildEmptyState() {
@@ -384,52 +538,44 @@ class _ComprehensivePageState extends State<ComprehensivePage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  Icon(
-                    Icons.auto_awesome_outlined,
-                    size: 18,
-                    color: MjColors.goldBright,
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    '先有一张命盘，解锁专属综合档案',
-                    style: TextStyle(
-                      fontFamily: MjFont.serif,
-                      fontSize: 18,
-                      color: MjColors.textPrimary,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: MjGrid.s3),
               Text(
-                '综合页的每一项分析都严格绑定单个已排盘的人。首次使用只需填出生日期即可排盘，无需注册登录；以下 7 大模块全部免费本地生成：',
+                '先有一张命盘，解锁专属综合档案',
                 style: TextStyle(
-                  fontFamily: MjFont.sans,
-                  fontSize: 13,
-                  height: 1.6,
-                  color: MjColors.textSecondary,
+                  fontFamily: MjFont.serif,
+                  fontSize: 18,
+                  height: 1.35,
+                  color: MjColors.textPrimary,
                 ),
               ),
               const SizedBox(height: MjGrid.s3),
+              Text(
+                '综合页的每一项分析都严格绑定单个已排盘的人。首次使用只需填出生日期即可排盘，无需注册登录。排好后可按今日、运势、性格、事业、感情、健康、开运、对照八个板块查看。',
+                style: TextStyle(
+                  fontFamily: MjFont.sans,
+                  fontSize: 13,
+                  height: 1.65,
+                  color: MjColors.textSecondary,
+                ),
+              ),
+              const SizedBox(height: MjGrid.s4),
               for (final item in const [
-                '01 运势走势：年度提要、12 个月流月、人生 K 线与每周提醒',
-                '02 性格与天赋：五行平衡雷达图、天赋脑图与前世剧场',
-                '03 事业财运：官禄财帛速览与今日决策罗盘',
-                '04 感情关系：双人关系快测、紫微合盘与四维关系指数',
-                '05 健康作息：五行养护节奏与四维命理体检',
-                '06 择日与开运：近期专属吉日吉时、幸运色、数字与方位',
-                '07 多术数对照：紫微、八字、吠陀、占星与塔罗一站比对',
+                '今日 · 当天提要',
+                '运势 · 年度走势',
+                '性格 · 五行与气质',
+                '事业 · 工作与财运',
+                '感情 · 关系快测',
+                '健康 · 作息提醒',
+                '开运 · 吉日与幸运提示',
+                '对照 · 多术数印证',
               ])
                 Padding(
-                  padding: const EdgeInsets.only(bottom: 6),
+                  padding: const EdgeInsets.only(bottom: MjGrid.s1),
                   child: Text(
                     '· $item',
                     style: TextStyle(
                       fontFamily: MjFont.sans,
-                      fontSize: 12,
-                      height: 1.5,
+                      fontSize: 12.5,
+                      height: 1.55,
                       color: MjColors.textMuted,
                     ),
                   ),
@@ -515,21 +661,38 @@ class _ComprehensivePageState extends State<ComprehensivePage> {
     );
   }
 
-  /// 7 大场景横向筛选胶囊，帮新手快速定位想看的内容。
-  Widget _buildSectionFilter() {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: [
-          for (final s in _CompSection.values) ...[
-            MjInkCapsule(
-              label: s.label,
-              active: _section == s,
-              onTap: () => setState(() => _section = s),
-            ),
-            const SizedBox(width: MjGrid.s2),
+  /// 吸顶横向胶囊快捷跳转栏。
+  Widget _buildJumpBar() {
+    return Container(
+      key: const ValueKey('comp-jump-bar'),
+      padding: const EdgeInsets.symmetric(
+        horizontal: MjGrid.s2,
+        vertical: MjGrid.s2,
+      ),
+      decoration: BoxDecoration(
+        color: MjColors.surfaceFloating,
+        borderRadius: BorderRadius.circular(MjRadius.inner),
+        border: Border.all(color: MjColors.hairline, width: 1),
+      ),
+      child: SingleChildScrollView(
+        controller: _jumpBarController,
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            for (final j in _CompJump.values) ...[
+              KeyedSubtree(
+                key: _capsuleKeys[j],
+                child: MjInkCapsule(
+                  key: ValueKey('comp-jump-${j.id}'),
+                  label: j.label,
+                  active: _activeJump == j,
+                  onTap: () => _jumpTo(j),
+                ),
+              ),
+              if (j != _CompJump.values.last) const SizedBox(width: MjGrid.s2),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -721,56 +884,22 @@ class _ComprehensivePageState extends State<ComprehensivePage> {
 }
 
 class _GroupHeading extends StatelessWidget {
-  const _GroupHeading({
-    required this.no,
-    required this.title,
-    required this.desc,
-  });
+  const _GroupHeading({required this.title});
 
-  final String no;
   final String title;
-  final String desc;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: MjGrid.s3),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Text(
-                no,
-                style: TextStyle(
-                  fontFamily: MjFont.mono,
-                  fontSize: 11,
-                  letterSpacing: 1.5,
-                  color: MjColors.goldBright,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                title,
-                style: TextStyle(
-                  fontFamily: MjFont.serif,
-                  fontSize: 18,
-                  color: MjColors.textPrimary,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 3),
-          Text(
-            desc,
-            style: TextStyle(
-              fontFamily: MjFont.sans,
-              fontSize: 12,
-              height: 1.5,
-              color: MjColors.textMuted,
-            ),
-          ),
-        ],
+      padding: const EdgeInsets.only(bottom: MjGrid.s2),
+      child: Text(
+        title,
+        style: TextStyle(
+          fontFamily: MjFont.serif,
+          fontSize: 18,
+          height: 1.25,
+          color: MjColors.textPrimary,
+        ),
       ),
     );
   }

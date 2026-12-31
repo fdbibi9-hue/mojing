@@ -116,11 +116,19 @@ class AppState extends ChangeNotifier {
   MjUser? _user;
   MjRewards? _rewards;
   bool _booting = true;
+  bool _sessionExpired = false;
+  String? _lastUserEmail;
 
   String? get token => _token;
   MjUser? get user => _user;
   bool get isLoggedIn => (_token ?? '').isNotEmpty;
   bool get booting => _booting;
+
+  /// 登录已过期（凭证失效且续期失败），用于温和提示重新登录；本地排盘与设置仍保留。
+  bool get sessionExpired => _sessionExpired;
+
+  /// 上次成功登录/注册的邮箱，方便过期后一键重登。
+  String? get lastUserEmail => _lastUserEmail;
 
   /// 积分（本地缓存，登录后由服务器校正）
   double get points => _user?.points ?? 0;
@@ -387,6 +395,14 @@ class AppState extends ChangeNotifier {
       try {
         _restoreCachedUser(sp);
       } catch (_) {}
+      try {
+        _lastUserEmail = sp.getString('mj.lastUserEmail');
+        if ((_lastUserEmail == null || _lastUserEmail!.isEmpty) &&
+            (_user?.email.isNotEmpty ?? false)) {
+          _lastUserEmail = _user!.email;
+          await sp.setString('mj.lastUserEmail', _user!.email);
+        }
+      } catch (_) {}
 
       try {
         _selectedModelId = sp.getString('mj.modelId');
@@ -528,10 +544,12 @@ class AppState extends ChangeNotifier {
     MjHttp.instance.sessionToken = _token;
     _refreshToken = r.refreshToken;
     _user = r.user ?? await _auth.me(r.token);
+    _sessionExpired = false;
     await _prefs?.setString('mj.token', r.token);
     if (r.refreshToken != null) {
       await _prefs?.setString('mj.refreshToken', r.refreshToken!);
     }
+    await _rememberLastUserEmail(_user?.email ?? email);
     await _persistCachedUser();
     notifyListeners();
     unawaited(syncHistoryFromCloud());
@@ -557,10 +575,12 @@ class AppState extends ChangeNotifier {
     MjHttp.instance.sessionToken = _token;
     _refreshToken = r.refreshToken;
     _user = r.user ?? await _auth.me(r.token);
+    _sessionExpired = false;
     await _prefs?.setString('mj.token', r.token);
     if (r.refreshToken != null) {
       await _prefs?.setString('mj.refreshToken', r.refreshToken!);
     }
+    await _rememberLastUserEmail(_user?.email ?? email);
     await _persistCachedUser();
     notifyListeners();
     unawaited(refreshUser());
@@ -568,14 +588,13 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> logout() async {
-    _token = null;
-    MjHttp.instance.sessionToken = null;
-    _refreshToken = null;
-    _user = null;
-    _rewards = null;
-    await _prefs?.remove('mj.token');
-    await _prefs?.remove('mj.refreshToken');
-    await _prefs?.remove('mj.cachedUser');
+    await _clearSession(expired: false);
+  }
+
+  /// 关掉登录过期提示条（不改变登录态）。
+  void dismissSessionExpired() {
+    if (!_sessionExpired) return;
+    _sessionExpired = false;
     notifyListeners();
   }
 
@@ -670,8 +689,8 @@ class AppState extends ChangeNotifier {
           }
           return;
         }
-        // 401 且 refresh 也失败：清掉登录态与账号缓存，但保留历史
-        await _clearSession();
+        // 401 且 refresh 也失败：只清登录凭证，本地排盘/设置/历史一条不丢
+        await _clearSession(expired: true);
       }
     } catch (_) {
       // 网络问题、超时或其他非 401 错误：保持 token / refreshToken / user
@@ -694,16 +713,29 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> _clearSession() async {
+  /// 只清理登录凭证（token / refreshToken / cachedUser）。
+  ///
+  /// **绝不触碰**本地排盘、主题、画质、阅读偏好、草稿、起课历史、
+  /// AI 解读历史和 [mj.lastUserEmail]。
+  Future<void> _clearSession({bool expired = false}) async {
     _token = null;
     MjHttp.instance.sessionToken = null;
     _refreshToken = null;
     _user = null;
     _rewards = null;
+    _sessionExpired = expired;
     await _prefs?.remove('mj.token');
     await _prefs?.remove('mj.refreshToken');
     await _prefs?.remove('mj.cachedUser');
     notifyListeners();
+  }
+
+  Future<void> _rememberLastUserEmail(String? email) async {
+    final v = (email ?? '').trim();
+    if (v.isEmpty) return;
+    _lastUserEmail = v;
+    _sessionExpired = false;
+    await _prefs?.setString('mj.lastUserEmail', v);
   }
 
   void _restoreCachedUser(SharedPreferences sp) {
@@ -723,6 +755,11 @@ class AppState extends ChangeNotifier {
     if (u == null) {
       await _prefs?.remove('mj.cachedUser');
       return;
+    }
+    _sessionExpired = false;
+    if (u.email.isNotEmpty) {
+      _lastUserEmail = u.email;
+      await _prefs?.setString('mj.lastUserEmail', u.email);
     }
     try {
       await _prefs?.setString(

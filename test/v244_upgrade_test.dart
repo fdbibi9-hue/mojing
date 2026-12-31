@@ -43,9 +43,9 @@ void main() {
   });
 
   test('版本号升级至 2.4.6+2000040 且更新日志无内部术语', () {
-    expect(kAppVersion, '2.7.0');
-    expect(kAppBuildNumber, 2000049);
-    expect(kChangelog.first.version, '2.7.0');
+    expect(kAppVersion, '2.7.1');
+    expect(kAppBuildNumber, 2000050);
+    expect(kChangelog.first.version, '2.7.1');
     final joined = kChangelog.first.items.join(' ');
     for (final forbidden in ['nginx', '运维', '服务器', '内网', '接口', '热更']) {
       expect(joined.contains(forbidden), isFalse, reason: '不应包含内部词 $forbidden');
@@ -173,6 +173,9 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.text('当前人物（切换即全页同步）'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const ValueKey('comp-expand-compare')));
+    await tester.tap(find.byKey(const ValueKey('comp-expand-compare')));
+    await tester.pump();
     expect(find.textContaining('命主 · 素月 · 1996-11-08 · 女'), findsNWidgets(3));
 
     // 点击切换到青木

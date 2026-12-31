@@ -11,8 +11,8 @@ import 'package:mojing_app/pages/chart_cross_nav.dart';
 void main() {
   group('v2.4.6 版本与知识库模型测试', () {
     test('版本号递增为 2.4.6+2000040', () {
-      expect(kAppVersion, '2.7.0');
-      expect(kAppBuildNumber, 2000049);
+      expect(kAppVersion, '2.7.1');
+      expect(kAppBuildNumber, 2000050);
     });
 
     test('filterDatasetsByCategory 正确区分东玄与西玄典籍', () {

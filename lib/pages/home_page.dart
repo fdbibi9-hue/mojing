@@ -20,8 +20,10 @@ import '../engine/types.dart';
 import '../state/app_state.dart';
 import '../state/stores.dart';
 import 'almanac_home_card.dart';
+import 'auth_page.dart';
 import '../widgets/liquid_glass.dart';
 import '../widgets/page_shell.dart';
+import '../widgets/session_expired_banner.dart';
 import '../widgets/surface.dart';
 import 'model_intro_page.dart';
 import 'trash_page.dart';
@@ -183,6 +185,15 @@ class _HomePageState extends State<HomePage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        SessionExpiredBanner(
+                          onRelogin: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => const AuthPage(),
+                              ),
+                            );
+                          },
+                        ),
                         const _Hero(),
                         const SizedBox(height: MjGrid.s5),
                         ListenableBuilder(

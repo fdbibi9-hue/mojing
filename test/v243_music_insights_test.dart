@@ -301,6 +301,10 @@ void main() {
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
+    await tester.ensureVisible(find.byKey(const ValueKey('comp-expand-compare')));
+    await tester.tap(find.byKey(const ValueKey('comp-expand-compare')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('三盘共振 · 命理雷达'), findsOneWidget);
     expect(find.text('今日决策罗盘 · 问事速断'), findsOneWidget);
     expect(find.text('人生大运关键节点速览'), findsOneWidget);

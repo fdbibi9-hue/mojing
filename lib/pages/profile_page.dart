@@ -30,6 +30,7 @@ import '../widgets/ink_paper.dart';
 import '../widgets/liquid_glass.dart';
 import '../widgets/page_shell.dart';
 import '../widgets/remote_announcements.dart';
+import '../widgets/session_expired_banner.dart';
 import '../widgets/surface.dart';
 import 'auth_page.dart';
 import 'email_verify_page.dart';
@@ -229,6 +230,15 @@ class _ProfilePageState extends State<ProfilePage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          SessionExpiredBanner(
+            onRelogin: () {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const AuthPage(),
+                ),
+              );
+            },
+          ),
           // ── 账户折子：核心数据卡（纸感主卡）──────────────────
           _AccountCard(
             user: user,
