@@ -1,0 +1,547 @@
+{
+  "schema": 1,
+  "title": "墨荆高风险 IP 通报库 / Mojing High-Risk IP Registry",
+  "description": "因高频访问触发复核而在 48 小时内未完成验证的 IP，以及确认的攻击来源 IP。其他站长可将此名单导入自己的 Nginx / UFW / 应用层黑名单，避免同一 IP 继续攻击。",
+  "updated_at": "2027-01-01T15:42:06.972Z",
+  "count": 76,
+  "policy": {
+    "rate_limit": "70 requests/min + burst 10 (blocked on ~81st request in 60 seconds)",
+    "review_window_hours": 48,
+    "promotion": "pending -> verified_high_risk when no completed review within 48h",
+    "clearance_minutes": 30
+  },
+  "ips": [
+    {
+      "ip": "101.96.202.177",
+      "status": "blocked_attack",
+      "blacklisted_at": "2026-12-26T00:00:00Z",
+      "reason": "mojing-attack-20261226-r2-ssh-portscan",
+      "source": "mojing-ufw-attack-blocklist"
+    },
+    {
+      "ip": "103.59.161.117",
+      "status": "blocked_attack",
+      "blacklisted_at": "2026-12-26T00:00:00Z",
+      "reason": "mojing-attack-20261218",
+      "source": "mojing-ufw-attack-blocklist"
+    },
+    {
+      "ip": "107.174.164.125",
+      "status": "blocked_attack",
+      "blacklisted_at": "2026-12-26T00:00:00Z",
+      "reason": "mojing-attack-20261218",
+      "source": "mojing-ufw-attack-blocklist"
+    },
+    {
+      "ip": "120.46.176.136",
+      "status": "blocked_attack",
+      "blacklisted_at": "2026-12-26T00:00:00Z",
+      "reason": "mojing-attack-20261226-r2-protocol-scan",
+      "source": "mojing-ufw-attack-blocklist"
+    },
+    {
+      "ip": "125.71.97.44",
+      "status": "blocked_attack",
+      "blacklisted_at": "2026-12-26T00:00:00Z",
+      "reason": "mojing-attack-20261226-r2-web-scanner-admin",
+      "source": "mojing-ufw-attack-blocklist"
+    },
+    {
+      "ip": "138.226.239.233",
+      "status": "blocked_attack",
+      "blacklisted_at": "2026-12-26T00:00:00Z",
+      "reason": "mojing-attack-20261226-r2-ssh-portscan",
+      "source": "mojing-ufw-attack-blocklist"
+    },
+    {
+      "ip": "138.226.239.234",
+      "status": "blocked_attack",
+      "blacklisted_at": "2026-12-26T00:00:00Z",
+      "reason": "mojing-attack-20261226-r2-ssh-portscan",
+      "source": "mojing-ufw-attack-blocklist"
+    },
+    {
+      "ip": "139.196.239.110",
+      "status": "blocked_attack",
+      "blacklisted_at": "2026-12-26T00:00:00Z",
+      "reason": "mojing-attack-20261226-r2-web-scanner-env-sshkey",
+      "source": "mojing-ufw-attack-blocklist"
+    },
+    {
+      "ip": "147.124.222.112",
+      "status": "blocked_attack",
+      "blacklisted_at": "2026-12-26T00:00:00Z",
+      "reason": "mojing-attack-20261226-r2-exploit-screenconnect",
+      "source": "mojing-ufw-attack-blocklist"
+    },
+    {
+      "ip": "148.66.1.226",
+      "status": "blocked_attack",
+      "blacklisted_at": "2026-12-26T00:00:00Z",
+      "reason": "mojing-attack-20261226-r2-web-scanner-admin",
+      "source": "mojing-ufw-attack-blocklist"
+    },
+    {
+      "ip": "154.18.197.29",
+      "status": "blocked_attack",
+      "blacklisted_at": "2026-12-26T00:00:00Z",
+      "reason": "mojing-attack-20261226-r2-ssh-portscan",
+      "source": "mojing-ufw-attack-blocklist"
+    },
+    {
+      "ip": "156.38.16.242",
+      "status": "blocked_attack",
+      "blacklisted_at": "2026-12-26T00:00:00Z",
+      "reason": "mojing-attack-20261218",
+      "source": "mojing-ufw-attack-blocklist"
+    },
+    {
+      "ip": "164.163.115.168",
+      "status": "blocked_attack",
+      "blacklisted_at": "2026-12-26T00:00:00Z",
+      "reason": "mojing-attack-20261226-r2-exploit-boaform",
+      "source": "mojing-ufw-attack-blocklist"
+    },
+    {
+      "ip": "165.232.100.150",
+      "status": "blocked_attack",
+      "blacklisted_at": "2026-12-26T00:00:00Z",
+      "reason": "mojing-attack-20261218",
+      "source": "mojing-ufw-attack-blocklist"
+    },
+    {
+      "ip": "165.232.165.86",
+      "status": "blocked_attack",
+      "blacklisted_at": "2026-12-26T00:00:00Z",
+      "reason": "mojing-attack-20261218",
+      "source": "mojing-ufw-attack-blocklist"
+    },
+    {
+      "ip": "165.245.218.230",
+      "status": "blocked_attack",
+      "blacklisted_at": "2026-12-26T00:00:00Z",
+      "reason": "mojing-attack-20261226-r2-protocol-scan",
+      "source": "mojing-ufw-attack-blocklist"
+    },
+    {
+      "ip": "167.172.86.97",
+      "status": "blocked_attack",
+      "blacklisted_at": "2026-12-26T00:00:00Z",
+      "reason": "mojing-attack-20261218",
+      "source": "mojing-ufw-attack-blocklist"
+    },
+    {
+      "ip": "172.204.18.99",
+      "status": "blocked_attack",
+      "blacklisted_at": "2026-12-26T00:00:00Z",
+      "reason": "mojing-attack-20261226-r2-web-scanner-wp",
+      "source": "mojing-ufw-attack-blocklist"
+    },
+    {
+      "ip": "172.236.140.104",
+      "status": "blocked_attack",
+      "blacklisted_at": "2026-12-26T00:00:00Z",
+      "reason": "mojing-attack-20261218",
+      "source": "mojing-ufw-attack-blocklist"
+    },
+    {
+      "ip": "178.18.207.92",
+      "status": "blocked_attack",
+      "blacklisted_at": "2026-12-26T00:00:00Z",
+      "reason": "mojing-attack-20261218",
+      "source": "mojing-ufw-attack-blocklist"
+    },
+    {
+      "ip": "180.178.97.197",
+      "status": "blocked_attack",
+      "blacklisted_at": "2026-12-26T00:00:00Z",
+      "reason": "mojing-attack-20261218",
+      "source": "mojing-ufw-attack-blocklist"
+    },
+    {
+      "ip": "181.224.223.146",
+      "status": "blocked_attack",
+      "blacklisted_at": "2026-12-26T00:00:00Z",
+      "reason": "mojing-attack-20261226-r2-exploit-boaform",
+      "source": "mojing-ufw-attack-blocklist"
+    },
+    {
+      "ip": "185.177.72.15",
+      "status": "blocked_attack",
+      "blacklisted_at": "2026-12-26T00:00:00Z",
+      "reason": "mojing-attack-20261218",
+      "source": "mojing-ufw-attack-blocklist"
+    },
+    {
+      "ip": "187.121.152.159",
+      "status": "blocked_attack",
+      "blacklisted_at": "2026-12-26T00:00:00Z",
+      "reason": "mojing-attack-20261226-r2-exploit-boaform",
+      "source": "mojing-ufw-attack-blocklist"
+    },
+    {
+      "ip": "188.166.70.207",
+      "status": "blocked_attack",
+      "blacklisted_at": "2026-12-26T00:00:00Z",
+      "reason": "mojing-attack-20261226-r2-ssh-bruteforce",
+      "source": "mojing-ufw-attack-blocklist"
+    },
+    {
+      "ip": "191.37.168.3",
+      "status": "blocked_attack",
+      "blacklisted_at": "2026-12-26T00:00:00Z",
+      "reason": "mojing-attack-20261218",
+      "source": "mojing-ufw-attack-blocklist"
+    },
+    {
+      "ip": "193.47.62.148",
+      "status": "blocked_attack",
+      "blacklisted_at": "2026-12-26T00:00:00Z",
+      "reason": "mojing-attack-20261218",
+      "source": "mojing-ufw-attack-blocklist"
+    },
+    {
+      "ip": "2.180.214.5",
+      "status": "blocked_attack",
+      "blacklisted_at": "2026-12-26T00:00:00Z",
+      "reason": "mojing-attack-20261218",
+      "source": "mojing-ufw-attack-blocklist"
+    },
+    {
+      "ip": "2.57.121.112",
+      "status": "blocked_attack",
+      "blacklisted_at": "2026-12-26T00:00:00Z",
+      "reason": "mojing-attack-20261218",
+      "source": "mojing-ufw-attack-blocklist"
+    },
+    {
+      "ip": "200.59.104.62",
+      "status": "blocked_attack",
+      "blacklisted_at": "2026-12-26T00:00:00Z",
+      "reason": "mojing-attack-20261226-r2-exploit-boaform",
+      "source": "mojing-ufw-attack-blocklist"
+    },
+    {
+      "ip": "200.59.70.125",
+      "status": "blocked_attack",
+      "blacklisted_at": "2026-12-26T00:00:00Z",
+      "reason": "mojing-attack-20261226-r2-exploit-boaform",
+      "source": "mojing-ufw-attack-blocklist"
+    },
+    {
+      "ip": "200.69.43.166",
+      "status": "blocked_attack",
+      "blacklisted_at": "2026-12-26T00:00:00Z",
+      "reason": "mojing-attack-20261218",
+      "source": "mojing-ufw-attack-blocklist"
+    },
+    {
+      "ip": "200.69.43.34",
+      "status": "blocked_attack",
+      "blacklisted_at": "2026-12-26T00:00:00Z",
+      "reason": "mojing-attack-20261218",
+      "source": "mojing-ufw-attack-blocklist"
+    },
+    {
+      "ip": "200.69.51.20",
+      "status": "blocked_attack",
+      "blacklisted_at": "2026-12-26T00:00:00Z",
+      "reason": "mojing-attack-20261226-r2-exploit-boaform",
+      "source": "mojing-ufw-attack-blocklist"
+    },
+    {
+      "ip": "200.81.166.130",
+      "status": "blocked_attack",
+      "blacklisted_at": "2026-12-26T00:00:00Z",
+      "reason": "mojing-attack-20261218",
+      "source": "mojing-ufw-attack-blocklist"
+    },
+    {
+      "ip": "200.81.166.16",
+      "status": "blocked_attack",
+      "blacklisted_at": "2026-12-26T00:00:00Z",
+      "reason": "mojing-attack-20261226-r2-exploit-boaform",
+      "source": "mojing-ufw-attack-blocklist"
+    },
+    {
+      "ip": "200.81.166.181",
+      "status": "blocked_attack",
+      "blacklisted_at": "2026-12-26T00:00:00Z",
+      "reason": "mojing-attack-20261226-r2-exploit-boaform",
+      "source": "mojing-ufw-attack-blocklist"
+    },
+    {
+      "ip": "200.81.191.177",
+      "status": "blocked_attack",
+      "blacklisted_at": "2026-12-26T00:00:00Z",
+      "reason": "mojing-attack-20261226-r2-exploit-boaform",
+      "source": "mojing-ufw-attack-blocklist"
+    },
+    {
+      "ip": "200.81.191.8",
+      "status": "blocked_attack",
+      "blacklisted_at": "2026-12-26T00:00:00Z",
+      "reason": "mojing-attack-20261226-r2-exploit-boaform",
+      "source": "mojing-ufw-attack-blocklist"
+    },
+    {
+      "ip": "201.221.105.54",
+      "status": "blocked_attack",
+      "blacklisted_at": "2026-12-26T00:00:00Z",
+      "reason": "mojing-attack-20261218",
+      "source": "mojing-ufw-attack-blocklist"
+    },
+    {
+      "ip": "201.221.108.67",
+      "status": "blocked_attack",
+      "blacklisted_at": "2026-12-26T00:00:00Z",
+      "reason": "mojing-attack-20261218",
+      "source": "mojing-ufw-attack-blocklist"
+    },
+    {
+      "ip": "201.221.108.75",
+      "status": "blocked_attack",
+      "blacklisted_at": "2026-12-26T00:00:00Z",
+      "reason": "mojing-attack-20261218",
+      "source": "mojing-ufw-attack-blocklist"
+    },
+    {
+      "ip": "207.148.77.161",
+      "status": "blocked_attack",
+      "blacklisted_at": "2026-12-26T00:00:00Z",
+      "reason": "mojing-attack-20261218",
+      "source": "mojing-ufw-attack-blocklist"
+    },
+    {
+      "ip": "207.154.226.147",
+      "status": "blocked_attack",
+      "blacklisted_at": "2026-12-26T00:00:00Z",
+      "reason": "mojing-attack-20261226-r2-protocol-scan",
+      "source": "mojing-ufw-attack-blocklist"
+    },
+    {
+      "ip": "216.180.246.227",
+      "status": "blocked_attack",
+      "blacklisted_at": "2026-12-26T00:00:00Z",
+      "reason": "mojing-attack-20261218",
+      "source": "mojing-ufw-attack-blocklist"
+    },
+    {
+      "ip": "216.180.246.83",
+      "status": "blocked_attack",
+      "blacklisted_at": "2026-12-26T00:00:00Z",
+      "reason": "mojing-attack-20261218",
+      "source": "mojing-ufw-attack-blocklist"
+    },
+    {
+      "ip": "216.180.246.98",
+      "status": "blocked_attack",
+      "blacklisted_at": "2026-12-26T00:00:00Z",
+      "reason": "mojing-attack-20261218",
+      "source": "mojing-ufw-attack-blocklist"
+    },
+    {
+      "ip": "216.244.231.150",
+      "status": "blocked_attack",
+      "blacklisted_at": "2026-12-26T00:00:00Z",
+      "reason": "mojing-attack-20261218",
+      "source": "mojing-ufw-attack-blocklist"
+    },
+    {
+      "ip": "216.244.231.71",
+      "status": "blocked_attack",
+      "blacklisted_at": "2026-12-26T00:00:00Z",
+      "reason": "mojing-attack-20261218",
+      "source": "mojing-ufw-attack-blocklist"
+    },
+    {
+      "ip": "216.244.235.93",
+      "status": "blocked_attack",
+      "blacklisted_at": "2026-12-26T00:00:00Z",
+      "reason": "mojing-attack-20261226-r2-exploit-boaform",
+      "source": "mojing-ufw-attack-blocklist"
+    },
+    {
+      "ip": "38.224.37.219",
+      "status": "blocked_attack",
+      "blacklisted_at": "2026-12-26T00:00:00Z",
+      "reason": "mojing-attack-20261218",
+      "source": "mojing-ufw-attack-blocklist"
+    },
+    {
+      "ip": "42.248.197.67",
+      "status": "blocked_attack",
+      "blacklisted_at": "2026-12-26T00:00:00Z",
+      "reason": "mojing-attack-20261226-r2-ssh-portscan",
+      "source": "mojing-ufw-attack-blocklist"
+    },
+    {
+      "ip": "45.138.12.45",
+      "status": "blocked_attack",
+      "blacklisted_at": "2026-12-26T00:00:00Z",
+      "reason": "mojing-attack-20261218",
+      "source": "mojing-ufw-attack-blocklist"
+    },
+    {
+      "ip": "45.138.12.47",
+      "status": "blocked_attack",
+      "blacklisted_at": "2026-12-26T00:00:00Z",
+      "reason": "mojing-attack-20261218",
+      "source": "mojing-ufw-attack-blocklist"
+    },
+    {
+      "ip": "45.138.12.48",
+      "status": "blocked_attack",
+      "blacklisted_at": "2026-12-26T00:00:00Z",
+      "reason": "mojing-attack-20261218",
+      "source": "mojing-ufw-attack-blocklist"
+    },
+    {
+      "ip": "45.153.34.156",
+      "status": "blocked_attack",
+      "blacklisted_at": "2026-12-26T00:00:00Z",
+      "reason": "mojing-attack-20261218",
+      "source": "mojing-ufw-attack-blocklist"
+    },
+    {
+      "ip": "45.154.76.43",
+      "status": "blocked_attack",
+      "blacklisted_at": "2026-12-26T00:00:00Z",
+      "reason": "mojing-attack-20261218",
+      "source": "mojing-ufw-attack-blocklist"
+    },
+    {
+      "ip": "45.43.57.64",
+      "status": "blocked_attack",
+      "blacklisted_at": "2026-12-26T00:00:00Z",
+      "reason": "mojing-attack-20261226-r2-protocol-scan",
+      "source": "mojing-ufw-attack-blocklist"
+    },
+    {
+      "ip": "46.183.122.169",
+      "status": "blocked_attack",
+      "blacklisted_at": "2026-12-26T00:00:00Z",
+      "reason": "mojing-attack-20261226-r2-exploit-boaform",
+      "source": "mojing-ufw-attack-blocklist"
+    },
+    {
+      "ip": "47.102.184.31",
+      "status": "blocked_attack",
+      "blacklisted_at": "2026-12-26T00:00:00Z",
+      "reason": "mojing-attack-20261226-r2-web-scanner-phpmyadmin",
+      "source": "mojing-ufw-attack-blocklist"
+    },
+    {
+      "ip": "47.111.3.213",
+      "status": "blocked_attack",
+      "blacklisted_at": "2026-12-26T00:00:00Z",
+      "reason": "mojing-attack-20261226-r2-web-scanner-upload",
+      "source": "mojing-ufw-attack-blocklist"
+    },
+    {
+      "ip": "58.97.55.158",
+      "status": "blocked_attack",
+      "blacklisted_at": "2026-12-26T00:00:00Z",
+      "reason": "mojing-attack-20261218",
+      "source": "mojing-ufw-attack-blocklist"
+    },
+    {
+      "ip": "64.50.186.160",
+      "status": "blocked_attack",
+      "blacklisted_at": "2026-12-26T00:00:00Z",
+      "reason": "mojing-attack-20261218",
+      "source": "mojing-ufw-attack-blocklist"
+    },
+    {
+      "ip": "66.240.205.34",
+      "status": "blocked_attack",
+      "blacklisted_at": "2026-12-26T00:00:00Z",
+      "reason": "mojing-attack-20261226-r2-rat-gh0st-probe",
+      "source": "mojing-ufw-attack-blocklist"
+    },
+    {
+      "ip": "72.51.59.164",
+      "status": "blocked_attack",
+      "blacklisted_at": "2026-12-26T00:00:00Z",
+      "reason": "mojing-attack-20261226-r2-exploit-screenconnect",
+      "source": "mojing-ufw-attack-blocklist"
+    },
+    {
+      "ip": "77.90.185.81",
+      "status": "blocked_attack",
+      "blacklisted_at": "2026-12-26T00:00:00Z",
+      "reason": "mojing-attack-20261226-r2-protocol-scan",
+      "source": "mojing-ufw-attack-blocklist"
+    },
+    {
+      "ip": "8.129.237.158",
+      "status": "blocked_attack",
+      "blacklisted_at": "2026-12-26T00:00:00Z",
+      "reason": "mojing-attack-20261226-r2-web-scanner-upload",
+      "source": "mojing-ufw-attack-blocklist"
+    },
+    {
+      "ip": "80.94.95.115",
+      "status": "blocked_attack",
+      "blacklisted_at": "2026-12-26T00:00:00Z",
+      "reason": "mojing-attack-20261226-r2-ssh-portscan",
+      "source": "mojing-ufw-attack-blocklist"
+    },
+    {
+      "ip": "80.94.95.116",
+      "status": "blocked_attack",
+      "blacklisted_at": "2026-12-26T00:00:00Z",
+      "reason": "mojing-attack-20261226-r2-ssh-portscan",
+      "source": "mojing-ufw-attack-blocklist"
+    },
+    {
+      "ip": "82.200.235.132",
+      "status": "blocked_attack",
+      "blacklisted_at": "2026-12-26T00:00:00Z",
+      "reason": "mojing-attack-20261226-r2-ssh-portscan",
+      "source": "mojing-ufw-attack-blocklist"
+    },
+    {
+      "ip": "84.233.212.22",
+      "status": "blocked_attack",
+      "blacklisted_at": "2026-12-26T00:00:00Z",
+      "reason": "mojing-attack-20261226-r2-web-scanner-phpinfo-env",
+      "source": "mojing-ufw-attack-blocklist"
+    },
+    {
+      "ip": "91.80.133.105",
+      "status": "blocked_attack",
+      "blacklisted_at": "2026-12-26T00:00:00Z",
+      "reason": "mojing-attack-20261226-r2-exploit-boaform",
+      "source": "mojing-ufw-attack-blocklist"
+    },
+    {
+      "ip": "91.92.40.73",
+      "status": "blocked_attack",
+      "blacklisted_at": "2026-12-26T00:00:00Z",
+      "reason": "mojing-attack-20261218",
+      "source": "mojing-ufw-attack-blocklist"
+    },
+    {
+      "ip": "91.92.40.74",
+      "status": "blocked_attack",
+      "blacklisted_at": "2026-12-26T00:00:00Z",
+      "reason": "mojing-attack-20261218",
+      "source": "mojing-ufw-attack-blocklist"
+    },
+    {
+      "ip": "91.92.40.75",
+      "status": "blocked_attack",
+      "blacklisted_at": "2026-12-26T00:00:00Z",
+      "reason": "mojing-attack-20261218",
+      "source": "mojing-ufw-attack-blocklist"
+    },
+    {
+      "ip": "91.92.40.76",
+      "status": "blocked_attack",
+      "blacklisted_at": "2026-12-26T00:00:00Z",
+      "reason": "mojing-attack-20261218",
+      "source": "mojing-ufw-attack-blocklist"
+    }
+  ]
+}
