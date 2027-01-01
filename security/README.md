@@ -17,7 +17,7 @@
   "updated_at": "2027-01-01T...",
   "count": 12,
   "policy": {
-    "rate_limit": "70 requests/min + burst 10 (blocked on ~81st request in 60 seconds)",
+    "rate_limit": "80 requests / rolling 60 seconds per IP (blocked on 81st request)",
     "review_window_hours": 48,
     "promotion": "pending -> verified_high_risk when no completed review within 48h",
     "clearance_minutes": 30
@@ -34,7 +34,7 @@
 }
 ```
 
-- `status = verified_high_risk`：单 IP 每分钟请求超过限制（70 次/分 + 突发 10 次，约第 81 次/分钟触发），被要求提交复核申请，但 48 小时内没有完成人机验证，自动升级为已验证高风险。
+- `status = verified_high_risk`：单 IP 60 秒滚动窗口内请求超过 80 次（第 81 次触发复核页），被要求提交复核申请，但 48 小时内没有完成人机验证，自动升级为已验证高风险。
 - `status = blocked_attack`：已确认的攻击来源（例如漏洞扫描、暴力破解），由墨荆主站防火墙/安全审计系统收录。
 - 仅包含 IP 与公开原因，不含访问者姓名、账号、Cookie、请求参数等隐私信息。
 
@@ -91,7 +91,7 @@ export function middleware(req) {
 
 ## 复核规则说明
 
-1. 单 IP 每分钟请求超过 **70 次 + 突发 10 次**（约每分钟第 81 次触发）会被临时限制，网站只显示一个「提交复核申请」按钮。
+1. 单 IP 在 **60 秒滚动窗口**内请求超过 **80 次**（第 81 次触发）会被临时限制，网站只显示一个「提交复核申请」按钮。
 2. 点击后需要完成人机校验（算术题 + 拖动滑块 + 明确非自动化声明 + 工作量证明）。
 3. 校验通过后恢复访问 30 分钟；若该 IP 已被列入高风险名单，则转人工审核。
 4. 从首次触发限制起 **48 小时内**没有完成复核的 IP，自动标记为 `verified_high_risk` 并加入本通报库，同时同步到本仓库与在线接口。
