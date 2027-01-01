@@ -276,6 +276,7 @@ class _ChartPageState extends State<ChartPage> {
           title: '紫微斗数',
           mode: m.key,
           text: res.text,
+          person: chart.birthInfo.name ?? '未命名',
           model: state.selectedModelId?.toString(),
           scope: state.user?.id ?? 'guest',
         );
@@ -494,6 +495,7 @@ class _ChartPageState extends State<ChartPage> {
                       AiHistoryStore.add(
                         method: 'ziwei',
                         title: '紫微斗数 · 追问',
+                        person: _chart?.birthInfo.name ?? '未命名',
                         mode: _mode.key,
                         text: '问：$q\n\n$ans',
                         model: modelId,

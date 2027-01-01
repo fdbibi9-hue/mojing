@@ -121,6 +121,7 @@ class AppState extends ChangeNotifier {
   String? _refreshToken;
   MjUser? _user;
   MjRewards? _rewards;
+  String? _cachedVipBadge;
   bool _booting = true;
   bool _sessionExpired = false;
   String? _lastUserEmail;
@@ -141,6 +142,32 @@ class AppState extends ChangeNotifier {
 
   /// 积分定价与规则汇总（登录后从 /rewards 拿到；未登录为 null）
   MjRewards? get rewards => _rewards;
+
+  /// 开屏与「我的」展示用的会员标识：当前会话优先用服务端最新状态，
+  /// 开屏尚未刷新完时回退到本机缓存的最近一次服务端结果（清理缓存不会删除）。
+  String? get vipBadge {
+    final r = _rewards;
+    if (r != null) {
+      if (!r.membershipActive) return null;
+      return r.membershipLevel == 2 ? 'SVIP' : 'VIP';
+    }
+    return _cachedVipBadge;
+  }
+
+  Future<void> _persistVipBadge(MjRewards? rw) async {
+    String? badge;
+    if (rw != null && rw.membershipActive) {
+      badge = rw.membershipLevel == 2 ? 'SVIP' : 'VIP';
+    }
+    _cachedVipBadge = badge;
+    try {
+      if (badge == null) {
+        await _prefs?.remove('mj.vipBadge');
+      } else {
+        await _prefs?.setString('mj.vipBadge', badge);
+      }
+    } catch (_) {}
+  }
 
   // ---- 历史与上次排盘 ----
   List<BirthInfo> _history = const [];
@@ -428,6 +455,10 @@ class AppState extends ChangeNotifier {
       // 先恢复缓存账号，离线或网络尚未返回时也能立刻显示昵称与积分。
       try {
         _restoreCachedUser(sp);
+      } catch (_) {}
+      try {
+        final b = sp.getString('mj.vipBadge');
+        _cachedVipBadge = (b == 'VIP' || b == 'SVIP') ? b : null;
       } catch (_) {}
       try {
         _lastUserEmail = sp.getString('mj.lastUserEmail');
@@ -721,6 +752,7 @@ class AppState extends ChangeNotifier {
           final rw = await _auth.rewards(t);
           if (rw != null) {
             _rewards = rw;
+            await _persistVipBadge(rw);
             p = rw.balance;
           } else {
             p = await _auth.points(t);
@@ -790,10 +822,12 @@ class AppState extends ChangeNotifier {
     _refreshToken = null;
     _user = null;
     _rewards = null;
+    _cachedVipBadge = null;
     _sessionExpired = expired;
     await _prefs?.remove('mj.token');
     await _prefs?.remove('mj.refreshToken');
     await _prefs?.remove('mj.cachedUser');
+    await _prefs?.remove('mj.vipBadge');
     notifyListeners();
   }
 

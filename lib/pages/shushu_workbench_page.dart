@@ -457,6 +457,7 @@ class _ShushuWorkbenchPageState extends State<ShushuWorkbenchPage> {
           title: def.name,
           mode: m.key,
           text: res.text,
+          person: _lastBirth?.name ?? widget.initialBirth?.name ?? '未命名',
           model: state.selectedModelId?.toString(),
           scope: _historyScope(),
         );
@@ -2520,6 +2521,7 @@ class _ShushuWorkbenchPageState extends State<ShushuWorkbenchPage> {
                     AiHistoryStore.add(
                       method: 'shushu:${def.id}',
                       title: '${def.name} · 追问',
+                      person: _lastBirth?.name ?? widget.initialBirth?.name ?? '未命名',
                       mode: _mode.key,
                       text: '问：$q\n\n$ans',
                       model: modelId,

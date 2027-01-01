@@ -139,7 +139,7 @@ class _Vip1GroupDialogState extends State<_Vip1GroupDialog> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                '一级会员 · 选择模型群组',
+                'VIP · 选择模型群组',
                 style: TextStyle(
                   fontFamily: MjFont.serif,
                   fontSize: 18,
@@ -149,7 +149,7 @@ class _Vip1GroupDialogState extends State<_Vip1GroupDialog> {
               ),
               const SizedBox(height: 6),
               Text(
-                '你已开通一级会员，可任选 3 个付费模型群组解锁（每个群组代表一组同系模型；DeepSeek 免费默认可用）。',
+                '你已开通 VIP，可任选 3 个付费模型群组解锁（每个群组代表一组同系模型；DeepSeek 免费默认可用）。',
                 style: TextStyle(
                   fontFamily: MjFont.sans,
                   fontSize: 12,

@@ -262,6 +262,13 @@ class MjRewards {
     this.dailyFreeUsed = 0,
     this.dailyFreeRemaining = 0,
     this.membershipCheckinBonus = 0,
+    this.interpretCount = 0,
+    this.interpretLevel = 1,
+    this.interpretLevelName = '初识',
+    this.interpretNextLevel,
+    this.interpretNextName,
+    this.interpretNextThreshold,
+    this.interpretRemaining = 0,
   });
 
   final double balance;
@@ -283,6 +290,29 @@ class MjRewards {
   final int dailyFreeUsed;
   final int dailyFreeRemaining;
   final int membershipCheckinBonus;
+  final int interpretCount;
+  final int interpretLevel;
+  final String interpretLevelName;
+  final int? interpretNextLevel;
+  final String? interpretNextName;
+  final int? interpretNextThreshold;
+  final int interpretRemaining;
+
+  static Map<String, dynamic> _levelInfo(dynamic m) {
+    final raw = m['interpretLevelInfo'];
+    return raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
+  }
+
+  static int? _levelInt(Map<String, dynamic> m, String key) {
+    final info = _levelInfo(m);
+    return intOf(info[key] ?? m[key]);
+  }
+
+  static String? _levelStr(Map<String, dynamic> m, String key) {
+    final info = _levelInfo(m);
+    final v = info[key] ?? m[key];
+    return v == null ? null : '$v';
+  }
 
   static double _d(dynamic v) {
     if (v is num) return v.toDouble();
@@ -332,6 +362,13 @@ class MjRewards {
       dailyFreeUsed: intOf(m['dailyFreeUsed']) ?? 0,
       dailyFreeRemaining: intOf(m['dailyFreeRemaining']) ?? 0,
       membershipCheckinBonus: intOf(m['membershipBonus']) ?? 0,
+      interpretCount: intOf(m['interpretCount']) ?? 0,
+      interpretLevel: (intOf(m['interpretLevel']) ?? 1).clamp(1, 10).toInt(),
+      interpretLevelName: '${m['interpretLevelName'] ?? '初识'}',
+      interpretNextLevel: _levelInt(m, 'nextLevel'),
+      interpretNextName: _levelStr(m, 'nextName'),
+      interpretNextThreshold: _levelInt(m, 'nextThreshold'),
+      interpretRemaining: _levelInt(m, 'remaining') ?? 0,
     );
   }
 }

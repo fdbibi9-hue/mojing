@@ -7,6 +7,8 @@
 /// 这里不重复排盘逻辑，也不上传出生资料；只有登录、签到、积分流水与检查更新联网。
 library;
 
+import 'dart:async';
+
 import '../ui_kit.dart';
 import 'package:flutter/services.dart';
 import 'package:mojing_hot_update/mojing_hot_update.dart'
@@ -102,7 +104,7 @@ class _ProfilePageState extends State<ProfilePage> {
         content: Text(
           '当前可清理缓存约 ${MjCacheManager.formatBytes(_cacheBytes)}。\n'
           '将安全清理临时文件与图片、黄历、典籍等可重建缓存；\n'
-          '您的登录态、账号信息、已排命盘记录与主题设置将完整保留。',
+          '登录态、VIP / SVIP 会员信息（以服务器为准）、已排命盘记录与主题设置都会完整保留。',
           style: TextStyle(
             fontFamily: MjFont.sans,
             fontSize: 13,
@@ -133,6 +135,8 @@ class _ProfilePageState extends State<ProfilePage> {
     final freed = await MjCacheManager.clearCache();
     final remain = await MjCacheManager.measureCacheBytes();
     if (!mounted) return;
+    // 清理后立即向服务器复核会员状态，确保 VIP / SVIP 标识不会因本机缓存被误清。
+    unawaited(AppScope.read(context).refreshUser());
     setState(() {
       _cacheBytes = remain;
       _clearingCache = false;
@@ -265,9 +269,6 @@ class _ProfilePageState extends State<ProfilePage> {
           const _MyChartCard(),
           const SizedBox(height: MjGrid.s3),
           const MjRemoteAnnouncements(placement: 'profile'),
-
-          // ── 本地优先说明：纸感信息卡 ────────────────────────────
-          _LocalFirstCard(onOpenKnowledge: widget.onOpenKnowledge),
           const SizedBox(height: MjGrid.s4),
 
           // ── 快捷入口（按使用场景清晰分组） ─────────────────────────
@@ -275,21 +276,15 @@ class _ProfilePageState extends State<ProfilePage> {
             onOpenUpdate: () => _openUpdateSheet(context),
             onOpenGlass: () => _openGlassSheet(context),
             onOpenKnowledge: widget.onOpenKnowledge,
+            onOpenTheme: () => _openThemeSheet(context),
+            onOpenLanguage: () => _openLanguageSheet(context),
+            onOpenReading: () => _openReadingSheet(context),
             glassFxLevelLabel: state.glassFxSummaryLabel,
+            themeLabel: state.themeStyle == MjThemeStyle.light ? '宣纸 · 暖白' : '墨韵 · 墨金',
+            languageLabel: L10n.isEn ? 'English' : '中文',
+            readingLabel: '字号 ${state.readingFontScale}× · ${state.eyeCareMode ? '护眼已开' : '护眼未关'}',
           ),
           const SizedBox(height: MjGrid.s5),
-
-          // ── 界面颜色风格：整体切换，仅保存本机 ────────────────────
-          _ThemeStyleCard(state: state),
-          const SizedBox(height: MjGrid.s4),
-
-          // ── 中英文切换 ────────────────────────────────────────────
-          _LanguageCard(state: state),
-          const SizedBox(height: MjGrid.s4),
-
-          // ── 阅读与交互偏好 ────────────────────────────────────────
-          _ReadingPrefsCard(state: state),
-          const SizedBox(height: MjGrid.s4),
 
           // ── 离线资源与应用内更新 ──────────────────────────────────
           Row(
@@ -664,6 +659,64 @@ class _ProfilePageState extends State<ProfilePage> {
                     ),
                   ],
                 ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _openThemeSheet(BuildContext context) {
+    final state = AppScope.of(context);
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetCtx) => ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: MediaQuery.of(sheetCtx).size.height * 0.72),
+        child: _Sheet(
+          title: '界面颜色',
+          children: [
+            Flexible(
+              child: SingleChildScrollView(
+                child: _ThemeStyleCard(state: state),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _openLanguageSheet(BuildContext context) {
+    final state = AppScope.of(context);
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (sheetCtx) => _Sheet(
+        title: L10n.t('语言设置', 'Language'),
+        children: [
+          _LanguageCard(state: state),
+        ],
+      ),
+    );
+  }
+
+  void _openReadingSheet(BuildContext context) {
+    final state = AppScope.of(context);
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetCtx) => ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: MediaQuery.of(sheetCtx).size.height * 0.8),
+        child: _Sheet(
+          title: '阅读与交互',
+          children: [
+            Flexible(
+              child: SingleChildScrollView(
+                child: _ReadingPrefsCard(state: state),
               ),
             ),
           ],
@@ -1311,19 +1364,62 @@ class _QuickEntries extends StatelessWidget {
     required this.onOpenUpdate,
     required this.onOpenGlass,
     required this.onOpenKnowledge,
+    required this.onOpenTheme,
+    required this.onOpenLanguage,
+    required this.onOpenReading,
     this.glassFxLevelLabel = '自动：当前 50%',
+    this.themeLabel = '墨韵 · 墨金',
+    this.languageLabel = '中文',
+    this.readingLabel = '字号 1.0× · 护眼未关',
   });
 
   final VoidCallback onOpenUpdate;
   final VoidCallback onOpenGlass;
   final VoidCallback? onOpenKnowledge;
+  final VoidCallback onOpenTheme;
+  final VoidCallback onOpenLanguage;
+  final VoidCallback onOpenReading;
   final String glassFxLevelLabel;
+  final String themeLabel;
+  final String languageLabel;
+  final String readingLabel;
 
   @override
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        const _SettingGroupLabel('偏好设置'),
+        const SizedBox(height: MjGrid.s2),
+        Row(
+          children: [
+            Expanded(
+              child: _Quick(
+                key: const ValueKey('profile-theme-entry'),
+                title: L10n.t('界面颜色', 'Appearance'),
+                note: L10n.t('$themeLabel · 点击切换整体配色', '$themeLabel · Tap to change theme'),
+                onTap: onOpenTheme,
+              ),
+            ),
+            const SizedBox(width: MjGrid.s2),
+            Expanded(
+              child: _Quick(
+                key: const ValueKey('profile-language-entry'),
+                title: L10n.t('语言设置', 'Language'),
+                note: L10n.t('$languageLabel · 点击切换界面语言', '$languageLabel · Tap to change language'),
+                onTap: onOpenLanguage,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: MjGrid.s2),
+        _Quick(
+          key: const ValueKey('profile-reading-entry'),
+          title: L10n.t('阅读与交互', 'Reading & Interaction'),
+          note: L10n.t('$readingLabel · 字号、护眼暖纸与触感反馈', '$readingLabel · Text size, eye-care paper & haptics'),
+          onTap: onOpenReading,
+        ),
+        const SizedBox(height: MjGrid.s4),
         const _SettingGroupLabel('外观与流畅度'),
         const SizedBox(height: MjGrid.s2),
         _Quick(
@@ -1334,27 +1430,6 @@ class _QuickEntries extends StatelessWidget {
         ),
         const SizedBox(height: MjGrid.s4),
         const _SettingGroupLabel('常用工具'),
-        const SizedBox(height: MjGrid.s2),
-        Row(
-          children: [
-            Expanded(
-              child: _Quick(
-                title: '知识库',
-                note: '查主星含义、古籍原文与术数入门资料',
-                onTap: onOpenKnowledge,
-              ),
-            ),
-            const SizedBox(width: MjGrid.s2),
-            Expanded(
-              child: _Quick(
-                title: '背景音乐',
-                note: '搜歌与在线播放，也可点右下角 ♪ 打开',
-                onTap: () => Navigator.of(context)
-                    .push(MaterialPageRoute(builder: (_) => const MusicPage())),
-              ),
-            ),
-          ],
-        ),
         const SizedBox(height: MjGrid.s2),
         Row(
           children: [
@@ -1376,6 +1451,13 @@ class _QuickEntries extends StatelessWidget {
               ),
             ),
           ],
+        ),
+        const SizedBox(height: MjGrid.s2),
+        _Quick(
+          title: '背景音乐',
+          note: '搜歌与在线播放，也可点右下角 ♪ 打开',
+          onTap: () => Navigator.of(context)
+              .push(MaterialPageRoute(builder: (_) => const MusicPage())),
         ),
       ],
     );
@@ -3482,10 +3564,13 @@ class _MembershipCard extends StatelessWidget {
     final active = r?.membershipActive ?? false;
     final level = r?.membershipLevel ?? 0;
     final name = active
-        ? (level == 2
-            ? L10n.t('二级会员', 'VIP Level 2')
-            : L10n.t('一级会员', 'VIP Level 1'))
+        ? (level == 2 ? L10n.t('SVIP', 'SVIP') : L10n.t('VIP', 'VIP'))
         : L10n.t('免费用户', 'Free Plan');
+    final lv = r?.interpretLevel ?? 1;
+    final lvName = r?.interpretLevelName ?? '初识';
+    final lvCount = r?.interpretCount ?? 0;
+    final levelLine = L10n.t('解读等级 Lv.$lv · $lvName · 已解读 $lvCount 次·',
+        'Reading Lv.$lv · ${L10n.auto(lvName)} · $lvCount reads');
     final sub = active
         ? L10n.t('每日免费解读剩余 ${r?.dailyFreeRemaining ?? 0}/${r?.dailyFreeLimit ?? 0} 次',
             'Daily free reads ${r?.dailyFreeRemaining ?? 0}/${r?.dailyFreeLimit ?? 0}')
@@ -3522,11 +3607,14 @@ class _MembershipCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    '${L10n.t('墨荆会员', 'Mojing Membership')} · $name',
+                    active
+                        ? name
+                        : '${L10n.t('墨荆会员', 'Mojing Membership')} · $name',
                     style: TextStyle(
                       fontFamily: MjFont.serif,
                       fontSize: 16,
-                      color: MjColors.textPrimary,
+                      color: active ? MjColors.goldBright : MjColors.textPrimary,
+                      fontWeight: active ? FontWeight.w600 : FontWeight.w400,
                     ),
                   ),
                   const SizedBox(height: 2),
@@ -3536,6 +3624,15 @@ class _MembershipCard extends StatelessWidget {
                       fontFamily: MjFont.sans,
                       fontSize: 11,
                       color: MjColors.textMuted,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    levelLine.replaceAll('·', ' ·'),
+                    style: TextStyle(
+                      fontFamily: MjFont.sans,
+                      fontSize: 10.5,
+                      color: MjColors.goldLine,
                     ),
                   ),
                 ],

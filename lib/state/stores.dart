@@ -290,6 +290,7 @@ class AiHistoryEntry {
     required this.text,
     required this.at,
     this.model,
+    this.person,
     this.pinned = false,
   });
 
@@ -309,6 +310,9 @@ class AiHistoryEntry {
   /// 用的模型（可选）
   final String? model;
 
+  /// 命盘所属人（姓名 / 合盘双方），用于历史记录按人分组
+  final String? person;
+
   /// 收藏星标。旧 JSON 没有该字段时视为 false。
   final bool pinned;
 
@@ -320,6 +324,7 @@ class AiHistoryEntry {
     String? text,
     int? at,
     String? model,
+    String? person,
     bool? pinned,
   }) => AiHistoryEntry(
     id: id ?? this.id,
@@ -329,6 +334,7 @@ class AiHistoryEntry {
     text: text ?? this.text,
     at: at ?? this.at,
     model: model ?? this.model,
+    person: person ?? this.person,
     pinned: pinned ?? this.pinned,
   );
 
@@ -345,6 +351,7 @@ class AiHistoryEntry {
     'text': text,
     'at': at,
     if (model != null) 'model': model,
+    if (person != null && person!.trim().isNotEmpty) 'person': person,
     if (pinned) 'pinned': true,
   };
 
@@ -362,6 +369,7 @@ class AiHistoryEntry {
       text: text,
       at: (m['at'] as num?)?.toInt() ?? 0,
       model: m['model']?.toString(),
+      person: m['person']?.toString(),
       pinned: m['pinned'] == true,
     );
   }
@@ -404,6 +412,7 @@ class AiHistoryStore {
     required String mode,
     required String text,
     String? model,
+    String? person,
     String scope = 'guest',
   }) async {
     if (mode == 'local') return null;
@@ -418,6 +427,7 @@ class AiHistoryStore {
       text: t.length > _maxText ? t.substring(0, _maxText) : t,
       at: at,
       model: model,
+      person: (person ?? '').trim().isEmpty ? null : person!.trim(),
     );
     final all = await load(scope: scope);
     final next = [e, ...all].take(max).toList();

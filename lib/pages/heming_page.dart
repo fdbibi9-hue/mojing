@@ -340,6 +340,7 @@ class _HemingPageState extends State<HemingPage> {
           title: '紫微合盘',
           mode: m.key,
           text: res.text,
+          person: '${chartA.birthInfo.name ?? '甲方'} & ${chartB.birthInfo.name ?? '乙方'}',
           scope: state.user?.id ?? 'guest',
         );
       }
@@ -627,6 +628,7 @@ class _HemingPageState extends State<HemingPage> {
                     AiHistoryStore.add(
                       method: 'heming',
                       title: '紫微合盘 · 追问',
+                      person: '${_chartA?.birthInfo.name ?? '甲方'} & ${_chartB?.birthInfo.name ?? '乙方'}',
                       mode: _mode.key,
                       text: '问：$q\n\n$ans',
                       model: modelId,

@@ -181,6 +181,7 @@ class _VedicPageState extends State<VedicPage> {
           title: '吠陀占星',
           mode: m.key,
           text: res.text,
+          person: chart.birthInfo.name ?? '未命名',
           model: state.selectedModelId?.toString(),
           scope: state.user?.id ?? 'guest',
         );
@@ -491,6 +492,7 @@ class _VedicPageState extends State<VedicPage> {
                     AiHistoryStore.add(
                       method: 'vedic',
                       title: '吠陀占星 · 追问',
+                      person: _chart?.birthInfo.name ?? '未命名',
                       mode: _mode.key,
                       text: '问：$q\n\n$ans',
                       model: modelId,

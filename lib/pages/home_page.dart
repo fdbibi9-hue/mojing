@@ -18,7 +18,9 @@ import '../widgets/remote_announcements.dart';
 import '../design/tokens.dart';
 import '../engine/types.dart';
 import '../state/app_state.dart';
+import '../state/l10n.dart';
 import '../state/stores.dart';
+import 'ai_history_page.dart';
 import 'almanac_home_card.dart';
 import 'auth_page.dart';
 import '../widgets/liquid_glass.dart';
@@ -148,6 +150,8 @@ class _HomePageState extends State<HomePage> {
           out.add(_RecordsSection(
             onOpenBirth: (b) => widget.onOpenLastChart?.call(b),
           ));
+          out.add(const SizedBox(height: MjGrid.s3));
+          out.add(_HomeAiHistoryEntry());
           out.add(const SizedBox(height: MjGrid.s10));
         case 'craftNote':
           out.add(const _CraftNote());
@@ -313,7 +317,7 @@ class _Hero extends StatelessWidget {
   }
 }
 
-/// 立命入口：**00 紫微斗数** + **01 其他（点开）**。
+/// 三盘立命：紫微斗数 / 四柱八字 / 吠陀占星 三张主盘直接入口 + 其他命类折叠。
 class _ThreePans extends StatefulWidget {
   const _ThreePans({required this.onOpen, required this.onOpenRoute});
 
@@ -327,19 +331,43 @@ class _ThreePans extends StatefulWidget {
 class _ThreePansState extends State<_ThreePans> {
   bool _othersOpen = false;
 
+  static const Set<String> _mainIds = {
+    'east-ming-ziwei',
+    'east-ming-bazi',
+    'west-ming-vedic',
+  };
+
   static _PanItem get _ziwei => _PanItem(
     kind: 'ziwei',
-    ordinal: '00',
+    ordinal: '01',
     name: '紫微斗数',
-    latin: '十二宫主盘',
-    brief: MjUxCopy.homePanZiwei,
+    latin: 'ZI WEI DOU SHU',
+    brief: '十二宫 · 十四主星 · 四化飞星，一屏看尽命盘格局',
+    accent: MjColors.goldBright,
+  );
+
+  static _PanItem get _bazi => _PanItem(
+    kind: 'bazi',
+    ordinal: '02',
+    name: '四柱八字',
+    latin: 'BA ZI · FOUR PILLARS',
+    brief: '年月日时四柱 · 十神 · 大运流年，看五行喜忌与人生节奏',
+    accent: MjColors.goldLine,
+  );
+
+  static _PanItem get _vedic => _PanItem(
+    kind: 'vedic',
+    ordinal: '03',
+    name: '吠陀占星',
+    latin: 'VEDIC ASTROLOGY',
+    brief: '恒星黄道 · 二十七宿 · 星宿大运，西玄命理的另一套坐标',
     accent: MjColors.goldBright,
   );
 
   /// 其余命类（东玄 / 西玄），按目录顺序
   List<MjSystemEntry> get _others => [
     for (final e in kSystems)
-      if (e.pillar == MjPillar.ming && e.id != 'east-ming-ziwei') e,
+      if (e.pillar == MjPillar.ming && !_mainIds.contains(e.id)) e,
   ];
 
   @override
@@ -348,15 +376,29 @@ class _ThreePansState extends State<_ThreePans> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        Text(
+          L10n.t('三张主盘，点一下就能开排；其余命类收在「更多命类」里。', 'Three core charts, one tap to start; more methods live under More.'),
+          style: TextStyle(
+            fontFamily: MjFont.sans,
+            fontSize: 11.5,
+            height: 1.6,
+            color: MjColors.textMuted,
+          ),
+        ),
+        const SizedBox(height: MjGrid.s3),
         _PanRow(item: _ziwei, onTap: () => widget.onOpen(_ziwei.kind)),
+        const SizedBox(height: MjGrid.s2),
+        _PanRow(item: _bazi, onTap: () => widget.onOpen(_bazi.kind)),
+        const SizedBox(height: MjGrid.s2),
+        _PanRow(item: _vedic, onTap: () => widget.onOpen(_vedic.kind)),
         const SizedBox(height: MjGrid.s3),
         _PanRow(
           item: _PanItem(
             kind: 'others',
-            ordinal: '01',
-            name: _othersOpen ? '其他 · 收起' : '其他 · ${others.length} 门',
-            latin: '东玄与西玄',
-            brief: '含四柱八字、印度吠陀等东玄与西玄命类，点开选择',
+            ordinal: '+',
+            name: _othersOpen ? '更多命类 · 收起' : '更多命类 · ${others.length} 门',
+            latin: 'MORE METHODS',
+            brief: '七政四余、河洛、黄极、姓名学等东玄与西玄命类，点开选择',
             accent: MjColors.goldLine,
           ),
           onTap: () => setState(() => _othersOpen = !_othersOpen),
@@ -1754,6 +1796,68 @@ class _CraftNote extends StatelessWidget {
           fontSize: 10,
           letterSpacing: 1.6,
           color: MjColors.textMuted,
+        ),
+      ),
+    );
+  }
+}
+
+
+/// 主页「排盘记录」下方：AI 解读历史快捷入口。
+class _HomeAiHistoryEntry extends StatelessWidget {
+  const _HomeAiHistoryEntry();
+
+  @override
+  Widget build(BuildContext context) {
+    return MjPaperCard(
+      key: const ValueKey('home-ai-history-entry'),
+      radius: MjRadius.outer,
+      padding: EdgeInsets.zero,
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => const AiHistoryPage()),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: MjGrid.s4, vertical: 14),
+        child: Row(
+          children: [
+            Container(
+              width: 34,
+              height: 34,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(10),
+                color: MjColors.goldLine.withValues(alpha: 0.12),
+                border: Border.all(color: MjColors.goldLine.withValues(alpha: 0.3)),
+              ),
+              child: Icon(Icons.history_rounded, size: 18, color: MjColors.goldBright),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    L10n.t('AI 解读历史', 'AI Reading History'),
+                    style: TextStyle(
+                      fontFamily: MjFont.serif,
+                      fontSize: 15,
+                      color: MjColors.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    L10n.t('回看之前生成的解读全文，支持单条删除', 'Review past AI readings and delete single entries'),
+                    style: TextStyle(
+                      fontFamily: MjFont.sans,
+                      fontSize: 10.5,
+                      color: MjColors.textMuted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Icon(Icons.chevron_right_rounded, size: 19, color: MjColors.goldLine),
+          ],
         ),
       ),
     );

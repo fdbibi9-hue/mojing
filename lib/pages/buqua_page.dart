@@ -205,6 +205,7 @@ class _BuquaPageState extends State<BuquaPage> {
           title: '紫微卜卦',
           mode: m.key,
           text: res.text,
+          person: '卜卦',
           scope: state.user?.id ?? 'guest',
         );
       }
@@ -633,6 +634,7 @@ class _BuquaPageState extends State<BuquaPage> {
                       title: '紫微卜卦 · 追问',
                       mode: _mode.key,
                       text: '问：$q\n\n$ans',
+                      person: '卜卦',
                       model: modelId,
                       scope: AppScope.read(context).user?.id ?? 'guest',
                     );

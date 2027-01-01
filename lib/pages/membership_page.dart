@@ -3,7 +3,7 @@
 ///   GET  /api/membership/plans          套餐、会员摘要与可选模型群组
 ///   POST /api/membership/order          { level, payType } 创建会员订单
 ///   GET  /api/purchase/status           轮询支付结果
-///   POST /api/membership/select-groups  { groups } 一级会员自选 1-3 个付费群组
+///   POST /api/membership/select-groups  { groups } VIP自选 1-3 个付费群组
 ///
 /// 支付沿用系统默认浏览器打开服务端收银台，应用内零 WebView。
 library;
@@ -48,7 +48,15 @@ class _MemberSummary {
         freeLimit = _int(m['dailyFreeLimit']),
         freeUsed = _int(m['dailyFreeUsed']),
         freeRemaining = _int(m['dailyFreeRemaining']),
-        checkinBonus = _int(m['checkinBonus']);
+        checkinBonus = _int(m['checkinBonus']),
+        interpretCount = _int(m['interpretCount']),
+        interpretLevel = _int(m['interpretLevel']) < 1 ? 1 : _int(m['interpretLevel']),
+        interpretLevelName = '${m['interpretLevelName'] ?? '初识'}',
+        interpretNextLevel = _infoInt(m, 'nextLevel'),
+        interpretNextName = _infoStr(m, 'nextName'),
+        interpretNextThreshold = _infoInt(m, 'nextThreshold'),
+        interpretRemaining = _infoInt(m, 'remaining') ?? 0,
+        interpretProgress = _infoDouble(m, 'progress');
 
   final int level;
   final bool active;
@@ -56,6 +64,34 @@ class _MemberSummary {
   final String? expiresAt;
   final List<String> selectedGroups;
   final int freeLimit, freeUsed, freeRemaining, checkinBonus;
+  final int interpretCount, interpretLevel, interpretRemaining;
+  final String interpretLevelName;
+  final int? interpretNextLevel, interpretNextThreshold;
+  final String? interpretNextName;
+  final double? interpretProgress;
+
+  static Map<String, dynamic> _info(Map<String, dynamic> m) {
+    final raw = m['interpretLevelInfo'];
+    return raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
+  }
+
+  static int? _infoInt(Map<String, dynamic> m, String key) {
+    final v = _info(m)[key] ?? m[key];
+    if (v == null) return null;
+    if (v is num) return v.toInt();
+    return int.tryParse('$v');
+  }
+
+  static String? _infoStr(Map<String, dynamic> m, String key) {
+    final v = _info(m)[key] ?? m[key];
+    return v == null ? null : '$v';
+  }
+
+  static double? _infoDouble(Map<String, dynamic> m, String key) {
+    final v = _info(m)[key] ?? m[key];
+    if (v is num) return v.toDouble();
+    return double.tryParse('$v');
+  }
 
   static int _int(dynamic v) {
     if (v is num) return v.toInt();
@@ -425,9 +461,9 @@ class _MembershipPageState extends State<MembershipPage>
         setState(() {
           _paid = true;
           _notice = order.level == 1
-              ? L10n.t('支付成功！一级会员已生效，请在下方任选 3 个模型群组。',
+              ? L10n.t('支付成功！VIP已生效，请在下方任选 3 个模型群组。',
                   'Payment received. Pick up to 3 model groups below.')
-              : L10n.t('支付成功！二级会员已生效，全部模型已解锁。',
+              : L10n.t('支付成功！SVIP已生效，全部模型已解锁。',
                   'Payment received. All models are unlocked.');
         });
         final state = AppScope.maybeRead(context);
@@ -514,6 +550,8 @@ class _MembershipPageState extends State<MembershipPage>
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _buildSummaryCard(summary, loggedIn),
+          const SizedBox(height: MjGrid.s3),
+          _buildInterpretLevelCard(summary),
           const SizedBox(height: MjGrid.s4),
           if (_error != null)
             Padding(
@@ -596,8 +634,8 @@ class _MembershipPageState extends State<MembershipPage>
             const SizedBox(height: MjGrid.s3),
             Text(
               L10n.t(
-                '说明：会员到期后权益自动收回，不会自动续费。一级会员原价 59 元/月，二级会员原价 128 元/月；'
-                    '季卡按原价 3 折，年卡按原价 6 折，首月特惠仅适用于月卡。每日免费解读额度当日有效，不累计到次日。',
+                '说明：会员到期后权益自动收回，不会自动续费。VIP 首月 9.9 元、原价 128 元/月；SVIP 首月 19.9 元、原价 288 元/月；'
+                    '季卡按原价 5 折，年卡按原价 6 折，首月特惠仅适用于月卡。每日免费解读额度当日有效，不累计到次日。',
                 'Membership expires automatically and does not renew by itself. '
                     'Renewals are billed at the regular monthly price. Daily free reads reset each day.',
               ),
@@ -614,13 +652,103 @@ class _MembershipPageState extends State<MembershipPage>
     );
   }
 
+  Widget _buildInterpretLevelCard(_MemberSummary? s) {
+    final lv = s?.interpretLevel ?? 1;
+    final name = s?.interpretLevelName ?? '初识';
+    final count = s?.interpretCount ?? 0;
+    final nextLv = s?.interpretNextLevel;
+    final nextName = s?.interpretNextName;
+    final nextAt = s?.interpretNextThreshold;
+    final remaining = s?.interpretRemaining ?? 0;
+    final progress = s?.interpretProgress ?? 0.0;
+    const levels = <(int, String, int)>[
+      (1, '初识', 0), (2, '启明', 3), (3, '探微', 10), (4, '通幽', 25),
+      (5, '洞玄', 50), (6, '知微', 100), (7, '观澜', 200), (8, '执象', 400),
+      (9, '合道', 800), (10, '墨荆宗师', 1500),
+    ];
+    return MjGlassCard(
+      tint: MjColors.goldLine.withValues(alpha: 0.10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.auto_awesome_rounded, size: 18, color: MjColors.goldLine),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  L10n.t('解读等级 · Lv.$lv $name', 'Reading Level · Lv.$lv ${L10n.auto(name)}'),
+                  style: TextStyle(fontFamily: MjFont.serif, fontSize: 16, color: MjColors.textPrimary),
+                ),
+              ),
+              Text(
+                L10n.t('已解读 $count 次', '$count readings'),
+                style: TextStyle(fontFamily: MjFont.sans, fontSize: 11.5, color: MjColors.goldBright),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(99),
+            child: LinearProgressIndicator(
+              value: progress.clamp(0.0, 1.0),
+              minHeight: 7,
+              backgroundColor: MjColors.surfaceSubtle,
+              valueColor: AlwaysStoppedAnimation<Color>(MjColors.goldBright),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            nextAt == null
+                ? L10n.t('已达到最高等级 · 感谢你一路相伴', 'Maximum level reached · Thank you for reading with us')
+                : L10n.t('距离 Lv.$nextLv ${L10n.auto(nextName ?? '')}（$nextAt 次）还差 $remaining 次', '${remaining} more to Lv.$nextLv ${L10n.auto(nextName ?? '')} ($nextAt readings)'),
+            style: TextStyle(fontFamily: MjFont.sans, fontSize: 11.5, color: MjColors.textSecondary, height: 1.5),
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final item in levels)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(99),
+                    color: item.$1 == lv ? MjColors.goldBright.withValues(alpha: 0.18) : MjColors.surfaceSubtle,
+                    border: Border.all(
+                      color: item.$1 == lv ? MjColors.goldBright : MjColors.goldLine.withValues(alpha: 0.20),
+                    ),
+                  ),
+                  child: Text(
+                    'Lv.${item.$1} ${L10n.auto(item.$2)} · ${item.$3}',
+                    style: TextStyle(
+                      fontFamily: MjFont.sans,
+                      fontSize: 10,
+                      color: item.$1 == lv ? MjColors.goldBright : MjColors.textMuted,
+                      fontWeight: item.$1 == lv ? FontWeight.w600 : FontWeight.w400,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            L10n.t('等级只看累计完成 AI 解读的次数，免费解读与会员解读都计入；每跨过一个门槛自动升级，不会降级。',
+                'Your level counts every completed AI reading, free or member. It upgrades automatically at each threshold and never drops.'),
+            style: TextStyle(fontFamily: MjFont.sans, fontSize: 10.5, color: MjColors.textMuted, height: 1.5),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildSummaryCard(_MemberSummary? summary, bool loggedIn) {
     final active = summary?.active ?? false;
     final level = summary?.level ?? 0;
     final title = active
         ? (level == 2
-            ? L10n.t('二级会员', 'VIP Level 2')
-            : L10n.t('一级会员', 'VIP Level 1'))
+            ? L10n.t('SVIP', 'VIP Level 2')
+            : L10n.t('VIP', 'VIP Level 1'))
         : L10n.t('免费用户', 'Free Plan');
     final expiry = summary?.expiryLabel ?? '';
     final freeRemaining = summary?.freeRemaining ?? 0;
@@ -740,7 +868,7 @@ class _MembershipPageState extends State<MembershipPage>
                         ids[i] == 'month'
                             ? L10n.t('月卡', '1 Month')
                             : ids[i] == 'quarter'
-                                ? L10n.t('季卡 3 折', '3 Months · 30%')
+                                ? L10n.t('季卡 5 折', '3 Months · 50%')
                                 : L10n.t('年卡 6 折', '1 Year · 60%'),
                         style: TextStyle(
                           fontFamily: MjFont.sans,
@@ -760,8 +888,8 @@ class _MembershipPageState extends State<MembershipPage>
           const SizedBox(height: 6),
           Text(
             L10n.t(
-              '提示：季卡按原价 3 折，年卡按原价 6 折；首月特惠仅适用于月卡。',
-              'Quarter is 30% of the monthly rate; yearly is 60%. First-month promo applies to monthly only.',
+              '提示：季卡按原价 5 折，年卡按原价 6 折；首月特惠仅适用于月卡。',
+              'Quarter is 50% of the monthly rate; yearly is 60%. First-month promo applies to monthly only.',
             ),
             style: TextStyle(
               fontFamily: MjFont.sans,
@@ -976,7 +1104,7 @@ class _MembershipPageState extends State<MembershipPage>
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              L10n.t('一级会员：任选 3 个模型群组', 'VIP Level 1 · Pick 3 model groups'),
+              L10n.t('VIP：任选 3 个模型群组', 'VIP Level 1 · Pick 3 model groups'),
               style: TextStyle(
                 fontFamily: MjFont.serif,
                 fontSize: 16,
@@ -1050,7 +1178,7 @@ class _MembershipPageState extends State<MembershipPage>
         padding: const EdgeInsets.all(MjGrid.s4),
         child: Text(
           L10n.t(
-            '二级会员已解锁全部模型群组（含 DeepSeek 与全部付费群组），无需自选，到期后自动恢复免费权益。',
+            'SVIP已解锁全部模型群组（含 DeepSeek 与全部付费群组），无需自选，到期后自动恢复免费权益。',
             'VIP Level 2 unlocks all model groups automatically until membership expires.',
           ),
           style: TextStyle(

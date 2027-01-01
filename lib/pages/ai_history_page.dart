@@ -65,6 +65,32 @@ class _AiHistoryPageState extends State<AiHistoryPage> {
     return 'shushu';
   }
 
+  /// 按「人」分组：优先命盘姓名/合盘双方；旧记录没有 person 时归入「未命名」。
+  String _personOf(AiHistoryEntry e) {
+    final p = (e.person ?? '').trim();
+    return p.isEmpty ? '未命名' : p;
+  }
+
+  List<MapEntry<String, List<AiHistoryEntry>>> _grouped(List<AiHistoryEntry> list) {
+    final map = <String, List<AiHistoryEntry>>{};
+    for (final e in list) {
+      map.putIfAbsent(_personOf(e), () => <AiHistoryEntry>[]).add(e);
+    }
+    final groups = map.entries.map((en) {
+      final sorted = [...en.value]..sort((a, b) {
+          if (a.pinned != b.pinned) return a.pinned ? -1 : 1;
+          return b.at.compareTo(a.at);
+        });
+      return MapEntry(en.key, sorted);
+    }).toList();
+    groups.sort((a, b) {
+      final ta = a.value.isEmpty ? 0 : a.value.first.at;
+      final tb = b.value.isEmpty ? 0 : b.value.first.at;
+      return tb.compareTo(ta);
+    });
+    return groups;
+  }
+
   List<AiHistoryEntry> get _visible {
     final q = _query.toLowerCase();
     final filtered = _items.where((e) {
@@ -74,7 +100,7 @@ class _AiHistoryPageState extends State<AiHistoryPage> {
       }
       if (q.isEmpty) return true;
       final hay =
-          '${e.title} ${e.method} ${e.snippet} ${e.text} ${e.model ?? ''}'
+          '${e.person ?? ''} ${e.title} ${e.method} ${e.snippet} ${e.text} ${e.model ?? ''}'
               .toLowerCase();
       return hay.contains(q);
     }).toList();
@@ -118,7 +144,7 @@ class _AiHistoryPageState extends State<AiHistoryPage> {
     final visible = _visible;
     return MjPageShell(
       title: 'AI 解读历史',
-      subtitle: '本机保存 · 最多 ${AiHistoryStore.max} 条',
+      subtitle: '按人分组 · 本机保存 · 最多 ${AiHistoryStore.max} 条',
       actions: [
         if (_items.isNotEmpty)
           TextButton(
@@ -162,7 +188,7 @@ class _AiHistoryPageState extends State<AiHistoryPage> {
                     decoration: InputDecoration(
                       isDense: true,
                       border: InputBorder.none,
-                      hintText: '搜索标题 / 正文 / 术数',
+                      hintText: '搜索姓名 / 标题 / 正文 / 术数',
                       hintStyle: TextStyle(
                         fontFamily: MjFont.sans,
                         fontSize: 12.5,
@@ -259,7 +285,7 @@ class _AiHistoryPageState extends State<AiHistoryPage> {
             Padding(
               padding: const EdgeInsets.symmetric(vertical: MjGrid.s8),
               child: Text(
-                '还没有 AI 解读记录。做一次解读（本地 / 快速 / 完整）后，这里会留下记录。',
+                '还没有 AI 解读记录。做一次 AI 解读后，这里会按人归档留下记录。',
                 style: TextStyle(
                   fontFamily: MjFont.sans,
                   fontSize: MjFont.caption,
@@ -282,10 +308,60 @@ class _AiHistoryPageState extends State<AiHistoryPage> {
               ),
             )
           else
-            for (final e in visible) _tile(e),
+            ..._groupedWidgets(visible),
         ],
       ),
     );
+  }
+
+  List<Widget> _groupedWidgets(List<AiHistoryEntry> visible) {
+    final out = <Widget>[];
+    for (final g in _grouped(visible)) {
+      out.add(
+        Padding(
+          padding: EdgeInsets.only(
+            top: out.isEmpty ? 0 : MjGrid.s3,
+            bottom: MjGrid.s2,
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 26,
+                height: 26,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(8),
+                  color: MjColors.goldLine.withValues(alpha: 0.12),
+                  border: Border.all(color: MjColors.goldLine.withValues(alpha: 0.3)),
+                ),
+                child: Icon(Icons.person_outline_rounded, size: 15, color: MjColors.goldBright),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  g.key,
+                  style: TextStyle(
+                    fontFamily: MjFont.serif,
+                    fontSize: 16,
+                    color: MjColors.textPrimary,
+                  ),
+                ),
+              ),
+              Text(
+                '${g.value.length} 条',
+                style: TextStyle(
+                  fontFamily: MjFont.mono,
+                  fontSize: 10,
+                  color: MjColors.textMuted,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+      for (final e in g.value) out.add(_tile(e));
+    }
+    return out;
   }
 
   Widget _tile(AiHistoryEntry e) {
@@ -420,7 +496,7 @@ class _AiHistoryPageState extends State<AiHistoryPage> {
                     children: [
                       Expanded(
                         child: Text(
-                          '${e.title.isEmpty ? e.method : e.title} · ${_modeLabel(e.mode)}',
+                          '${_personOf(e)} · ${e.title.isEmpty ? e.method : e.title} · ${_modeLabel(e.mode)}',
                           style: TextStyle(
                             fontFamily: MjFont.serif,
                             fontSize: 17,

@@ -16,6 +16,8 @@ import '../ui_kit.dart';
 
 import '../app_flavor.dart';
 import '../design/tokens.dart';
+import '../state/app_state.dart';
+import '../state/l10n.dart';
 import '../update/app_updater.dart';
 import '../update/hot_resource_reload.dart' show reloadHotResources;
 
@@ -326,6 +328,58 @@ class _OpeningPageState extends State<OpeningPage>
                           ],
                         ),
                       ),
+                    ),
+                    Builder(
+                      builder: (context) {
+                        final badge = AppScope.maybeOf(context)?.vipBadge;
+                        if (badge == null) return const SizedBox.shrink();
+                        return AnimatedBuilder(
+                          animation: _subtitle,
+                          builder: (_, __) => Opacity(
+                            opacity: _subtitle.value,
+                            child: Padding(
+                              padding: const EdgeInsets.only(top: 16),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(999),
+                                  border: Border.all(color: MjColors.goldBright.withValues(alpha: 0.65)),
+                                  color: MjColors.goldBright.withValues(alpha: 0.10),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: MjColors.goldBright.withValues(alpha: 0.18),
+                                      blurRadius: 16,
+                                      spreadRadius: 1,
+                                    ),
+                                  ],
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      badge == 'SVIP' ? Icons.workspace_premium_rounded : Icons.diamond_rounded,
+                                      size: 15,
+                                      color: MjColors.goldBright,
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      L10n.t('你是 $badge，尽显尊贵', 'You are $badge — enjoy the privilege'),
+                                      key: const ValueKey('opening-vip-badge'),
+                                      style: TextStyle(
+                                        fontFamily: MjFont.serif,
+                                        fontSize: 13,
+                                        letterSpacing: 2.2,
+                                        fontWeight: FontWeight.w600,
+                                        color: MjColors.goldBright,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        );
+                      },
                     ),
                     const Spacer(flex: 5),
                     // ── 底部进度与状态（无转圈）──

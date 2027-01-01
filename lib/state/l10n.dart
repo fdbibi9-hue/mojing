@@ -4,7 +4,7 @@
 /// 主壳层、综合、我的、会员购买等主路径的文案会随语言即时切换并持久化到本机。
 library;
 
-import '../data/l10n_en_dict.dart';
+import '../data/pinyin_dict.dart';
 
 enum AppLang { zh, en }
 
@@ -17,67 +17,66 @@ class L10n {
   static bool get isEn => current == AppLang.en;
   static bool get isZh => current != AppLang.en;
 
-  /// 显式双语文案。
-  static String t(String zh, String en) => isEn ? en : zh;
-
-  /// 中文优先：英文模式下查词典，未收录时回退中文（避免空白）。
-  static String auto(String zh) => isEn ? (_en[zh] ?? tr(zh)) : zh;
-
-  static final Map<String, String> _trCache = <String, String>{};
-  static Map<String, List<_CompiledL10nPattern>>? _patIndex;
-  static List<_CompiledL10nPattern>? _patWild;
-
-  static final RegExp _cjk = RegExp(r'[\u3400-\u9fff]');
-  static bool hasCjk(String s) => _cjk.hasMatch(s);
-
-  static void _ensurePatterns() {
-    if (_patIndex != null) return;
-    final idx = <String, List<_CompiledL10nPattern>>{};
-    final wild = <_CompiledL10nPattern>[];
-    for (final p in kL10nEnPatterns) {
-      if (p.parts.isEmpty) continue;
-      final src = '^${p.parts.map(RegExp.escape).join('(.+?)')}\$';
-      final c = _CompiledL10nPattern(RegExp(src, dotAll: true), p.en);
-      final prefix = p.parts.first;
-      if (prefix.isEmpty) {
-        wild.add(c);
-      } else {
-        idx.putIfAbsent(prefix.substring(0, 1), () => <_CompiledL10nPattern>[]).add(c);
-      }
-    }
-    _patIndex = idx;
-    _patWild = wild;
+  /// 显式双语文案。英文为空、与中文相同、仍含中文或疑似乱码占位时，
+  /// 统一走 [tr] 的人工词典 / 拼音回退，保证英文模式下不夹中文、不出坏翻译。
+  static String t(String zh, String en) {
+    if (!isEn) return zh;
+    if (en.isEmpty || en == zh || hasCjk(en) || _looksBroken(en)) return tr(zh);
+    return en;
   }
 
-  /// 全局自动翻译：中文模式下原样返回；英文模式优先手工词典，其次
-  /// 全量离线生成的界面词典与动态模板，最后回退原文。
+  /// 中文优先：英文模式下查人工词典；未收录或译文不可用时走拼音回退。
+  static String auto(String zh) {
+    if (!isEn) return zh;
+    final hit = _en[zh];
+    if (hit != null && !hasCjk(hit) && !_looksBroken(hit)) return hit;
+    return tr(zh);
+  }
+
+  static bool _looksBroken(String s) =>
+      s.contains('ZXQ') || s.contains('ZXZ') || s.contains('??');
+
+  static final Map<String, String> _trCache = <String, String>{};
+
+  static final RegExp _cjk = RegExp(r'[\u3400-\u9fff\uf900-\ufaff]');
+  static bool hasCjk(String s) => _cjk.hasMatch(s);
+
+  /// 把一段中文按字转成无声调、空格分隔的拼音；英文/数字/标点原样保留。
+  /// 用于英文模式下漏翻、错翻、翻不出来的界面文案兜底（用户要求直接用拼音）。
+  static String toPinyin(String zh) {
+    final buf = StringBuffer();
+    var pendingSpace = false;
+    for (final rune in zh.runes) {
+      final ch = String.fromCharCode(rune);
+      final py = kPinyinChar[ch];
+      if (py != null && py.isNotEmpty) {
+        if (buf.isNotEmpty && pendingSpace) buf.write(' ');
+        buf.write(py);
+        pendingSpace = true;
+      } else if (_cjk.hasMatch(ch)) {
+        // 极少数未收录汉字：保留原字而不是输出空白
+        if (buf.isNotEmpty && pendingSpace) buf.write(' ');
+        buf.write(ch);
+        pendingSpace = true;
+      } else {
+        buf.write(ch);
+        // 任意非拼音字符之后，下一个拼音前补空格（保留英文/数字/标点原样）
+        pendingSpace = true;
+      }
+    }
+    return buf.toString().replaceAll(RegExp(r' {2,}'), ' ').trim();
+  }
+
+  /// 全局自动翻译：中文模式下原样返回；英文模式优先人工词典，
+  /// 其次把整段中文按字转无声调拼音（不再使用机翻大词典与坏模板）。
   static String tr(String s) {
     if (!isEn || s.isEmpty || !hasCjk(s)) return s;
     final hit = _trCache[s];
     if (hit != null) return hit;
     var out = _en[s];
-    out ??= kL10nEnStatic[s];
-    if (out == null) {
-      _ensurePatterns();
-      final first = s.substring(0, 1);
-      final candidates = <_CompiledL10nPattern>[
-        ...?_patWild,
-        ...?_patIndex?[first],
-      ];
-      for (final c in candidates) {
-        final m = c.re.firstMatch(s);
-        if (m == null) continue;
-        var repl = c.en;
-        for (var i = 0; i < m.groupCount; i++) {
-          repl = repl.replaceAll('{{$i}}', m.group(i + 1) ?? '');
-        }
-        out = repl;
-        break;
-      }
-    }
-    final result = out ?? s;
-    _trCache[s] = result;
-    return result;
+    if (out == null || hasCjk(out) || _looksBroken(out)) out = toPinyin(s);
+    _trCache[s] = out;
+    return out;
   }
 
   static const Map<String, String> _en = <String, String>{
@@ -168,8 +167,20 @@ class L10n {
     '「墨荆专属解读」只有紫微斗数有，其他术数暂不提供。': 'Mojing Exclusive Reading is available for Zi Wei Dou Shu only.',
     '本门暂未收录完整口径资料': 'Full source material is not available for this method yet',
     '仅紫微斗数 · 完整解读 2 倍': 'Zi Wei only · 2× Full Reading',
-    '一级会员 · 选择模型群组': 'Tier 1 Member · Choose Model Groups',
-    '你已开通一级会员，可任选 3 个付费模型群组解锁（每个群组代表一组同系模型；DeepSeek 免费默认可用）。': 'You are a Tier 1 member. Choose any 3 paid model groups to unlock (each group covers one model family; DeepSeek is free by default).',
+    'VIP · 选择模型群组': 'VIP · Choose Model Groups',
+    '你已开通 VIP，可任选 3 个付费模型群组解锁（每个群组代表一组同系模型；DeepSeek 免费默认可用）。': 'You are a VIP member. Choose any 3 paid model groups to unlock (each group covers one model family; DeepSeek is free by default).',
+    'VIP': 'VIP',
+    'SVIP': 'SVIP',
+    '初识': 'Chushi',
+    '启明': 'Qiming',
+    '探微': 'Tanwei',
+    '通幽': 'Tongyou',
+    '洞玄': 'Dongxuan',
+    '知微': 'Zhiwei',
+    '观澜': 'Guanlan',
+    '执象': 'Zhixiang',
+    '合道': 'Hedao',
+    '墨荆宗师': 'Mojing Zongshi',
     '选择模型群组': 'Choose Model Groups',
     '选择后以后就不能更改了，请谨慎选择。': 'This choice is final and cannot be changed later. Choose carefully.',
     '最多选择 3 个模型群组。': 'You can choose up to 3 model groups.',
@@ -181,10 +192,4 @@ class L10n {
     '选择后以后不能更改，请谨慎选择': 'This choice is final. Choose carefully.',
     '已选': 'Selected',
   };
-}
-
-class _CompiledL10nPattern {
-  const _CompiledL10nPattern(this.re, this.en);
-  final RegExp re;
-  final String en;
 }
