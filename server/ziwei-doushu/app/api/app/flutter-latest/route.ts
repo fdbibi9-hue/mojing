@@ -45,6 +45,8 @@ export async function GET(): Promise<Response> {
         apkSize: String(j.apkSize || ''),
         apkSha256: String(j.apkSha256 || ''),
         notes: String(j.notes || ''),
+        // iOS 16 直链与校验信息：客户端「检查更新」按 platforms.ios.ios16 选择 IPA 与签名工具
+        platforms: j.platforms || {},
         ...res,
       },
       { headers: { 'Cache-Control': 'no-store' } },

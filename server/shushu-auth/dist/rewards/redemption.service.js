@@ -21,6 +21,7 @@ const bcryptjs_1 = require("bcryptjs");
 const redemption_code_entity_1 = require("./entities/redemption-code.entity");
 const point_transaction_entity_1 = require("./entities/point-transaction.entity");
 const user_entity_1 = require("../users/infrastructure/persistence/relational/entities/user.entity");
+const membership_util_1 = require("./membership.util");
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 function normalizeCode(raw) {
     return String(raw || '').trim().normalize('NFKC').toUpperCase();
@@ -97,16 +98,22 @@ let RedemptionService = class RedemptionService {
                 .getOne();
             if (!user)
                 throw new common_1.NotFoundException('用户不存在');
+            const vipDays = Math.max(0, Math.min(3650, Number(locked.vipDays) || 0));
+            const vipLevel = Number(locked.vipLevel) === 2 ? 2 : 1;
             const balance = Number(user.points || 0) + Number(locked.points);
             user.points = balance;
             await manager.getRepository(user_entity_1.UserEntity).save(user);
+            let membership = null;
+            if (vipDays > 0) {
+                membership = await membership_util_1.extendMembership(manager, userId, vipLevel, vipDays);
+            }
             const tx = await manager.getRepository(point_transaction_entity_1.PointTransactionEntity).save({
                 userId,
                 amount: locked.points,
                 type: point_transaction_entity_1.PointTransactionType.Redemption,
                 reference,
                 balanceAfter: balance,
-                metadata: { code: locked.code, redemptionCodeId: locked.id },
+                metadata: { code: locked.code, redemptionCodeId: locked.id, vipDays, vipLevel, membership },
             });
             locked.usedCount += 1;
             await codeRepo.save(locked);
@@ -116,6 +123,9 @@ let RedemptionService = class RedemptionService {
                 transactionId: tx.id,
                 code: locked.code,
                 points: locked.points,
+                vipDays,
+                vipLevel: vipDays > 0 ? vipLevel : 0,
+                membership,
             };
         });
     }
@@ -129,6 +139,8 @@ let RedemptionService = class RedemptionService {
         const maxUses = dto.maxUses == null ? 1 : Math.max(1, Number(dto.maxUses) || 1);
         const expiresAt = dto.expiresAt ? new Date(dto.expiresAt) : null;
         const note = dto.note ? String(dto.note).slice(0, 200) : null;
+        const vipDays = Math.max(0, Math.min(3650, Number(dto.vipDays) || 0));
+        const vipLevel = Number(dto.vipLevel) === 2 ? 2 : 1;
         const rows = [];
         for (let i = 0; i < count; i += 1) {
             let saved = null;
@@ -143,6 +155,8 @@ let RedemptionService = class RedemptionService {
                         maxUses,
                         expiresAt,
                         note,
+                        vipDays,
+                        vipLevel,
                         createdByUserId: adminUserId,
                     }));
                 }
@@ -198,6 +212,7 @@ let RedemptionService = class RedemptionService {
             });
         }
         const [rows, total] = await qb.getManyAndCount();
+        const membershipMap = await this.membershipMapFor(rows.map((u) => Number(u.id)));
         return {
             items: rows.map((u) => ({
                 id: u.id,
@@ -212,6 +227,7 @@ let RedemptionService = class RedemptionService {
                 points: u.points,
                 role: u.role?.id ?? null,
                 status: u.status?.id ?? null,
+                membership: membershipMap.get(Number(u.id)) || null,
                 createdAt: u.createdAt,
                 updatedAt: u.updatedAt,
             })),
@@ -271,10 +287,63 @@ let RedemptionService = class RedemptionService {
             points: u.points,
             role: u.role?.id ?? null,
             status: u.status?.id ?? null,
+            membership: await this.membershipFor(Number(u.id)),
             createdAt: u.createdAt,
             updatedAt: u.updatedAt,
             transactions: tx.map((t) => ({ id: t.id, amount: t.amount, type: t.type, balanceAfter: t.balanceAfter, createdAt: t.createdAt, reference: t.reference })),
         };
+    }
+    async membershipFor(userId) {
+        const map = await this.membershipMapFor([Number(userId)]);
+        return map.get(Number(userId)) || null;
+    }
+    async membershipMapFor(ids) {
+        const out = new Map();
+        const clean = (ids || []).map(Number).filter((x) => Number.isInteger(x) && x > 0);
+        if (!clean.length) return out;
+        const rows = await this.dataSource.query(
+            "SELECT id, \"membershipLevel\", \"membershipExpiresAt\", \"membershipSelectedGroups\" FROM public.\"user\" WHERE id = ANY($1::int[])",
+            [clean],
+        );
+        for (const r of rows) {
+            const rawLevel = Number(r.membershipLevel) || 0;
+            const expiresAt = r.membershipExpiresAt ? new Date(r.membershipExpiresAt) : null;
+            const level = membership_util_1.effectiveLevel(rawLevel, expiresAt);
+            out.set(Number(r.id), {
+                rawLevel,
+                level,
+                active: level > 0,
+                name: level > 0 ? (membership_util_1.LEVEL_NAMES[level] || "会员") : "免费用户",
+                expiresAt: expiresAt ? expiresAt.toISOString() : null,
+                selectedGroups: Array.isArray(r.membershipSelectedGroups) ? r.membershipSelectedGroups.map(String) : [],
+            });
+        }
+        return out;
+    }
+    async setUserMembership(userId, body) {
+        const level = Number(body && body.level);
+        if (![0, 1, 2].includes(level)) throw new common_1.BadRequestException("会员等级只能是 0（免费）、1（一级）或 2（二级）");
+        const days = body && body.days != null ? Math.max(0, Math.min(3650, Number(body.days) || 0)) : 0;
+        const expiresInput = body && body.expiresAt ? new Date(body.expiresAt) : null;
+        await this.dataSource.transaction(async (manager) => {
+            const rows = await manager.query("SELECT \"membershipLevel\", \"membershipExpiresAt\" FROM public.\"user\" WHERE id = $1 FOR UPDATE", [Number(userId)]);
+            if (!rows[0]) throw new common_1.NotFoundException("用户不存在");
+            let nextExp = null;
+            if (level > 0) {
+                if (expiresInput && Number.isFinite(expiresInput.getTime())) nextExp = expiresInput;
+                else if (days > 0) {
+                    const eff = membership_util_1.effectiveLevel(rows[0].membershipLevel, rows[0].membershipExpiresAt);
+                    const curExp = rows[0].membershipExpiresAt ? new Date(rows[0].membershipExpiresAt) : null;
+                    const base = eff > 0 && curExp && curExp.getTime() > Date.now() ? curExp.getTime() : Date.now();
+                    nextExp = new Date(base + days * 86400000);
+                } else nextExp = new Date(Date.now() + 30 * 86400000);
+            }
+            await manager.query(
+                "UPDATE public.\"user\" SET \"membershipLevel\" = $1, \"membershipExpiresAt\" = $2, \"updatedAt\" = now() WHERE id = $3",
+                [level, nextExp ? nextExp.toISOString() : null, Number(userId)],
+            );
+        });
+        return this.getUser(Number(userId));
     }
     async setUserStatus(userId, statusId) {
         const status = Number(statusId);
@@ -426,6 +495,8 @@ let RedemptionService = class RedemptionService {
             maxUses: r.maxUses,
             expiresAt: r.expiresAt,
             note: r.note,
+            vipDays: Number(r.vipDays) || 0,
+            vipLevel: Number(r.vipLevel) === 2 ? 2 : 1,
             createdAt: r.createdAt,
         };
     }

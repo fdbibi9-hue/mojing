@@ -66,7 +66,7 @@ class _ModelIntroPageState extends State<ModelIntroPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'MOJING · MODEL LEDGER',
+                      '墨荆 · 模型账本',
                       style: TextStyle(
                         fontFamily: MjFont.sans,
                         fontSize: 9.5,

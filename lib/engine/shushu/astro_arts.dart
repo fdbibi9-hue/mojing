@@ -508,7 +508,7 @@ ShushuResult qiZhengResult(QiZhengChart c, {required String dateLabel}) {
         ],
       ),
     ],
-    disclaimer: '恒星黄道（减 Lahiri 岁差）落宿。'
+    disclaimer: '恒星黄道（减 拉希里岁差）落宿。'
         '宿度用等度制；古度制各宿宽窄不一，需另附宽度表。'
         '${approxCount > 0 ? '四余中 $approxCount 颗为近似推算（月孛平远地点、紫炁平均运动），已逐条标注。' : ''}',
     aiContext: {

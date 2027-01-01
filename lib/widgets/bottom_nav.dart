@@ -15,6 +15,7 @@ import 'package:flutter/services.dart';
 
 import '../app_flavor.dart';
 import '../design/tokens.dart';
+import '../state/l10n.dart';
 import 'page_shell.dart' show resolveEffectiveGlassFx;
 
 /// 五个主入口（顺序锁死，不要调整）。
@@ -357,7 +358,7 @@ class _NavItem extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
-      label: tab.label,
+      label: L10n.auto(tab.label),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
@@ -371,7 +372,7 @@ class _NavItem extends StatelessWidget {
             ),
             const SizedBox(height: 2.5),
             Text(
-              tab.label,
+              L10n.auto(tab.label),
               style: TextStyle(
                 fontFamily: MjFont.sans,
                 fontSize: 10.2,

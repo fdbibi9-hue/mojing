@@ -290,7 +290,7 @@ class FortuneCurve {
       )
       ..writeln(natal.favorNote)
       ..writeln()
-      ..writeln('高峰期 TOP3：');
+      ..writeln('高峰期 前三名：');
     for (var i = 0; i < peaks.length; i++) {
       final p = peaks[i];
       buf.writeln(
@@ -299,7 +299,7 @@ class FortuneCurve {
     }
     buf
       ..writeln()
-      ..writeln('需稳守期 TOP3：');
+      ..writeln('需稳守期 前三名：');
     for (var i = 0; i < troughs.length; i++) {
       final p = troughs[i];
       buf.writeln(

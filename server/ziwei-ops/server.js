@@ -1660,9 +1660,100 @@ function dataNodeLocation() {
 }
 
 // ── API 处理器 ────────────────────────────────────────────
+const EXTRA_LOCAL_SERVICES = ['mojing-bot-api', 'kb-hot-api', 'lite-status-fast'];
+
+async function remoteSystemdState(unit) {
+  const r = await run('ssh', [
+    '-i', '/root/.ssh/id_ed25519_cdn_sync',
+    '-o', 'BatchMode=yes',
+    '-o', 'IdentitiesOnly=yes',
+    '-o', 'ConnectTimeout=8',
+    'root@198.51.100.20',
+    'systemctl', 'is-active', unit,
+  ], { timeout: 12000 }).catch((e) => ({ err: e, out: '' }));
+  const state = String(r.out || '').trim().split(/\s+/).pop() || '';
+  if (state === 'active') return { name: unit, active: 'active', sub: 'running', ok: true, restartable: false, detail: '快快服务器上正在运行' };
+  if (state === 'inactive' || state === 'failed' || state === 'dead') return { name: unit, active: state, sub: state, ok: false, restartable: false, detail: '快快服务器上未运行' };
+  return { name: unit, active: 'unknown', ok: null, restartable: false, detail: '暂时无法直接检测' };
+}
+
+async function tunnelReady(url, name, detailOk) {
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(4000) });
+    const text = await res.text();
+    let ready = 0;
+    try { ready = Number(JSON.parse(text).readyConnections || 0); } catch { ready = 0; }
+    const ok = res.ok && ready > 0;
+    return { name, active: ok ? 'active' : 'failed', ok, restartable: false, detail: ok ? (detailOk + ' · 已连接 ' + ready + ' 条') : '隧道当前没有可用连接' };
+  } catch {
+    return { name, active: 'unknown', ok: null, restartable: false, detail: '暂时无法直接检测' };
+  }
+}
+
+async function remoteTunnelReady(name) {
+  const r = await run('ssh', [
+    '-i', '/root/.ssh/id_ed25519_cdn_sync',
+    '-o', 'BatchMode=yes',
+    '-o', 'IdentitiesOnly=yes',
+    '-o', 'ConnectTimeout=8',
+    'root@198.51.100.20',
+    'curl -s --max-time 4 http://127.0.0.1:20242/ready',
+  ], { timeout: 12000 }).catch(() => ({ out: '' }));
+  try {
+    const doc = JSON.parse(String(r.out || '').trim());
+    const ready = Number(doc.readyConnections || 0);
+    const ok = Number(doc.status) === 200 && ready > 0;
+    return { name, active: ok ? 'active' : 'failed', ok, restartable: false, detail: ok ? ('Cloudflare 隧道已连接 ' + ready + ' 条') : '隧道当前没有可用连接' };
+  } catch {
+    return { name, active: 'unknown', ok: null, restartable: false, detail: '暂时无法直接检测' };
+  }
+}
+
+async function liteManifestStatus() {
+  const manifestFile = '/opt/ziwei/lite-status-fast/manifest.json';
+  try {
+    const doc = JSON.parse(await fs.promises.readFile(manifestFile, 'utf8'));
+    const src = doc && typeof doc === 'object' && doc.files && typeof doc.files === 'object' ? doc.files : doc;
+    const entries = Object.entries(src || {});
+    if (!entries.length) return { ok: false, detail: '清单是空的', checkedAt: new Date().toISOString() };
+    const problems = [];
+    for (const [file, digest] of entries) {
+      const expect = String(digest && typeof digest === 'object' ? (digest.sha256 || digest.hash || '') : digest).toLowerCase();
+      try {
+        const buf = await fs.promises.readFile(file);
+        const got = crypto.createHash('sha256').update(buf).digest('hex');
+        if (got !== expect) problems.push(path.basename(file) + ' 已变化');
+      } catch {
+        problems.push(path.basename(file) + ' 读不到');
+      }
+    }
+    return {
+      ok: problems.length === 0,
+      files: entries.length,
+      detail: problems.length === 0 ? ('清单核对通过，共 ' + entries.length + ' 个文件') : problems.slice(0, 3).join('；'),
+      checkedAt: new Date().toISOString(),
+    };
+  } catch (e) {
+    return { ok: false, detail: '清单读不到', checkedAt: new Date().toISOString() };
+  }
+}
+
+async function extraMonitorServices() {
+  const local = await Promise.all(EXTRA_LOCAL_SERVICES.map(async (name) => ({ ...(await serviceInfo(name)), restartable: false })));
+  const [qqbot, cdnClient, fakaTunnel, cdnTunnel] = await Promise.all([
+    remoteSystemdState('mojing-dsh-qqbot'),
+    remoteSystemdState('cloudflared-cdn'),
+    tunnelReady('http://127.0.0.1:20241/ready', 'faka-stack-zone', '发卡站 Cloudflare 隧道'),
+    remoteTunnelReady('mojing-cdn'),
+  ]);
+  return [...local, qqbot, cdnClient, fakaTunnel, cdnTunnel];
+}
+
 async function apiOverview() {
-  const [services, mem, disk, location] = await Promise.all([
+  const [services, extras, liteManifest, mem, disk, location] = await Promise.all([
     Promise.all(SERVICES.map(async (name) => ({ ...(await serviceInfo(name)), restartable: RESTARTABLE.has(name) }))),
+    extraMonitorServices().catch(() => []),
+    liteManifestStatus().catch(() => null),
     Promise.resolve(memInfo()),
     fs.promises.statfs('/').catch(() => null),
     serverLocation().catch(() => null),
@@ -1682,7 +1773,8 @@ async function apiOverview() {
     uptimeSec: hostUptimeSec(),
     mem, diskTotalGb: Number(diskTotalGb.toFixed(1)), diskAvailGb: Number(diskAvailGb.toFixed(1)),
     location,
-    services,
+    services: [...services, ...extras],
+    liteManifest,
   };
 }
 
@@ -2824,7 +2916,7 @@ async function apiHealth() {
 // ── v2.0.5 运维增强：告警中心 / 趋势采样 / 黑名单 / 端口基线 / 配置快照 / 安全清理 ──
 const OPS_DATA_DIR = path.join(__dirname, 'data');
 const PORT_BASELINE_FILE = path.join(OPS_DATA_DIR, 'port-baseline.json');
-const DEFAULT_PUBLIC_PORTS = ['80', '443', '22'];
+const DEFAULT_PUBLIC_PORTS = ['80', '443', '22888'];
 const ALERTS_FILE = path.join(OPS_DATA_DIR, 'alerts.json');
 const METRICS_FILE = path.join(OPS_DATA_DIR, 'metrics-history.json');
 const CONFIG_HISTORY_DIR = path.join(OPS_DATA_DIR, 'config-history');
@@ -3640,6 +3732,13 @@ const server = http.createServer(async (req, res) => {
       const body = await readJsonBody(req);
       if (!body) return json(res, 400, { error: 'bad json' });
       const r = await proxyAdmin(`/admin/users/${pointsMatch[1]}/points`, 'POST', body);
+      return json(res, r.status, r.data);
+    }
+    const userMembershipMatch = /^\/api\/admin\/users\/(\d+)\/membership$/.exec(p);
+    if (userMembershipMatch && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      if (!body) return json(res, 400, { error: 'bad json' });
+      const r = await proxyAdmin(`/admin/users/${userMembershipMatch[1]}/membership`, 'POST', body);
       return json(res, r.status, r.data);
     }
     const userMatch = /^\/api\/admin\/users\/(\d+)$/.exec(p);

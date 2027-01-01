@@ -50,10 +50,10 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test('版本号为 2.7.2 / 2000051，日志顶部同步且不含过时音乐搜索积分文案', () {
-    expect(kAppVersion, '2.7.3');
-    expect(kAppBuildNumber, 2000052);
-    expect(kChangelog.first.version, '2.7.3');
-    expect(kChangelog.first.date, '2026-12-31');
+    expect(kAppVersion, '2.7.4');
+    expect(kAppBuildNumber, 2000053);
+    expect(kChangelog.first.version, '2.7.4');
+    expect(kChangelog.first.date, '2027-01-01');
 
     final changelogText = kChangelog
         .expand((e) => [e.title, ...e.items])

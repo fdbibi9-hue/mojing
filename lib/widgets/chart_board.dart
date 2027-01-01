@@ -33,6 +33,7 @@ import '../state/app_state.dart';
 import 'ink_paper.dart';
 import 'liquid_glass.dart';
 import 'surface.dart' show MjHairLine;
+import '../state/copy_text.dart';
 
 /// 时间视角。
 enum ChartTimeView { mingpan, daxian, liunian }
@@ -232,7 +233,7 @@ class _ChartBoardState extends State<ChartBoard> {
       year: _year,
       daXian: _currentDx,
     );
-    await Clipboard.setData(ClipboardData(text: text));
+    await copyToClipboard(text);
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -293,7 +294,7 @@ class _ChartBoardState extends State<ChartBoard> {
         Column(
           children: [
             Text(
-              'ZI WEI DOU SHU',
+              '紫微斗数',
               style: TextStyle(
                 fontFamily: MjFont.mono,
                 fontSize: 9.5,

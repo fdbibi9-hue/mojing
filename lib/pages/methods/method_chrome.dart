@@ -526,7 +526,7 @@ class MjAtlasHeader extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'ASTRA · ${no.toString().padLeft(2, '0')} · ${cat.toUpperCase()}',
+                        '术数 · ${no.toString().padLeft(2, '0')} · ${cat.toUpperCase()}',
                         style: TextStyle(
                           fontFamily: MjFont.mono,
                           fontSize: 9,

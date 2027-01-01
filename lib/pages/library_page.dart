@@ -81,7 +81,7 @@ class _LibraryPageState extends State<LibraryPage> {
                           child: FittedBox(
                             fit: BoxFit.scaleDown,
                             child: Text(
-                              'NI HAI XIA · CURRICULUM',
+                              '倪海厦 · 课程体系',
                               maxLines: 1,
                               style: TextStyle(
                                 fontFamily: MjFont.mono,
@@ -411,7 +411,7 @@ class LibraryBookPage extends StatelessWidget {
               ),
               const SizedBox(height: MjGrid.s6),
               Text(
-                'CHAPTERS · 章节目录',
+                '章节目录',
                 style: TextStyle(
                   fontFamily: MjFont.mono,
                   fontSize: 9,

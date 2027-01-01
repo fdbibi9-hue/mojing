@@ -6,6 +6,7 @@ import '../remote/ai_api.dart';
 import '../state/app_state.dart';
 import 'interpret_result.dart';
 import 'surface.dart' show MjPillButton;
+import '../state/copy_text.dart';
 
 /// 一次追问的调用回调。
 /// [history] 为按时间顺序排列的完整多轮消息（含首轮 user 提问、assistant 首解全文、
@@ -238,7 +239,7 @@ class _FollowUpPanelState extends State<FollowUpPanel> {
 
   Future<void> _copyFullQa() async {
     _haptic();
-    await Clipboard.setData(ClipboardData(text: _composeFullQa()));
+    await copyToClipboard(_composeFullQa());
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()

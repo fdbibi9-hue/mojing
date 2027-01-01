@@ -55,7 +55,7 @@ class _IndexPageState extends State<IndexPage> {
     final r = _result;
     return MjPageShell(
       title: widget.kind.label,
-      subtitle: '${widget.kind.en} · 本命关系底色',
+      subtitle: '本命关系 · 本地推演',
       child: r == null
           ? (_error != null
               ? MjErrorBox(

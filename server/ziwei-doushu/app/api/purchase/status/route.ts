@@ -33,6 +33,13 @@ export async function GET(req: Request): Promise<Response> {
       modelGroups = await getModelGroups(Number(order.user_id));
     } catch { /* 忽略查询异常 */ }
   }
+  let membership: unknown = null;
+  if (status === 'paid' && Number(order.membership_level)) {
+    try {
+      const mod = await import('@/lib/membership/server');
+      membership = await mod.getMembershipSummary(Number(order.user_id));
+    } catch { /* 忽略查询异常 */ }
+  }
 
   return Response.json(
     {
@@ -44,6 +51,8 @@ export async function GET(req: Request): Promise<Response> {
       title: order.package_title,
       balance,
       modelGroups,
+      membership,
+      membershipLevel: order.membership_level ?? null,
       paidAt: order.paid_at,
     },
     { headers: { 'Cache-Control': 'no-store' } },

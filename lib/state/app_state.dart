@@ -29,6 +29,7 @@ import '../remote/history_api.dart';
 import '../core/smart_model_select.dart';
 import 'stores.dart';
 import 'perf.dart';
+import 'l10n.dart';
 
 /// 命盘记录上的置顶、分组标签与术数来源。旧 JSON 缺字段时全部回落到默认值。
 class BirthHistoryFlags {
@@ -223,6 +224,11 @@ class AppState extends ChangeNotifier {
   double _readingFontScale = 1.0;
   bool _hapticEnabled = true;
   bool _eyeCareMode = false;
+
+  /// 应用语言：默认中文；可在「我的 → 语言设置」切换并持久化。
+  AppLang _appLang = AppLang.zh;
+  AppLang get appLang => _appLang;
+  bool get isEnglish => _appLang == AppLang.en;
 
   /// 解读长文字号倍率（0.9 / 1.0 / 1.15 / 1.3）
   double get readingFontScale => _readingFontScale;
@@ -455,6 +461,13 @@ class AppState extends ChangeNotifier {
       try {
         _eyeCareMode = sp.getBool('mj.eyeCareMode') ?? false;
       } catch (_) {}
+      try {
+        _appLang = sp.getString('mj.lang') == 'en' ? AppLang.en : AppLang.zh;
+        L10n.current = _appLang;
+      } catch (_) {
+        _appLang = AppLang.zh;
+        L10n.current = AppLang.zh;
+      }
       try {
         final rawGlass = sp.getString('mj.glass');
         if (rawGlass != null && rawGlass.isNotEmpty) {
@@ -1265,6 +1278,15 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> toggleEyeCareMode() => setEyeCareMode(!_eyeCareMode);
+
+  /// 切换中英文：界面与复制模板即时生效，并保存到本机。
+  Future<void> setAppLanguage(AppLang lang) async {
+    if (_appLang == lang) return;
+    _appLang = lang;
+    L10n.current = lang;
+    await _prefs?.setString('mj.lang', lang == AppLang.en ? 'en' : 'zh');
+    notifyListeners();
+  }
 
   /// 轻触感反馈；[hapticEnabled] 关闭时直接返回。
   void triggerHaptic({bool medium = false}) {

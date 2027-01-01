@@ -11,6 +11,7 @@ import '../widgets/ink_paper.dart';
 import '../widgets/page_shell.dart';
 import '../engine/local_conclusion.dart';
 import '../widgets/local_conclusion_card.dart';
+import '../state/copy_text.dart';
 
 class DailyLotPage extends StatefulWidget {
   const DailyLotPage({super.key});
@@ -83,7 +84,7 @@ class _DailyLotPageState extends State<DailyLotPage>
   Future<void> _copy() async {
     final lot = _asked ?? _today;
     if (lot == null) return;
-    await Clipboard.setData(ClipboardData(text: lot.toPlainText()));
+    await copyToClipboard(lot.toPlainText());
     if (!mounted) return;
     AppScope.maybeRead(context)?.triggerHaptic();
     ScaffoldMessenger.of(context).showSnackBar(

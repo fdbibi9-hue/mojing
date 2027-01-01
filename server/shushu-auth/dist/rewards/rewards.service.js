@@ -20,6 +20,7 @@ const typeorm_2 = require("typeorm");
 const user_entity_1 = require("../users/infrastructure/persistence/relational/entities/user.entity");
 const point_transaction_entity_1 = require("./entities/point-transaction.entity");
 const rewards_settings_1 = require("./rewards-settings");
+const membership_util_1 = require("./membership.util");
 let RewardsService = class RewardsService {
     constructor(dataSource, configService, pointTransactions) {
         this.dataSource = dataSource;
@@ -54,6 +55,7 @@ let RewardsService = class RewardsService {
         const base = this.pricing();
         const s = this.settings();
         const mul = (n) => Math.round(Number(n) * 100) / 100;
+        const membership = await membership_util_1.getMembershipState(this.dataSource, userId, today);
         return {
             balance: Number(user.points),
             todayCheckedIn,
@@ -65,7 +67,17 @@ let RewardsService = class RewardsService {
             ziweiSurcharge: s.ziweiSurcharge,
             hemingSurcharge: s.hemingSurcharge,
             emailVerified: !!user.emailVerifiedAt,
-            checkinPoints: s.checkin,
+            checkinPoints: Number(s.checkin) + Number(membership.checkinBonus || 0),
+            checkinBasePoints: s.checkin,
+            membershipBonus: membership.checkinBonus,
+            membershipLevel: membership.level,
+            membershipName: membership.levelName,
+            membershipExpiresAt: membership.expiresAt,
+            membershipSelectedGroups: membership.selectedGroups,
+            dailyFreeLimit: membership.freeLimit,
+            dailyFreeUsed: membership.freeUsed,
+            dailyFreeRemaining: membership.freeRemaining,
+            membership,
             referralBonus: s.referralBonus,
             musicSearchCost: s.musicSearchCost,
         };
@@ -79,10 +91,12 @@ let RewardsService = class RewardsService {
         });
     }
     async checkIn(userId) {
-        const checkinPoints = this.settings().checkin;
+        const baseCheckinPoints = Number(this.settings().checkin);
         const today = this.today();
         return this.dataSource.transaction(async (manager) => {
             const user = await this.lockUser(manager, userId);
+            const membership = await membership_util_1.getMembershipState(manager, userId, today);
+            const checkinPoints = baseCheckinPoints + Number(membership.checkinBonus || 0);
             const existing = await manager.getRepository(point_transaction_entity_1.PointTransactionEntity).findOne({
                 where: {
                     userId,
@@ -100,9 +114,9 @@ let RewardsService = class RewardsService {
             const result = await this.applyChange(manager, user, checkinPoints, {
                 type: point_transaction_entity_1.PointTransactionType.CheckIn,
                 reference: today,
-                metadata: { date: today },
+                metadata: { date: today, base: baseCheckinPoints, membershipBonus: membership.checkinBonus, membershipLevel: membership.level },
             });
-            return { ...result, date: today, checkinPoints };
+            return { ...result, date: today, checkinPoints, baseCheckinPoints, membershipBonus: membership.checkinBonus, membershipLevel: membership.level };
         });
     }
     async consume(userId, mode, requestId, system = 'standard') {
@@ -121,6 +135,7 @@ let RewardsService = class RewardsService {
             ? point_transaction_entity_1.PointTransactionType.AiInterpretFull
             : point_transaction_entity_1.PointTransactionType.AiInterpretQuick;
         const reference = requestId?.trim() || null;
+        const today = this.today();
         return this.dataSource.transaction(async (manager) => {
             const user = await this.lockUser(manager, userId);
             const cost = this.costFor(mode, system, !!user.emailVerifiedAt);
@@ -137,6 +152,29 @@ let RewardsService = class RewardsService {
                         transactionId: existing.id,
                         alreadyProcessed: true,
                     };
+                }
+            }
+            if (mode === "quick" || mode === "full") {
+                const membership = await membership_util_1.getMembershipState(manager, userId, today);
+                if (membership.active) {
+                    const quotaKey = reference || ("auto-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8));
+                    const free = await membership_util_1.consumeFreeQuota(manager, userId, today, quotaKey, membership);
+                    if (free.consumed) {
+                        return {
+                            mode,
+                            cost: 0,
+                            amount: 0,
+                            balance: Number(user.points),
+                            transactionId: 0,
+                            alreadyProcessed: !!free.duplicate,
+                            freeQuota: true,
+                            membershipFree: true,
+                            membershipLevel: membership.level,
+                            dailyFreeLimit: free.limit,
+                            dailyFreeUsed: free.used,
+                            dailyFreeRemaining: Math.max(0, free.limit - free.used),
+                        };
+                    }
                 }
             }
             if (Number(user.points) < cost) {

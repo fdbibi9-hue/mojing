@@ -31,6 +31,7 @@ import 'auth_page.dart';
 import '../engine/local_conclusion.dart';
 import '../widgets/local_conclusion_card.dart';
 import '../widgets/chart_guide.dart';
+import '../state/copy_text.dart';
 
 class VedicPage extends StatefulWidget {
   const VedicPage({super.key, this.initial, this.autoCast = false});
@@ -208,7 +209,7 @@ class _VedicPageState extends State<VedicPage> {
 
   Future<void> _copyChart(VedicChart c) async {
     AppScope.read(context).triggerHaptic();
-    await Clipboard.setData(ClipboardData(text: composeVedicChartText(c)));
+    await copyToClipboard(composeVedicChartText(c));
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -234,7 +235,7 @@ class _VedicPageState extends State<VedicPage> {
   Widget build(BuildContext context) {
     return MjPageShell(
       title: '吠陀占星',
-      subtitle: _chart == null ? '恒星黄道 · 整宫制' : '二十七宿 · Vimshottari',
+      subtitle: _chart == null ? '恒星黄道 · 整宫制' : '二十七宿 · 星宿大运',
       actions: [
         if (_chart != null)
           TextButton(
@@ -415,7 +416,7 @@ class _VedicPageState extends State<VedicPage> {
               ),
             ),
             MjBoardBlock(
-              title: 'Vimshottari 大运',
+              title: '星宿大运',
               child: _DashaTimeline(
                 chart: c,
                 openIndex: _openDasha,
@@ -429,7 +430,7 @@ class _VedicPageState extends State<VedicPage> {
               title: '口径',
               child: MjBoardText(
                 lines: [
-                  '恒星黄道（Lahiri 岁差 ${c.ayanamsa.toStringAsFixed(3)}°）、整宫制。'
+                  '恒星黄道（拉希里岁差 ${c.ayanamsa.toStringAsFixed(3)}°）、整宫制。'
                   '星历为自包含低精度实现（太阳/月亮 <0.1°，外行星 <0.5°），'
                   '够定宫位与宿度，不足以做精确合相择时。',
                 ],
@@ -938,10 +939,10 @@ String composeVedicChartText(VedicChart c) {
       '上升：${c.lagnaName} ${c.lagnaDegree.toStringAsFixed(2)}°  命主星 $lord',
     )
     ..writeln(
-      '月亮星宿：${kNakshatras[c.moonNakshatra].$1}'
-      '（${kNakshatras[c.moonNakshatra].$2}）第 ${c.moonPada} 足',
+      '月亮星宿：${kNakshatras[c.moonNakshatra].$2}'
+      '（第 ${c.moonPada} 足）',
     )
-    ..writeln('岁差 Lahiri：${c.ayanamsa.toStringAsFixed(3)}°')
+    ..writeln('岁差（拉希里）：${c.ayanamsa.toStringAsFixed(3)}°')
     ..writeln(c.currentDashaLine)
     ..writeln()
     ..writeln('九曜：');
@@ -954,7 +955,7 @@ String composeVedicChartText(VedicChart c) {
     );
   }
   buf.writeln();
-  buf.writeln('Vimshottari 大运：');
+  buf.writeln('星宿大运：');
   for (final m in c.mahadashas) {
     buf.writeln(
       '  ${m.isCurrent ? '▶ ' : '  '}'

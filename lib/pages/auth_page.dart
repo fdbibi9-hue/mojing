@@ -300,7 +300,7 @@ class _AuthPageState extends State<AuthPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            '排盘、AI 解读、人生 K 线、知识库与音乐，登录后使用。',
+            '排盘、AI 解读、人生走势线、知识库与音乐，登录后使用。',
             style: TextStyle(
               fontFamily: MjFont.sans,
               fontSize: 13,

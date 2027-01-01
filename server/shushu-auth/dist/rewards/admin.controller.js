@@ -63,6 +63,9 @@ let AdminController = class AdminController {
     unbanUser(id) {
         return this.redemptionService.unbanUser(Number(id));
     }
+    setUserMembership(id, body) {
+        return this.redemptionService.setUserMembership(Number(id), body || {});
+    }
     codes(limit, offset, active) {
         const activeFilter = active === 'true' ? true : active === 'false' ? false : undefined;
         return this.redemptionService.listCodes(limit ? Number(limit) : 50, offset ? Number(offset) : 0, activeFilter);
@@ -187,6 +190,14 @@ __decorate([
     __metadata("design:paramtypes", [String]),
     __metadata("design:returntype", void 0)
 ], AdminController.prototype, "unbanUser", null);
+__decorate([
+    (0, common_1.Post)("users/:id/membership"),
+    (0, common_1.HttpCode)(common_1.HttpStatus.OK),
+    __param(0, (0, common_1.Param)("id")),
+    __param(1, (0, common_1.Body)()),
+    __metadata("design:paramtypes", [String, Object]),
+    __metadata("design:returntype", void 0)
+], AdminController.prototype, "setUserMembership", null);
 __decorate([
     (0, common_1.Get)('redemption-codes'),
     (0, common_1.HttpCode)(common_1.HttpStatus.OK),

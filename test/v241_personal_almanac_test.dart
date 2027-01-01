@@ -183,8 +183,8 @@ void main() {
       expect(p.score, inInclusiveRange(0, 100));
       expect(p.label, contains('月'));
     }
-    expect(year.toPlainText(), contains('高峰期 TOP3'));
-    expect(year.toPlainText(), contains('需稳守期 TOP3'));
+    expect(year.toPlainText(), contains('高峰期 前三名'));
+    expect(year.toPlainText(), contains('需稳守期 前三名'));
   });
 
   test('人物选择键可写入 SharedPreferences 并在 bootstrap 恢复', () async {
@@ -248,8 +248,8 @@ void main() {
       expect(find.text('贵人'), findsWidgets);
       expect(find.text('个人运势趋势'), findsOneWidget);
       expect(find.text('近一周（7天）'), findsOneWidget);
-      expect(find.text('高峰期 TOP3'), findsOneWidget);
-      expect(find.text('需稳守期 TOP3'), findsOneWidget);
+      expect(find.text('高峰期 前三名'), findsOneWidget);
+      expect(find.text('需稳守期 前三名'), findsOneWidget);
       expect(find.text('一键复制个人运势报告'), findsOneWidget);
 
       await tester.ensureVisible(find.text('近一月（30天）'));

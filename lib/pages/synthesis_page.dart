@@ -19,6 +19,7 @@ import '../state/app_state.dart';
 import '../widgets/page_shell.dart';
 import '../widgets/states.dart';
 import '../widgets/surface.dart';
+import '../state/copy_text.dart';
 
 String composeSynthesisText(SynthesisReport r) {
   final buf = StringBuffer()
@@ -184,7 +185,7 @@ class _SynthesisPageState extends State<SynthesisPage> {
 
   Future<void> _copyText(String text, String ok) async {
     _haptic();
-    await Clipboard.setData(ClipboardData(text: text));
+    await copyToClipboard(text);
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()

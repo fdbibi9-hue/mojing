@@ -333,7 +333,7 @@ const List<MjSystemEntry> kSystems = [
     tradition: MjTradition.west,
     pillar: MjPillar.ming,
     group: '印度占星',
-    desc: 'Jyotish 恒星黄道：上升、月亮宿、九曜与 Vimshottari 大运，由本地星历计算。',
+    desc: '吠陀恒星黄道：上升、月亮宿、九曜与 星宿大运，由本地星历计算。',
     status: MjSystemStatus.live,
     route: '/vedic',
   ),

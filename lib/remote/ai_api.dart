@@ -913,7 +913,7 @@ String vedicFactsFromChart(Map<String, dynamic> c) {
   if (c['currentDashaLine'] != null) b.writeln('【当前运期】${c['currentDashaLine']}');
   final md = c['mahadashas'];
   if (md is List && md.isNotEmpty) {
-    b.writeln('【大运序列 Vimshottari】');
+    b.writeln('【大运序列 星宿大运】');
     for (final m in md) {
       if (m is! Map) continue;
       b.writeln('- ${m['lordName'] ?? ''}：${m['start'] ?? ''} → ${m['end'] ?? ''}（${m['years'] ?? ''} 年）${m['isCurrent'] == true ? ' ←当前大运' : ''}');

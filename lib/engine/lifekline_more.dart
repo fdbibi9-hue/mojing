@@ -1,11 +1,11 @@
-/// 人生 K 线扩展：7 门命类的年度走势（可解释口径）。
+/// 人生走势线扩展：7 门命类的年度走势（可解释口径）。
 ///
-/// 用户口径：K 线覆盖 10 个命类——原有紫微 / 八字 / 吠陀，加这 7 门；
-/// MBTI、卡巴拉、姓名学、袁天罡称骨因没有时间维度或本地引擎，按「资料不全就删」不进 K 线。
+/// 用户口径：走势线覆盖 10 个命类——原有紫微 / 八字 / 吠陀，加这 7 门；
+/// MBTI、卡巴拉、姓名学、袁天罡称骨因没有时间维度或本地引擎，按「资料不全就删」不进 走势线。
 ///
 /// 每门都给出**可解释**的年度信号：tag 是这一年的主标签，note 写明
 /// 「凭什么这么算」（岁运与日主的关系、世卦、落宫天星、流年数、卦气、星曜相位）。
-/// 指数统一 15–95、50 为平；收 ≥ 开 = 吉，与主盘 K 线同一套口径。
+/// 指数统一 15–95、50 为平；收 ≥ 开 = 吉，与主盘 走势线同一套口径。
 library;
 
 import 'dart:math' as math;
@@ -154,7 +154,7 @@ LifeKLineData buildWuyunLifeKLine(BirthInfo birth, LunarBridge lunar) {
 
   return _assemble(
     system: KLineSystem.wuyun,
-    title: '五运六气 · 人生 K 线',
+    title: '五运六气 · 人生走势线',
     subtitle: '岁运太过不及 × 司天在泉 × 日主五行',
     method: '以流年中运（岁运）的五行与太过/不及为年度主信号，'
         '叠加司天在泉之气与日主五行的生克；太过放大波动、不及收敛。'
@@ -222,7 +222,7 @@ LifeKLineData buildHuangjiLifeKLine(BirthInfo birth, LunarBridge lunar) {
 
   return _assemble(
     system: KLineSystem.huangji,
-    title: '皇极经世 · 人生 K 线',
+    title: '皇极经世 · 人生走势线',
     subtitle: '元会运世 × 世卦卦气 × 日主五行',
     method: '以公元前 67017 年为历元，按 1 元 129600 年、1 会 10800 年、'
         '1 运 360 年、1 世 30 年推算流年所在之世；取世卦与运卦的五行，'
@@ -277,7 +277,7 @@ LifeKLineData buildYiZhangLifeKLine(BirthInfo birth, LunarBridge lunar) {
 
   return _assemble(
     system: KLineSystem.yizhang,
-    title: '达摩一掌经 · 人生 K 线',
+    title: '达摩一掌经 · 人生走势线',
     subtitle: '十二天星每宫十年 × 流月地支关系',
     method: '寅上起正月数至生月、生月宫起子时数至生时定命宫；十二宫按男顺女逆布，'
         '每宫十年。年度分取所在宫的天星性味吉凶，月内节奏用流月地支与该宫地支的合冲刑采样。',
@@ -353,7 +353,7 @@ LifeKLineData buildNumerologyLifeKLine(BirthInfo birth) {
 
   return _assemble(
     system: KLineSystem.numerology,
-    title: '数灵学 · 人生 K 线',
+    title: '数灵学 · 人生走势线',
     subtitle: '个人流年数 × 生命灵数',
     method: '个人流年数 = 出生月 + 出生日 + 流年各位数字之和，约简到 1–9（11/22/33 不约简），'
         '按通行数理取吉凶权重；月内节奏用个人流月数采样。',
@@ -406,7 +406,7 @@ LifeKLineData buildHeluoLifeKLine(BirthInfo birth, LunarBridge lunar) {
 
   return _assemble(
     system: KLineSystem.heluo,
-    title: '河洛理数 · 人生 K 线',
+    title: '河洛理数 · 人生走势线',
     subtitle: '本命卦 × 流年卦气',
     method: '以四柱纳甲化数定本命卦（取上卦五行），流年地支化卦，'
         '按两卦五行的生克给年度分；月内节奏用流月地支化卦采样。',
@@ -530,7 +530,7 @@ LifeKLineData buildWesternLifeKLine(BirthInfo birth) {
 
   return _assemble(
     system: KLineSystem.western,
-    title: '西洋占星 · 人生 K 线',
+    title: '西洋占星 · 人生走势线',
     subtitle: '流年木星 / 土星 × 命盘太阳与月亮相位',
     method: '以流年木星（约 12 年一周，吉星）与土星（约 29.5 年一周，凶星）'
         '相对命盘太阳、月亮的相位给年度分：木星合、三合、六合为吉，刑、冲为凶；'
@@ -588,7 +588,7 @@ LifeKLineData buildQizhengLifeKLine(BirthInfo birth) {
 
   return _assemble(
     system: KLineSystem.qizheng,
-    title: '七政四余 · 人生 K 线',
+    title: '七政四余 · 人生走势线',
     subtitle: '流年木星 / 土星 / 计都 × 命度相位',
     method: '以恒星黄道（岁差修正）取流年木星（吉）、土星与计都（凶）相对命度'
         '（本命月亮恒星黄经）的相位给年度分，凶星合冲不再按吉相加分；'

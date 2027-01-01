@@ -1,4 +1,4 @@
-/// 人生 K 线（Life K-Line）——把三套主盘的运势量化为年度 OHLC 走势。
+/// 人生走势线（Life K-Line）——把三套主盘的运势量化为年度 OHLC 走势。
 ///
 /// 与网页版 `lib/lifekline.ts` 逐式移植，口径完全一致：
 /// - 统一指数 15–95，50 为平；**收 ≥ 开 = 吉（绿）**，收 < 开 = 凶（红）——
@@ -18,7 +18,7 @@ import 'iztro/constants.dart' show kEarthlyBranches, kHeavenlyStems;
 import 'types.dart';
 import 'vedic/vedic_engine.dart';
 
-/// K 线体系。
+/// 走势线体系。
 enum KLineSystem {
   bazi,
   ziwei,
@@ -69,7 +69,7 @@ class KLinePoint {
   final String note;
 }
 
-/// 人生 K 线完整数据。
+/// 人生走势线完整数据。
 class LifeKLineData {
   const LifeKLineData({
     required this.system,
@@ -264,7 +264,7 @@ _ElemFavor _baziFavor(BaziChart chart) {
   );
 }
 
-/// 八字 · 人生 K 线。
+/// 八字 · 人生走势线。
 LifeKLineData buildBaziLifeKLine(BaziChart chart) {
   final favor = _baziFavor(chart);
   final dayZhi = _branches[chart.day.branch];
@@ -350,7 +350,7 @@ LifeKLineData buildBaziLifeKLine(BaziChart chart) {
 
   return _finalize(
     KLineSystem.bazi,
-    '八字 · 人生 K 线',
+    '八字 · 人生走势线',
     '流年干支 × 大运 × 喜用神',
     points,
     '喜忌：${favor.basis}。年 K 由流年干支（含刑冲合害与十神）、大运干支叠加计分；'
@@ -411,7 +411,7 @@ double _palaceScore(List<Palace> palaces, int branch) {
   return (self == null ? 0 : _starWeight(self)) * 0.6 + ringAvg * 0.4;
 }
 
-/// 紫微 · 人生 K 线。
+/// 紫微 · 人生走势线。
 LifeKLineData buildZiweiLifeKLine(ZiweiChart chart) {
   final birthYear = chart.birthInfo.year;
   final ming = chart.mingGongBranch;
@@ -478,7 +478,7 @@ LifeKLineData buildZiweiLifeKLine(ZiweiChart chart) {
 
   return _finalize(
     KLineSystem.ziwei,
-    '紫微 · 人生 K 线',
+    '紫微 · 人生走势线',
     '大限宫 × 流年命宫 × 三方四正',
     points,
     '流年命宫取当年地支所在宫位；以年度大限宫得分（本宫 60% + 三方四正 40%）'
@@ -528,7 +528,7 @@ double _sunToneFromMoon(int h) {
   return 0;
 }
 
-/// 吠陀 · 人生 K 线。
+/// 吠陀 · 人生走势线。
 LifeKLineData buildVedicLifeKLine(VedicChart chart) {
   final birthYear = chart.birthInfo.year;
   final byBody = <Body, GrahaPosition>{
@@ -610,10 +610,10 @@ LifeKLineData buildVedicLifeKLine(VedicChart chart) {
 
   return _finalize(
     KLineSystem.vedic,
-    '吠陀 · 人生 K 线',
-    'Vimshottari 大运 × 小运 × 月亮宫位',
+    '吠陀 · 人生走势线',
+    '星宿大运 × 小运 × 月亮宫位',
     points,
-    '按 Vimshottari 大运（mahadasha）与小运（antardasha）主星的自然吉凶、'
+    '按 星宿大运（mahadasha）与小运（antardasha）主星的自然吉凶、'
         '以及该星从月亮起算的宫位吉凶加权；年内节奏用太阳逐月过宫（Chandra 视角）采样。',
   );
 }

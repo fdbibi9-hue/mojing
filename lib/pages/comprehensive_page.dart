@@ -21,6 +21,7 @@ import '../engine/synthesis_index.dart';
 import '../engine/types.dart';
 import '../engine/vedic/vedic_engine.dart';
 import '../state/app_state.dart';
+import '../state/l10n.dart';
 import '../state/stores.dart';
 import '../widgets/comprehensive_extras_cards.dart';
 import '../widgets/comprehensive_insight_cards.dart';
@@ -86,7 +87,8 @@ class _ComprehensivePageState extends State<ComprehensivePage> {
   List<CastHistoryEntry> _recentCasts = const [];
   String? _castScope;
 
-  _CompJump _activeJump = _CompJump.today;
+  final ValueNotifier<_CompJump> _activeJump =
+      ValueNotifier<_CompJump>(_CompJump.today);
   final Set<_CompJump> _expanded = <_CompJump>{};
   bool _jumpLock = false;
 
@@ -111,6 +113,7 @@ class _ComprehensivePageState extends State<ComprehensivePage> {
     _listController.removeListener(_onListScroll);
     _listController.dispose();
     _jumpBarController.dispose();
+    _activeJump.dispose();
     super.dispose();
   }
 
@@ -176,9 +179,10 @@ class _ComprehensivePageState extends State<ComprehensivePage> {
       final top = box.localToGlobal(Offset.zero).dy;
       if (top <= probe) hit = j;
     }
-    if (hit != null && hit != _activeJump) {
-      setState(() => _activeJump = hit!);
-      _ensureCapsuleVisible(hit);
+    // 滚动监听只更新高亮胶囊（ValueNotifier），不重建整页，也不在滑动中
+    // 反向滚动胶囊栏——这是综合页「一卡一卡」的主因。
+    if (hit != null && hit != _activeJump.value) {
+      _activeJump.value = hit;
     }
   }
 
@@ -194,7 +198,7 @@ class _ComprehensivePageState extends State<ComprehensivePage> {
   }
 
   Future<void> _jumpTo(_CompJump j) async {
-    setState(() => _activeJump = j);
+    _activeJump.value = j;
     _jumpLock = true;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
@@ -252,8 +256,8 @@ class _ComprehensivePageState extends State<ComprehensivePage> {
     final bottomInset = MediaQuery.of(context).viewPadding.bottom;
 
     return MjPageShell(
-      title: '综合',
-      subtitle: '单人命盘全景档案',
+      title: L10n.t('综合', 'Overview'),
+      subtitle: L10n.t('单人命盘全景档案', 'Full natal archive'),
       scroll: activeBirth == null,
       child: activeBirth == null
           ? Column(
@@ -319,7 +323,7 @@ class _ComprehensivePageState extends State<ComprehensivePage> {
           birth: birth,
           onAskAi: (q) => _askAiForBirth(birth, q),
         ),
-        extras: [
+        extrasBuilder: () => [
           _buildKLineCard(birth),
           const SizedBox(height: MjGrid.s3),
           WeeklyReminderCard(birth: birth),
@@ -329,7 +333,7 @@ class _ComprehensivePageState extends State<ComprehensivePage> {
         _CompJump.talent,
         title: '性格',
         core: FiveElementsRadarCard(birth: birth),
-        extras: [
+        extrasBuilder: () => [
           _pairGrid(
             _FeatureEntryCard(
               title: '天赋脑图',
@@ -364,7 +368,7 @@ class _ComprehensivePageState extends State<ComprehensivePage> {
             MaterialPageRoute<void>(builder: (_) => const HemingPage()),
           ),
         ),
-        extras: [
+        extrasBuilder: () => [
           _FeatureEntryCard(
             title: '紫微合盘 · 深度双人关系',
             desc: '把两张命盘叠在一起，看夫妻宫、福德宫与四化如何互相触发',
@@ -396,7 +400,7 @@ class _ComprehensivePageState extends State<ComprehensivePage> {
         _CompJump.health,
         title: '健康',
         core: HealthRhythmCard(birth: birth),
-        extras: [
+        extrasBuilder: () => [
           _FeatureEntryCard(
             title: '命理体检',
             desc: '健康、关系、事业、财务四维打分与弱宫提醒',
@@ -409,7 +413,7 @@ class _ComprehensivePageState extends State<ComprehensivePage> {
         _CompJump.lucky,
         title: '开运',
         core: LuckyAndAuspiciousCard(birth: birth),
-        extras: [
+        extrasBuilder: () => [
           _FeatureEntryCard(
             title: '旺运地图',
             desc: '结合八宅命卦与八字喜用，给出床位与书桌方位建议',
@@ -425,7 +429,7 @@ class _ComprehensivePageState extends State<ComprehensivePage> {
           birth: birth,
           recentCasts: _recentCasts,
         ),
-        extras: [
+        extrasBuilder: () => [
           ComprehensiveInsightCards(
             birth: birth,
             onNeedChart: _openChartForNew,
@@ -453,7 +457,7 @@ class _ComprehensivePageState extends State<ComprehensivePage> {
     _CompJump jump, {
     required String title,
     required Widget core,
-    List<Widget> extras = const [],
+    List<Widget> Function()? extrasBuilder,
   }) {
     return KeyedSubtree(
       key: _sectionKeys[jump],
@@ -464,14 +468,14 @@ class _ComprehensivePageState extends State<ComprehensivePage> {
           children: [
             _GroupHeading(title: title),
             core,
-            if (extras.isNotEmpty) _fold(jump, extras),
+            if (extrasBuilder != null) _fold(jump, extrasBuilder),
           ],
         ),
       ),
     );
   }
 
-  Widget _fold(_CompJump id, List<Widget> extras) {
+  Widget _fold(_CompJump id, List<Widget> Function() extrasBuilder) {
     final open = _expanded.contains(id);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -480,7 +484,9 @@ class _ComprehensivePageState extends State<ComprehensivePage> {
         Center(
           child: MjInkCapsule(
             key: ValueKey('comp-expand-${id.id}'),
-            label: open ? '收起细节' : '展开更多细节',
+            label: open
+                ? L10n.t('收起细节', 'Collapse')
+                : L10n.t('展开更多细节', 'Show more'),
             active: open,
             onTap: () => setState(() {
               if (open) {
@@ -491,19 +497,15 @@ class _ComprehensivePageState extends State<ComprehensivePage> {
             }),
           ),
         ),
-        ClipRect(
-          child: Align(
-            alignment: Alignment.topCenter,
-            heightFactor: open ? 1.0 : 0.0,
-            child: Padding(
-              padding: const EdgeInsets.only(top: MjGrid.s3),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: extras,
-              ),
+        // 折叠时不构建细节子树：避免 走势线、合参等重计算卡片在后台白算。
+        if (open)
+          Padding(
+            padding: const EdgeInsets.only(top: MjGrid.s3),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: extrasBuilder(),
             ),
           ),
-        ),
       ],
     );
   }
@@ -677,27 +679,30 @@ class _ComprehensivePageState extends State<ComprehensivePage> {
       child: SingleChildScrollView(
         controller: _jumpBarController,
         scrollDirection: Axis.horizontal,
-        child: Row(
-          children: [
-            for (final j in _CompJump.values) ...[
-              KeyedSubtree(
-                key: _capsuleKeys[j],
-                child: MjInkCapsule(
-                  key: ValueKey('comp-jump-${j.id}'),
-                  label: j.label,
-                  active: _activeJump == j,
-                  onTap: () => _jumpTo(j),
+        child: ValueListenableBuilder<_CompJump>(
+          valueListenable: _activeJump,
+          builder: (context, active, _) => Row(
+            children: [
+              for (final j in _CompJump.values) ...[
+                KeyedSubtree(
+                  key: _capsuleKeys[j],
+                  child: MjInkCapsule(
+                    key: ValueKey('comp-jump-${j.id}'),
+                    label: L10n.auto(j.label),
+                    active: active == j,
+                    onTap: () => _jumpTo(j),
+                  ),
                 ),
-              ),
-              if (j != _CompJump.values.last) const SizedBox(width: MjGrid.s2),
+                if (j != _CompJump.values.last) const SizedBox(width: MjGrid.s2),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
   }
 
-  /// 人生 K 线卡片（支持紫微/八字/吠陀及拓展体系切换）。
+  /// 人生走势线卡片（支持紫微/八字/吠陀及拓展体系切换）。
   Widget _buildKLineCard(BirthInfo birth) {
     final kline = _cachedKLine(birth);
     return MjPaperCard(
@@ -713,7 +718,7 @@ class _ComprehensivePageState extends State<ComprehensivePage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '人生 K 线 · 长期起伏趋势',
+                      '人生走势线 · 长期起伏趋势',
                       style: TextStyle(
                         fontFamily: MjFont.serif,
                         fontSize: 16,
@@ -893,7 +898,7 @@ class _GroupHeading extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: MjGrid.s2),
       child: Text(
-        title,
+        L10n.auto(title),
         style: TextStyle(
           fontFamily: MjFont.serif,
           fontSize: 18,

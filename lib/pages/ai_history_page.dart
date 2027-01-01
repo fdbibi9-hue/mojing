@@ -7,6 +7,7 @@ import '../state/stores.dart';
 import '../widgets/liquid_glass.dart';
 import '../widgets/page_shell.dart';
 import '../widgets/surface.dart';
+import '../state/copy_text.dart';
 
 /// AI 解读历史：本地保存的每一次解读记录（按账号分桶，最多 100 条）。
 class AiHistoryPage extends StatefulWidget {
@@ -96,7 +97,7 @@ class _AiHistoryPageState extends State<AiHistoryPage> {
 
   Future<void> _copy(AiHistoryEntry e) async {
     AppScope.maybeRead(context)?.triggerHaptic();
-    await Clipboard.setData(ClipboardData(text: e.text));
+    await copyToClipboard(e.text);
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()

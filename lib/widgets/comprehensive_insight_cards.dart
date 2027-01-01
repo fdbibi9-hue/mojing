@@ -14,6 +14,7 @@ import '../engine/comprehensive_insights.dart';
 import '../engine/types.dart';
 import '../state/app_state.dart';
 import 'surface.dart';
+import '../state/copy_text.dart';
 
 class ComprehensiveInsightCards extends StatefulWidget {
   const ComprehensiveInsightCards({
@@ -170,7 +171,7 @@ class _RadarCard extends StatelessWidget {
   final void Function(BirthInfo birth, String question)? onOpenAi;
 
   Future<void> _copy(BuildContext context) async {
-    await Clipboard.setData(ClipboardData(text: report.toPlainText()));
+    await copyToClipboard(report.toPlainText());
     if (!context.mounted) return;
     AppScope.maybeRead(context)?.triggerHaptic();
     ScaffoldMessenger.of(context).showSnackBar(

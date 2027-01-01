@@ -18,6 +18,7 @@ import '../app_flavor.dart';
 import '../design/tokens.dart';
 import '../state/app_state.dart';
 import '../state/remote_config.dart';
+import '../state/l10n.dart';
 import 'ink_paper.dart';
 import 'liquid_glass.dart';
 import 'surface.dart';
@@ -73,6 +74,7 @@ class _MjPageShellState extends State<MjPageShell> {
   }
 
   bool _onScroll(ScrollNotification notification) {
+    if (!widget.scroll) return false;
     if (notification.depth != 0 || notification.metrics.axis != Axis.vertical) {
       return false;
     }
@@ -162,11 +164,13 @@ class _MjPageShellState extends State<MjPageShell> {
                 left: 0,
                 right: 0,
                 child: MjFloatingDiscNav(
-                  title: widget.title,
-                  subtitle: widget.subtitle,
+                  title: L10n.auto(widget.title),
+                  subtitle: widget.subtitle == null
+                      ? null
+                      : L10n.auto(widget.subtitle!),
                   actions: widget.actions,
                   showBackButton: true,
-                  scrollProgress: _scrollProgress,
+                  scrollProgress: widget.scroll ? _scrollProgress : null,
                 ),
               ),
             ],

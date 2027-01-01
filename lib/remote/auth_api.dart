@@ -253,6 +253,15 @@ class MjRewards {
     required this.checkinPoints,
     required this.referralBonus,
     required this.todayCheckedIn,
+    this.membershipLevel = 0,
+    this.membershipName = '免费用户',
+    this.membershipActive = false,
+    this.membershipExpiresAt,
+    this.membershipSelectedGroups = const [],
+    this.dailyFreeLimit = 0,
+    this.dailyFreeUsed = 0,
+    this.dailyFreeRemaining = 0,
+    this.membershipCheckinBonus = 0,
   });
 
   final double balance;
@@ -263,6 +272,17 @@ class MjRewards {
   final bool emailVerified;
   final double checkinPoints, referralBonus;
   final bool todayCheckedIn;
+
+  /// 会员状态（认证服务 /api/v1/rewards 顶层字段）
+  final int membershipLevel;
+  final String membershipName;
+  final bool membershipActive;
+  final String? membershipExpiresAt;
+  final List<String> membershipSelectedGroups;
+  final int dailyFreeLimit;
+  final int dailyFreeUsed;
+  final int dailyFreeRemaining;
+  final int membershipCheckinBonus;
 
   static double _d(dynamic v) {
     if (v is num) return v.toDouble();
@@ -300,6 +320,18 @@ class MjRewards {
       checkinPoints: _d(m['checkinPoints']),
       referralBonus: _d(m['referralBonus']),
       todayCheckedIn: m['todayCheckedIn'] == true,
+      membershipLevel: intOf(m['membershipLevel']) ?? 0,
+      membershipName: '${m['membershipName'] ?? '免费用户'}',
+      membershipActive: m['membershipActive'] == true ||
+          (intOf(m['membershipLevel']) ?? 0) > 0,
+      membershipExpiresAt: m['membershipExpiresAt']?.toString(),
+      membershipSelectedGroups: ((m['membershipSelectedGroups'] as List?) ?? const [])
+          .map((e) => '$e')
+          .toList(growable: false),
+      dailyFreeLimit: intOf(m['dailyFreeLimit']) ?? 0,
+      dailyFreeUsed: intOf(m['dailyFreeUsed']) ?? 0,
+      dailyFreeRemaining: intOf(m['dailyFreeRemaining']) ?? 0,
+      membershipCheckinBonus: intOf(m['membershipBonus']) ?? 0,
     );
   }
 }

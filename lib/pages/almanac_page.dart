@@ -22,6 +22,7 @@ import '../widgets/ink_paper.dart';
 import '../widgets/page_shell.dart';
 import '../widgets/personal_fortune_chart.dart';
 import '../widgets/states.dart';
+import '../state/copy_text.dart';
 
 class AlmanacPage extends StatefulWidget {
   const AlmanacPage({
@@ -195,7 +196,7 @@ class _AlmanacPageState extends State<AlmanacPage> {
             date: _date,
             almanac: day,
           ).toPlainText();
-    await Clipboard.setData(ClipboardData(text: text));
+    await copyToClipboard(text);
     if (!mounted) return;
     AppScope.maybeRead(context)?.triggerHaptic();
     ScaffoldMessenger.of(context).showSnackBar(

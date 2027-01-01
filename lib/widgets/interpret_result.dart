@@ -5,6 +5,7 @@ import '../design/tokens.dart';
 import '../remote/ai_api.dart';
 import '../state/app_state.dart';
 import '../state/ux_copy.dart';
+import '../state/copy_text.dart';
 
 /// 解读三档的独立缓存：本地 / 快速 / 完整各自保留结果、错误与请求号，
 /// 切换档位不会覆盖或重复扣费，也不会再弹出额外的顶层小窗。
@@ -361,7 +362,7 @@ class _InterpretResultCardState extends State<InterpretResultCard> {
 
   Future<void> _copyAll() async {
     AppScope.maybeRead(context)?.triggerHaptic();
-    await Clipboard.setData(ClipboardData(text: widget.text));
+    await copyToClipboard(widget.text);
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -379,7 +380,7 @@ class _InterpretResultCardState extends State<InterpretResultCard> {
 
   Future<void> _copyChapter(String body) async {
     AppScope.maybeRead(context)?.triggerHaptic();
-    await Clipboard.setData(ClipboardData(text: body));
+    await copyToClipboard(body);
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()

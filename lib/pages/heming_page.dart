@@ -28,6 +28,7 @@ import '../widgets/followup_panel.dart';
 import '../widgets/page_shell.dart';
 import '../widgets/states.dart';
 import '../widgets/surface.dart';
+import '../state/copy_text.dart';
 
 const Map<String, String> _starElem = {
   '紫微': '土',
@@ -408,7 +409,7 @@ class _HemingPageState extends State<HemingPage> {
     if (a == null || b == null) return;
     _haptic();
     final fit = buildHemingFitPreview(a, b);
-    await Clipboard.setData(ClipboardData(text: fit.summary));
+    await copyToClipboard(fit.summary);
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()

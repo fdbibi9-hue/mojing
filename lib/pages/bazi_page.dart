@@ -30,6 +30,7 @@ import '../engine/local_conclusion.dart';
 import '../widgets/local_conclusion_card.dart';
 import '../widgets/chart_guide.dart';
 import 'auth_page.dart';
+import '../state/copy_text.dart';
 
 class BaziPage extends StatefulWidget {
   const BaziPage({super.key, this.initial, this.autoCast = false});
@@ -206,7 +207,7 @@ class _BaziPageState extends State<BaziPage> {
 
   Future<void> _copyChart(BaziChart c) async {
     AppScope.read(context).triggerHaptic();
-    await Clipboard.setData(ClipboardData(text: composeBaziChartText(c)));
+    await copyToClipboard(composeBaziChartText(c));
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()

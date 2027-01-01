@@ -144,11 +144,12 @@ export async function beginDeferredAiPoints(req: Request, tier: AiTier, system: 
   }
   const me = (await meRes.json().catch(() => null)) as Record<string, unknown> | null;
 
-  // 余额预检（只读，不扣分）
+  // 余额预检（只读，不扣分；有效会员当日仍有免费解读次数时直接放行）
   let balance: number | null = null;
   let verified = !!(me && me.emailVerifiedAt);
+  let freeRemaining = 0;
   try {
-    const sumRes = await fetch(AUTH_SERVICE_URL + '/api/v1/rewards/summary', {
+    const sumRes = await fetch(AUTH_SERVICE_URL + '/api/v1/rewards', {
       headers: { Authorization: 'Bearer ' + token },
       cache: 'no-store',
       signal: AbortSignal.timeout(8000),
@@ -157,6 +158,13 @@ export async function beginDeferredAiPoints(req: Request, tier: AiTier, system: 
       const sum = (await sumRes.json().catch(() => null)) as Record<string, unknown> | null;
       if (sum && Number.isFinite(Number(sum.balance))) balance = Number(sum.balance);
       if (sum && typeof sum.emailVerified === 'boolean') verified = sum.emailVerified;
+      if (sum) {
+        const m = sum.membership && typeof sum.membership === 'object' ? (sum.membership as Record<string, unknown>) : null;
+        if (m && m.active === true) {
+          const fr = Number(sum.dailyFreeRemaining ?? m.freeRemaining ?? 0);
+          if (Number.isFinite(fr) && fr > 0) freeRemaining = Math.floor(fr);
+        }
+      }
     }
   } catch { /* 概要不可用时退回用户信息里的积分 */ }
   if (balance === null && me && Number.isFinite(Number(me.points))) balance = Number(me.points);
@@ -166,7 +174,7 @@ export async function beginDeferredAiPoints(req: Request, tier: AiTier, system: 
     const base = tier === 'full' ? p.full : tier === 'quick' ? p.quick : 0;
     const surcharge = system === 'ziwei' ? p.ziweiSurcharge : system === 'heming' ? p.hemingSurcharge : 1;
     const cost = base ? Math.round(base * surcharge * (verified ? p.discount : 1) * 100) / 100 : 0;
-    if (cost > 0 && balance < cost) {
+    if (cost > 0 && balance < cost && freeRemaining <= 0) {
       return {
         blocked: json(402, {
           error: 'insufficient_points',

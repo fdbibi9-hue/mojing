@@ -1,4 +1,4 @@
-/// 个人运势折线图：致敬人生 K 线的墨金编辑风。
+/// 个人运势折线图：致敬人生走势线的墨金编辑风。
 ///
 /// 仅用 CustomPainter 绘制平滑折线、面积填充、基准线与峰谷标记；
 /// 外包 RepaintBoundary，不用 BackdropFilter。
@@ -14,6 +14,7 @@ import '../engine/personal_almanac.dart';
 import '../engine/types.dart';
 import '../state/app_state.dart';
 import 'ink_paper.dart';
+import '../state/copy_text.dart';
 
 /// 完整「个人运势趋势」模块：周期切换 + 折线 + 峰谷 + 复制。
 class PersonalFortuneTrend extends StatefulWidget {
@@ -66,7 +67,7 @@ class _PersonalFortuneTrendState extends State<PersonalFortuneTrend> {
   }
 
   Future<void> _copy() async {
-    await Clipboard.setData(ClipboardData(text: _curve.toPlainText()));
+    await copyToClipboard(_curve.toPlainText());
     if (!mounted) return;
     AppScope.maybeRead(context)?.triggerHaptic();
     ScaffoldMessenger.of(context).showSnackBar(
@@ -157,9 +158,9 @@ class _PersonalFortuneTrendState extends State<PersonalFortuneTrend> {
               ),
             ),
             const SizedBox(height: MjGrid.s3),
-            _RankStrip(title: '高峰期 TOP3', items: _curve.peaks, good: true),
+            _RankStrip(title: '高峰期 前三名', items: _curve.peaks, good: true),
             const SizedBox(height: MjGrid.s2),
-            _RankStrip(title: '需稳守期 TOP3', items: _curve.troughs, good: false),
+            _RankStrip(title: '需稳守期 前三名', items: _curve.troughs, good: false),
             const SizedBox(height: MjGrid.s3),
             Align(
               alignment: Alignment.centerLeft,

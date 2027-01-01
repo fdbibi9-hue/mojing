@@ -21,6 +21,7 @@ import '../engine/types.dart';
 import '../state/remote_config.dart';
 import '../remote/auth_api.dart' show AuthApi, MjPointTx, MjRewards, MjUser, fmtPoints;
 import '../state/app_state.dart';
+import '../state/l10n.dart';
 import '../state/cache_manager.dart';
 import '../state/perf.dart';
 import '../update/app_updater.dart';
@@ -36,8 +37,10 @@ import 'auth_page.dart';
 import 'email_verify_page.dart';
 import 'purchase_page.dart';
 import 'model_group_purchase_page.dart';
+import 'membership_page.dart';
 import 'music_page.dart';
 import 'ai_history_page.dart';
+import '../state/copy_text.dart';
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({
@@ -252,6 +255,8 @@ class _ProfilePageState extends State<ProfilePage> {
           const SizedBox(height: MjGrid.s3),
           const _ModelGroupCard(),
           const SizedBox(height: MjGrid.s3),
+          const _MembershipCard(),
+          const SizedBox(height: MjGrid.s3),
           const MjRemoteAnnouncements(placement: 'profile'),
 
           // ── 本地优先说明：纸感信息卡 ────────────────────────────
@@ -269,6 +274,10 @@ class _ProfilePageState extends State<ProfilePage> {
 
           // ── 界面颜色风格：整体切换，仅保存本机 ────────────────────
           _ThemeStyleCard(state: state),
+          const SizedBox(height: MjGrid.s4),
+
+          // ── 中英文切换 ────────────────────────────────────────────
+          _LanguageCard(state: state),
           const SizedBox(height: MjGrid.s4),
 
           // ── 阅读与交互偏好 ────────────────────────────────────────
@@ -290,7 +299,7 @@ class _ProfilePageState extends State<ProfilePage> {
               ),
               const Spacer(),
               Text(
-                'PACK · HOT UPDATE',
+                '资源包 · 热更新',
                 style: TextStyle(
                   fontFamily: MjFont.mono,
                   fontSize: 8,
@@ -515,7 +524,7 @@ class _ProfilePageState extends State<ProfilePage> {
               ),
               const Spacer(),
               Text(
-                'CONTACT',
+                '联系方式',
                 style: TextStyle(
                   fontFamily: MjFont.mono,
                   fontSize: 8,
@@ -553,7 +562,7 @@ class _ProfilePageState extends State<ProfilePage> {
             listenable: RemoteConfigService.instance,
             builder: (context, _) => Text(
               '${RemoteConfigService.instance.config.profileFooter}'
-              '当前客户端 ${_codeVersion.isEmpty ? 'V$kAppVersion' : 'V$_codeVersion'} · 墨荆 MOJING。',
+              '当前客户端 ${_codeVersion.isEmpty ? 'V$kAppVersion' : 'V$_codeVersion'} · 墨荆。',
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontFamily: MjFont.sans,
@@ -1099,7 +1108,7 @@ class _AccountCard extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            '积分余额 / POINTS',
+            '积分余额',
             style: TextStyle(
               fontFamily: MjFont.mono,
               fontSize: 8.5,
@@ -1156,7 +1165,7 @@ class _LocalFirstCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'LOCAL FIRST / 本地优先',
+            '本地优先 · 数据留在手机',
             style: TextStyle(
               fontFamily: MjFont.mono,
               fontSize: 9,
@@ -1176,7 +1185,7 @@ class _LocalFirstCard extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            '出生资料不上传服务器；排盘、本地解读与人生 K 线都在设备内完成。'
+            '出生资料不上传服务器；排盘、本地解读与人生走势线都在设备内完成。'
             '只有 AI 解读与资料检索需要联网。',
             style: TextStyle(
               fontFamily: MjFont.sans,
@@ -1481,7 +1490,7 @@ class _ReadingPrefsCard extends StatelessWidget {
               ),
               const Spacer(),
               Text(
-                'READING · 仅本机',
+                '阅读偏好 · 仅本机',
                 style: TextStyle(
                   fontFamily: MjFont.mono,
                   fontSize: 8,
@@ -2009,7 +2018,7 @@ class _ContactRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       onTap: () async {
-        await Clipboard.setData(ClipboardData(text: copyValue ?? value));
+        await copyToClipboard(copyValue ?? value);
         if (!context.mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -3110,6 +3119,227 @@ class _PricingBlock extends StatelessWidget {
   }
 }
 
+
+/// 「我的」页会员入口（v2.7.4）：展示当前会员等级与到期时间。
+class _MembershipCard extends StatelessWidget {
+  const _MembershipCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    final r = state.rewards;
+    final active = r?.membershipActive ?? false;
+    final level = r?.membershipLevel ?? 0;
+    final name = active
+        ? (level == 2
+            ? L10n.t('二级会员', 'VIP Level 2')
+            : L10n.t('一级会员', 'VIP Level 1'))
+        : L10n.t('免费用户', 'Free Plan');
+    final sub = active
+        ? L10n.t('每日免费解读剩余 ${r?.dailyFreeRemaining ?? 0}/${r?.dailyFreeLimit ?? 0} 次',
+            'Daily free reads ${r?.dailyFreeRemaining ?? 0}/${r?.dailyFreeLimit ?? 0}')
+        : L10n.t('解锁更多模型 · 每日免费解读 · 签到积分加成',
+            'Unlock more models · Free daily reads · Check-in bonus');
+    return MjInkPaper(
+      radius: MjRadius.outer,
+      padding: const EdgeInsets.all(MjGrid.s4),
+      child: InkWell(
+        key: const ValueKey('profile-membership-card'),
+        borderRadius: BorderRadius.circular(MjRadius.inner),
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => const MembershipPage()),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(12),
+                color: MjColors.goldLine.withValues(alpha: 0.12),
+              ),
+              child: Icon(
+                Icons.diamond_outlined,
+                size: 18,
+                color: MjColors.goldBright,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${L10n.t('墨荆会员', 'Mojing Membership')} · $name',
+                    style: TextStyle(
+                      fontFamily: MjFont.serif,
+                      fontSize: 16,
+                      color: MjColors.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    sub,
+                    style: TextStyle(
+                      fontFamily: MjFont.sans,
+                      fontSize: 11,
+                      color: MjColors.textMuted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              active
+                  ? L10n.t('查看权益', 'View')
+                  : L10n.t('去开通', 'Upgrade'),
+              style: TextStyle(
+                fontFamily: MjFont.sans,
+                fontSize: 12,
+                color: MjColors.goldBright,
+              ),
+            ),
+            Icon(
+              Icons.chevron_right_rounded,
+              size: 18,
+              color: MjColors.goldBright,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 「我的」页语言设置卡（v2.7.4）：中文 / English，仅本机保存。
+class _LanguageCard extends StatelessWidget {
+  const _LanguageCard({required this.state});
+
+  final AppState state;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget option(AppLang lang, String label, String hint) {
+      final active = state.appLang == lang;
+      return Expanded(
+        child: GestureDetector(
+          key: ValueKey('lang-option-${lang.name}'),
+          onTap: () => state.setAppLanguage(lang),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(MjRadius.inner),
+              color: active
+                  ? MjColors.goldBright.withValues(alpha: 0.16)
+                  : null,
+              border: Border.all(
+                color: active
+                    ? MjColors.goldBright
+                    : MjColors.goldLine.withValues(alpha: 0.28),
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontFamily: MjFont.sans,
+                    fontSize: 13,
+                    color: active
+                        ? MjColors.goldBright
+                        : MjColors.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  hint,
+                  style: TextStyle(
+                    fontFamily: MjFont.sans,
+                    fontSize: 10.5,
+                    color: MjColors.textMuted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return MjPaperCard(
+      padding: const EdgeInsets.all(MjGrid.s4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 28,
+                height: 28,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(9),
+                  color: MjColors.goldLine.withValues(alpha: 0.10),
+                  border: Border.all(
+                    color: MjColors.goldLine.withValues(alpha: 0.35),
+                  ),
+                ),
+                child: Icon(
+                  Icons.translate_rounded,
+                  size: 15,
+                  color: MjColors.goldBright,
+                ),
+              ),
+              const SizedBox(width: 9),
+              Text(
+                L10n.t('语言设置', 'Language'),
+                style: TextStyle(
+                  fontFamily: MjFont.serif,
+                  fontSize: 16,
+                  letterSpacing: 0.8,
+                  color: MjColors.textPrimary,
+                ),
+              ),
+              const Spacer(),
+              Text(
+                L10n.t('仅本机生效', 'Local only'),
+                style: TextStyle(
+                  fontFamily: MjFont.sans,
+                  fontSize: 11,
+                  color: MjColors.textMuted,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            L10n.t(
+              '界面与复制内容默认全中文；切换 English 后主界面、综合、我的与会员页即时切换。',
+              'Interface and copied text default to Chinese. English switches the shell, Overview, Me and Membership instantly.',
+            ),
+            style: TextStyle(
+              fontFamily: MjFont.sans,
+              fontSize: 11,
+              height: 1.65,
+              color: MjColors.textMuted,
+            ),
+          ),
+          const SizedBox(height: MjGrid.s3),
+          Row(
+            children: [
+              option(AppLang.zh, '中文', '默认 · 全中文文案'),
+              const SizedBox(width: MjGrid.s2),
+              option(AppLang.en, 'English', 'Interface language'),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 /// 「我的」页独立积分充值卡片入口（不再藏在账户面板里）。
 class _RechargeCard extends StatelessWidget {

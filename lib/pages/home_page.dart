@@ -331,7 +331,7 @@ class _ThreePansState extends State<_ThreePans> {
     kind: 'ziwei',
     ordinal: '00',
     name: '紫微斗数',
-    latin: 'ZIWEI DOUSHU',
+    latin: '十二宫主盘',
     brief: MjUxCopy.homePanZiwei,
     accent: MjColors.goldBright,
   );
@@ -355,7 +355,7 @@ class _ThreePansState extends State<_ThreePans> {
             kind: 'others',
             ordinal: '01',
             name: _othersOpen ? '其他 · 收起' : '其他 · ${others.length} 门',
-            latin: 'ALL NATAL SYSTEMS',
+            latin: '东玄与西玄',
             brief: '含四柱八字、印度吠陀等东玄与西玄命类，点开选择',
             accent: MjColors.goldLine,
           ),

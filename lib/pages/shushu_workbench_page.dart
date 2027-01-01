@@ -59,6 +59,7 @@ import '../widgets/followup_panel.dart';
 import 'auth_page.dart';
 import 'comprehensive_page.dart';
 import 'dataset_page.dart';
+import '../state/copy_text.dart';
 
 class ShushuWorkbenchPage extends StatefulWidget {
   const ShushuWorkbenchPage({
@@ -2123,7 +2124,7 @@ class _ShushuWorkbenchPageState extends State<ShushuWorkbenchPage> {
 
   Future<void> _copyResult(ShushuResult r) async {
     _haptic();
-    await Clipboard.setData(ClipboardData(text: _composeResultText(r)));
+    await copyToClipboard(_composeResultText(r));
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -2342,7 +2343,7 @@ class _ShushuWorkbenchPageState extends State<ShushuWorkbenchPage> {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        '把本次起课/排盘与主盘、五行、吉日、K 线放在一起看',
+                        '把本次起课/排盘与主盘、五行、吉日、走势线放在一起看',
                         style: TextStyle(
                           fontFamily: MjFont.sans,
                           fontSize: 11,

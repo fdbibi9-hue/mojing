@@ -49,6 +49,14 @@ __decorate([
     __metadata("design:type", Object)
 ], RedemptionCodeEntity.prototype, "note", void 0);
 __decorate([
+    (0, typeorm_1.Column)({ type: "int", default: 0 }),
+    __metadata("design:type", Number)
+], RedemptionCodeEntity.prototype, "vipDays", void 0);
+__decorate([
+    (0, typeorm_1.Column)({ type: "smallint", default: 1 }),
+    __metadata("design:type", Number)
+], RedemptionCodeEntity.prototype, "vipLevel", void 0);
+__decorate([
     (0, typeorm_1.Column)({ type: 'int', nullable: true }),
     __metadata("design:type", Object)
 ], RedemptionCodeEntity.prototype, "createdByUserId", void 0);

@@ -22,6 +22,7 @@ import {
   type ModelGroupPackage,
   type PurchasePackage,
 } from './catalog';
+import { getEffectiveGroupsForUser } from '@/lib/ai/model-access';
 
 // 套餐价格统一来自 data/app-remote-config.json（见 ./catalog），每次调用重新读取。
 export { catalogUnavailable, type Catalog, type ModelGroupPackage, type PurchasePackage } from './catalog';
@@ -125,6 +126,9 @@ export async function ensurePurchaseSchema(): Promise<void> {
       paid_at timestamptz
     );
     CREATE INDEX IF NOT EXISTS idx_mj_purchase_order_user ON mj_purchase_order(user_id, created_at DESC);
+    ALTER TABLE mj_purchase_order ADD COLUMN IF NOT EXISTS membership_level smallint;
+    ALTER TABLE mj_purchase_order ADD COLUMN IF NOT EXISTS membership_days integer;
+    ALTER TABLE mj_purchase_order ADD COLUMN IF NOT EXISTS membership_promo boolean NOT NULL DEFAULT false;
   `);
   // 记录下单时要开通的模型，之后改动或删除套餐也不影响已有订单。失败时退回按套餐 id 识别。
   try {
@@ -297,6 +301,9 @@ export type OrderRow = {
   created_at: string;
   paid_at: string | null;
   model_groups?: string[] | null;
+  membership_level?: number | null;
+  membership_days?: number | null;
+  membership_promo?: boolean | null;
 };
 
 /** 订单应开通的模型；积分订单一律按订单里保存的积分入账，返回 null。 */
@@ -321,20 +328,63 @@ export async function countPaidTrial(userId: number, packageId = 'trial'): Promi
   return Number(r.rows[0]?.n || 0);
 }
 
+export async function countPaidMembershipLevel(userId: number, level: number): Promise<number> {
+  await ensurePurchaseSchema();
+  const r = await pool().query(
+    "SELECT count(*)::int AS n FROM mj_purchase_order WHERE user_id = $1 AND membership_level = $2 AND status = 'paid'",
+    [userId, level],
+  );
+  return Number(r.rows[0]?.n || 0);
+}
+
 export async function getModelGroups(userId: number): Promise<string[]> {
   await ensurePurchaseSchema();
-  const r = await pool().query('SELECT "modelGroups" AS groups FROM "user" WHERE id = $1', [userId]);
-  const v = r.rows[0]?.groups;
-  return Array.isArray(v) && v.length ? v.map(String) : ['deepseek'];
+  try {
+    return await getEffectiveGroupsForUser(userId);
+  } catch {
+    const r = await pool().query('SELECT "modelGroups" AS groups FROM "user" WHERE id = $1', [userId]);
+    const v = r.rows[0]?.groups;
+    return Array.isArray(v) && v.length ? v.map(String) : ['deepseek'];
+  }
 }
 
 export async function createPendingOrder(input: {
   outTradeNo: string;
   userId: number;
-  pkg: { id: string; title: string; price: string; points: number; groups?: string[] };
+  pkg: {
+    id: string;
+    title: string;
+    price: string;
+    points: number;
+    groups?: string[];
+    membershipLevel?: number;
+    membershipDays?: number;
+    membershipPromo?: boolean;
+  };
   payType: string;
 }): Promise<void> {
   await ensurePurchaseSchema();
+  if (input.pkg.membershipLevel) {
+    await pool().query(
+      `INSERT INTO mj_purchase_order
+        (out_trade_no, user_id, package_id, package_title, points, money, pay_type, status,
+         membership_level, membership_days, membership_promo)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,'pending',$8,$9,$10)`,
+      [
+        input.outTradeNo,
+        input.userId,
+        input.pkg.id,
+        input.pkg.title,
+        input.pkg.points,
+        input.pkg.price,
+        input.payType,
+        input.pkg.membershipLevel,
+        Math.max(1, Math.min(3650, Number(input.pkg.membershipDays) || 30)),
+        !!input.pkg.membershipPromo,
+      ],
+    );
+    return;
+  }
   if (input.pkg.groups?.length && _snapshotReady) {
     await pool().query(
       `INSERT INTO mj_purchase_order (out_trade_no, user_id, package_id, package_title, points, money, pay_type, status, model_groups)
@@ -378,12 +428,32 @@ export async function settleOrder(outTradeNo: string, tradeNo: string): Promise<
     }
     const baseBalance = Number(u.rows[0].points || 0);
     const modelGroups = orderModelGroups(order);
-    if (!modelGroups && order.out_trade_no.startsWith('MJMG')) {
+    const membershipLevel = Number(order.membership_level) || 0;
+    if (!membershipLevel && !modelGroups && order.out_trade_no.startsWith('MJMG')) {
       // 认不出的模型订单不能当成 0 积分入账；保持未结算，等配置恢复后重试。
       throw new Error(`unknown model package: ${order.package_id}`);
     }
     let balance = baseBalance;
-    if (modelGroups) {
+    if (membershipLevel === 1 || membershipLevel === 2) {
+      // 会员订单：不增加积分；同等级续费或升级都在剩余有效期上顺延 30 天，到期由权益层自动收回。
+      const m = await client.query(
+        'SELECT "membershipLevel", "membershipExpiresAt" FROM "user" WHERE id = $1 FOR UPDATE',
+        [order.user_id],
+      );
+      const cur = m.rows[0] || {};
+      const now = new Date();
+      const rawLevel = Number(cur.membershipLevel) || 0;
+      const curExp = cur.membershipExpiresAt ? new Date(cur.membershipExpiresAt) : null;
+      const eff = (rawLevel === 1 || rawLevel === 2) && curExp && curExp.getTime() > now.getTime() ? rawLevel : 0;
+      const baseMs = eff > 0 && curExp ? curExp.getTime() : now.getTime();
+      const days = Math.max(1, Math.min(3650, Number(order.membership_days) || 30));
+      const nextLevel = Math.max(eff, membershipLevel);
+      const nextExp = new Date(baseMs + days * 86400000);
+      await client.query(
+        'UPDATE "user" SET "membershipLevel" = $1, "membershipExpiresAt" = $2, "updatedAt" = now() WHERE id = $3',
+        [nextLevel, nextExp.toISOString(), order.user_id],
+      );
+    } else if (modelGroups) {
       // 模型群组订单：不增加积分，只把目标群组并入账号现有 modelGroups（保留默认 deepseek）
       await client.query(
         `UPDATE "user"

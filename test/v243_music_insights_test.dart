@@ -321,8 +321,9 @@ void main() {
     expect(find.textContaining('黄金时辰'), findsOneWidget);
 
     await tester.ensureVisible(find.text('人生大运关键节点速览'));
-    await Scrollable.ensureVisible(tester.element(find.text('2026').last), alignment: 0.5); await tester.pump();
-    await tester.tap(find.text('2026').last);
+    final startYear = '${DateTime.now().year}';
+    Scrollable.ensureVisible(tester.element(find.text(startYear).last), alignment: 0.5); await tester.pump();
+    await tester.tap(find.text(startYear).last);
     await tester.pump();
     expect(find.textContaining('动能'), findsOneWidget);
     expect(tester.takeException(), isNull);

@@ -1,7 +1,7 @@
-/// LifeKLine — 人生 K 线图（10 套术数共用）。
+/// LifeKLine — 人生走势线图（10 套术数共用）。
 ///
 /// 结构与交互：
-/// - 入场卡：⛶ LIFE K-LINE · 算法演示 / 人生 K 线 / {体系} · 100 年流年 / 全屏 →
+/// - 入场卡：⛶ 人生走势线 · 算法演示 / 人生走势线 / {体系} · 100 年流年 / 全屏 →
 /// - 全屏顶部：差异提示、标题、图例（吉绿/凶红/MA10）、100 根蜡烛 + MA10 + 峰值★
 /// - 点选/拖动查看年份 + 底部 OHLC 明细 + 峰谷/百年均分/口径说明
 /// 配色：UP 绿 rgb(46,158,107)、DOWN 红 rgb(193,72,59)。
@@ -17,6 +17,7 @@ import '../engine/iztro/constants.dart' show kEarthlyBranches, kHeavenlyStems;
 import '../engine/lifekline.dart';
 import '../engine/types.dart';
 import '../state/app_state.dart';
+import '../state/copy_text.dart';
 
 Color get _up => MjColors.chartUp;
 Color get _down => MjColors.chartDown;
@@ -119,10 +120,10 @@ String composeLifeKLineSummary(
   final troughs = rankLifeKLineYears(data, peaks: false);
   final current = lifeKLinePointOfYear(data, nowYear);
   final buf = StringBuffer()
-    ..writeln('【人生 K 线摘要 · ${data.title}】')
+    ..writeln('【人生走势线摘要 · ${data.title}】')
     ..writeln(data.subtitle)
     ..writeln()
-    ..writeln('人生高峰 TOP3：');
+    ..writeln('人生高峰 前三名：');
   for (var i = 0; i < peaks.length; i++) {
     final p = peaks[i];
     buf.writeln(
@@ -132,7 +133,7 @@ String composeLifeKLineSummary(
   }
   buf
     ..writeln()
-    ..writeln('需稳守 / 蓄势 TOP3：');
+    ..writeln('需稳守 / 蓄势 前三名：');
   for (var i = 0; i < troughs.length; i++) {
     final p = troughs[i];
     buf.writeln(
@@ -150,7 +151,7 @@ String composeLifeKLineSummary(
       )
       ..writeln(lifeKLineStageHint(current, data));
   } else {
-    buf.writeln('当前年份不在这张百年 K 线范围内。');
+    buf.writeln('当前年份不在这张百年 走势线范围内。');
   }
   buf
     ..writeln()
@@ -168,7 +169,7 @@ void _klineHaptic(BuildContext context) {
   }
 }
 
-/// 关键年份速览：高峰 TOP3、蓄势 TOP3、当前岁数定位与摘要复制。
+/// 关键年份速览：高峰 前三名、蓄势 前三名、当前岁数定位与摘要复制。
 class LifeKLineHighlightsCard extends StatelessWidget {
   const LifeKLineHighlightsCard({
     super.key,
@@ -185,16 +186,14 @@ class LifeKLineHighlightsCard extends StatelessWidget {
 
   Future<void> _copy(BuildContext context) async {
     _klineHaptic(context);
-    await Clipboard.setData(
-      ClipboardData(text: composeLifeKLineSummary(data, birth: birth)),
-    );
+    await copyToClipboard(composeLifeKLineSummary(data, birth: birth));
     if (!context.mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
         const SnackBar(
           content: Text(
-            '已复制人生 K 线摘要',
+            '已复制人生走势线摘要',
             style: TextStyle(fontFamily: MjFont.sans, fontSize: 12.5),
           ),
           duration: Duration(milliseconds: 1400),
@@ -242,7 +241,7 @@ class LifeKLineHighlightsCard extends StatelessWidget {
                 key: const ValueKey('kline-copy-summary'),
                 onPressed: () => _copy(context),
                 icon: const Icon(Icons.copy_all_rounded, size: 15),
-                label: const Text('复制人生 K 线摘要'),
+                label: const Text('复制人生走势线摘要'),
                 style: TextButton.styleFrom(
                   foregroundColor: MjColors.goldBright,
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -260,7 +259,7 @@ class LifeKLineHighlightsCard extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            '从已生成的百年走势里抽出高峰与蓄势年。点任意年份，同步选中 K 线对应年度。',
+            '从已生成的百年走势里抽出高峰与蓄势年。点任意年份，同步选中 走势线对应年度。',
             style: TextStyle(
               fontFamily: MjFont.sans,
               fontSize: 11.5,
@@ -271,14 +270,14 @@ class LifeKLineHighlightsCard extends StatelessWidget {
           const SizedBox(height: MjGrid.s3),
           _yearGroup(
             context,
-            title: '人生高峰 TOP3',
+            title: '人生高峰 前三名',
             points: peaks,
             accent: _up,
           ),
           const SizedBox(height: MjGrid.s3),
           _yearGroup(
             context,
-            title: '需稳守 / 蓄势 TOP3',
+            title: '需稳守 / 蓄势 前三名',
             points: troughs,
             accent: _down,
           ),
@@ -287,7 +286,7 @@ class LifeKLineHighlightsCard extends StatelessWidget {
             _currentBanner(context, current)
           else
             Text(
-              '当前年份不在这张百年 K 线范围内。',
+              '当前年份不在这张百年 走势线范围内。',
               style: TextStyle(
                 fontFamily: MjFont.sans,
                 fontSize: 12,
@@ -555,7 +554,7 @@ class _LifeKLineEntryState extends State<LifeKLineEntry> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'LIFE K-LINE · 算法演示',
+                          '人生走势线 · 算法演示',
                           style: TextStyle(
                             fontFamily: MjFont.sans,
                             fontSize: 10,
@@ -565,7 +564,7 @@ class _LifeKLineEntryState extends State<LifeKLineEntry> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          '人生 K 线',
+                          '人生走势线',
                           style: TextStyle(
                             fontFamily: MjFont.serif,
                             fontSize: 17,
@@ -693,7 +692,7 @@ class _FullKLinePageState extends State<_FullKLinePage> {
                               textBaseline: TextBaseline.alphabetic,
                               children: [
                                 Text(
-                                  '人生 K 线',
+                                  '人生走势线',
                                   style: TextStyle(
                                     fontFamily: MjFont.sans,
                                     fontSize: 16,

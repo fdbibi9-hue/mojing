@@ -27,6 +27,7 @@ import '../widgets/local_conclusion_card.dart';
 import '../widgets/followup_panel.dart';
 import '../widgets/page_shell.dart';
 import '../widgets/surface.dart';
+import '../state/copy_text.dart';
 
 /// 问事类别 → 用神宫（与网页 lib/ziwei/horary.ts 的 HORARY_CATEGORIES 同表）。
 const List<({String id, String label, String palace, String hint})>
@@ -307,7 +308,7 @@ class _BuquaPageState extends State<BuquaPage> {
       )
       ..writeln()
       ..writeln('本摘要为本地盘面整理，仅供传统文化研究与娱乐参考。');
-    await Clipboard.setData(ClipboardData(text: buf.toString().trim()));
+    await copyToClipboard(buf.toString().trim());
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()

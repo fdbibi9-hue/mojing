@@ -186,12 +186,18 @@ module.exports = function createOpsV110Ext({
       if (prefix) noteParts.push('[' + prefix + ']');
       if (body.vipDays && Number(body.vipDays) > 0) noteParts.push('VIP ' + Number(body.vipDays) + '天');
       if (body.note) noteParts.push(String(body.note).trim());
+      const vipDays = Math.max(0, Math.min(3650, Number(body.vipDays) || 0));
+      const vipLevel = Number(body.vipLevel) === 2 ? 2 : 1;
       const payload = {
         points,
         count,
         maxUses,
         note: noteParts.join(' ').slice(0, 120),
       };
+      if (vipDays > 0) {
+        payload.vipDays = vipDays;
+        payload.vipLevel = vipLevel;
+      }
       if (body.expiresDays && Number(body.expiresDays) > 0) {
         payload.expiresAt = new Date(Date.now() + Number(body.expiresDays) * 86400000).toISOString();
       } else if (body.expiresAt) {

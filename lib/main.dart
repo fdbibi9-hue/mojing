@@ -57,7 +57,7 @@ void main() async {
   final mobile = defaultTargetPlatform == TargetPlatform.android ||
       defaultTargetPlatform == TargetPlatform.iOS;
   if (mobile) {
-    // 全局强制竖屏（UI 文档：人生 K 线取消强制横屏，全局强制竖屏）
+    // 全局强制竖屏（UI 文档：人生走势线取消强制横屏，全局强制竖屏）
     SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
     // 贴边铺满：系统栏透明，App 画到刘海与手势条后面。
     // 之前没开这个，Flutter 视图与窗口之间会留边，露出窗口背景（白色）。
