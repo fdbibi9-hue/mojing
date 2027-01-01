@@ -16,7 +16,7 @@
 ///   未选出生地时不做任何校正（与引擎 longitude 口径一致）
 library;
 
-import 'package:flutter/material.dart';
+import '../ui_kit.dart';
 import 'package:flutter/services.dart';
 
 import 'package:lunar/lunar.dart';

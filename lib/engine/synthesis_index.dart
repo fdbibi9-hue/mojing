@@ -28,6 +28,12 @@ enum IndexKind {
 
   /// 朋友：平辈、同侪、日常往来的支撑
   friend,
+
+  /// 亲情：原生家庭与家族支持
+  kinship,
+
+  /// 贵人：长辈、上司与关键机会的引荐
+  mentor,
 }
 
 extension IndexKindLabel on IndexKind {
@@ -36,6 +42,8 @@ extension IndexKindLabel on IndexKind {
         IndexKind.reunion => '复合指数',
         IndexKind.business => '共事指数',
         IndexKind.friend => '朋友指数',
+        IndexKind.kinship => '亲情指数',
+        IndexKind.mentor => '贵人指数',
       };
 
   String get en => switch (this) {
@@ -43,6 +51,8 @@ extension IndexKindLabel on IndexKind {
         IndexKind.reunion => 'REUNION',
         IndexKind.business => 'AFFAIRS',
         IndexKind.friend => 'FRIENDSHIP',
+        IndexKind.kinship => 'KINSHIP',
+        IndexKind.mentor => 'MENTOR',
       };
 
   String get blurb => switch (this) {
@@ -50,6 +60,8 @@ extension IndexKindLabel on IndexKind {
         IndexKind.reunion => '看断后能否接上：夫妻宫与命宫的拉力，煞忌与化忌的阻力。',
         IndexKind.business => '看共事的顺手程度：官禄的格局、财帛的分账、命宫的主见。',
         IndexKind.friend => '看同侪的支撑：仆役的往来、迁移的场合、兄弟的平辈缘。',
+        IndexKind.kinship => '看家人的托举：父母的照拂、兄弟的手足、田宅的安稳。',
+        IndexKind.mentor => '看关键时刻的提携：迁移的机缘、官禄的平台、父母与福德的福气。',
       };
 
   /// 宫位与权重（权重和 = 1.0）
@@ -58,6 +70,8 @@ extension IndexKindLabel on IndexKind {
         IndexKind.reunion => [('夫妻', 0.40), ('命宫', 0.25), ('福德', 0.20), ('迁移', 0.15)],
         IndexKind.business => [('官禄', 0.45), ('财帛', 0.30), ('命宫', 0.25)],
         IndexKind.friend => [('仆役', 0.45), ('迁移', 0.30), ('兄弟', 0.25)],
+        IndexKind.kinship => [('父母', 0.35), ('兄弟', 0.35), ('田宅', 0.30)],
+        IndexKind.mentor => [('迁移', 0.35), ('官禄', 0.30), ('福德', 0.20), ('父母', 0.15)],
       };
 }
 
@@ -136,6 +150,14 @@ IndexResult buildIndex({
   if (kind == IndexKind.friend) {
     if (jiTo.contains('仆役')) raw -= 0.30;
     if (luTo.contains('仆役')) raw += 0.25;
+  }
+  if (kind == IndexKind.kinship) {
+    if (jiTo.contains('父母')) raw -= 0.30;
+    if (luTo.contains('父母')) raw += 0.25;
+  }
+  if (kind == IndexKind.mentor) {
+    if (jiTo.contains('迁移')) raw -= 0.30;
+    if (luTo.contains('迁移')) raw += 0.25;
   }
 
   final score = (50 + raw * 11).round().clamp(5, 98);

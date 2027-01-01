@@ -3,7 +3,8 @@
 /// 零 BackdropFilter，滚动列表与内容块全部使用此组件保持轻快帧率。
 library;
 
-import 'package:flutter/material.dart';
+import '../ui_kit.dart';
+import '../state/haptics.dart';
 import 'package:flutter/services.dart';
 
 import '../app_flavor.dart';
@@ -98,7 +99,7 @@ class MjInkPaper extends StatelessWidget {
         splashColor: MjColors.goldBright.withValues(alpha: 0.08),
         highlightColor: MjColors.goldBright.withValues(alpha: 0.04),
         onTap: () {
-          HapticFeedback.selectionClick();
+          MjHaptics.selection();
           onTap?.call();
         },
         child: card,
@@ -169,7 +170,7 @@ class MjInkCapsule extends StatelessWidget {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () {
-        HapticFeedback.selectionClick();
+        MjHaptics.selection();
         onTap?.call();
       },
       child: child,

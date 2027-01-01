@@ -4,7 +4,7 @@
 /// 回收站只保存在本机，按账号分桶，最多保留最近 200 条。
 library;
 
-import 'package:flutter/material.dart';
+import '../ui_kit.dart';
 
 import '../design/tokens.dart';
 import '../state/app_state.dart';

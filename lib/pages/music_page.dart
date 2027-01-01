@@ -11,7 +11,7 @@ library;
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
+import '../ui_kit.dart';
 import '../music/player_controller.dart';
 
 import '../design/tokens.dart';

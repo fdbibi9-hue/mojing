@@ -5,7 +5,7 @@
 /// 分析与追问都带 assistant 历史，上下文连续。
 library;
 
-import 'package:flutter/material.dart';
+import '../ui_kit.dart';
 import 'package:flutter/services.dart';
 
 import '../design/tokens.dart';

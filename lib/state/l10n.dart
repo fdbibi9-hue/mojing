@@ -4,6 +4,8 @@
 /// 主壳层、综合、我的、会员购买等主路径的文案会随语言即时切换并持久化到本机。
 library;
 
+import '../data/l10n_en_dict.dart';
+
 enum AppLang { zh, en }
 
 class L10n {
@@ -19,7 +21,64 @@ class L10n {
   static String t(String zh, String en) => isEn ? en : zh;
 
   /// 中文优先：英文模式下查词典，未收录时回退中文（避免空白）。
-  static String auto(String zh) => isEn ? (_en[zh] ?? zh) : zh;
+  static String auto(String zh) => isEn ? (_en[zh] ?? tr(zh)) : zh;
+
+  static final Map<String, String> _trCache = <String, String>{};
+  static Map<String, List<_CompiledL10nPattern>>? _patIndex;
+  static List<_CompiledL10nPattern>? _patWild;
+
+  static final RegExp _cjk = RegExp(r'[\u3400-\u9fff]');
+  static bool hasCjk(String s) => _cjk.hasMatch(s);
+
+  static void _ensurePatterns() {
+    if (_patIndex != null) return;
+    final idx = <String, List<_CompiledL10nPattern>>{};
+    final wild = <_CompiledL10nPattern>[];
+    for (final p in kL10nEnPatterns) {
+      if (p.parts.isEmpty) continue;
+      final src = '^${p.parts.map(RegExp.escape).join('(.+?)')}\$';
+      final c = _CompiledL10nPattern(RegExp(src, dotAll: true), p.en);
+      final prefix = p.parts.first;
+      if (prefix.isEmpty) {
+        wild.add(c);
+      } else {
+        idx.putIfAbsent(prefix.substring(0, 1), () => <_CompiledL10nPattern>[]).add(c);
+      }
+    }
+    _patIndex = idx;
+    _patWild = wild;
+  }
+
+  /// 全局自动翻译：中文模式下原样返回；英文模式优先手工词典，其次
+  /// 全量离线生成的界面词典与动态模板，最后回退原文。
+  static String tr(String s) {
+    if (!isEn || s.isEmpty || !hasCjk(s)) return s;
+    final hit = _trCache[s];
+    if (hit != null) return hit;
+    var out = _en[s];
+    out ??= kL10nEnStatic[s];
+    if (out == null) {
+      _ensurePatterns();
+      final first = s.substring(0, 1);
+      final candidates = <_CompiledL10nPattern>[
+        ...?_patWild,
+        ...?_patIndex?[first],
+      ];
+      for (final c in candidates) {
+        final m = c.re.firstMatch(s);
+        if (m == null) continue;
+        var repl = c.en;
+        for (var i = 0; i < m.groupCount; i++) {
+          repl = repl.replaceAll('{{$i}}', m.group(i + 1) ?? '');
+        }
+        out = repl;
+        break;
+      }
+    }
+    final result = out ?? s;
+    _trCache[s] = result;
+    return result;
+  }
 
   static const Map<String, String> _en = <String, String>{
     // 底部导航
@@ -64,4 +123,10 @@ class L10n {
     '去开通': 'Upgrade',
     '查看权益': 'View',
   };
+}
+
+class _CompiledL10nPattern {
+  const _CompiledL10nPattern(this.re, this.en);
+  final RegExp re;
+  final String en;
 }

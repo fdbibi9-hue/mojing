@@ -4,7 +4,7 @@
 /// 是因为"加载态长什么样"必须全局一致——否则 25 门术数会有 25 种转圈。
 library;
 
-import 'package:flutter/material.dart';
+import '../ui_kit.dart';
 
 import '../design/tokens.dart';
 import '../engine/shushu/models.dart';

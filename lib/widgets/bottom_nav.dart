@@ -10,7 +10,8 @@ library;
 import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
-import 'package:flutter/material.dart';
+import '../ui_kit.dart';
+import '../state/haptics.dart';
 import 'package:flutter/services.dart';
 
 import '../app_flavor.dart';
@@ -145,7 +146,7 @@ class _MjBottomNavState extends State<MjBottomNav>
     final step = next.round();
     if (step != _lastStep) {
       _lastStep = step;
-      HapticFeedback.selectionClick();
+      MjHaptics.selection();
     }
     setState(() {
       _dragProgress = next;
@@ -165,7 +166,7 @@ class _MjBottomNavState extends State<MjBottomNav>
       _stretch = 0;
     });
     _settle.forward(from: 0);
-    HapticFeedback.lightImpact();
+    MjHaptics.light();
     if (target != widget.current) {
       widget.onSelected(target);
     } else if ((from - target).abs() > 0.02) {
@@ -248,7 +249,7 @@ class _MjBottomNavState extends State<MjBottomNav>
                                     selected:
                                         widget.current == i && !_dragging,
                                     onTap: () {
-                                      HapticFeedback.selectionClick();
+                                      MjHaptics.selection();
                                       widget.onSelected(i);
                                     },
                                   ),

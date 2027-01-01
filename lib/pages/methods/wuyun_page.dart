@@ -3,7 +3,7 @@
 /// 卷首样式与排盘工作台由共用骨架绘制，本文件只保留该门入口。
 library;
 
-import 'package:flutter/material.dart';
+import '../../ui_kit.dart';
 
 import 'method_chrome.dart';
 

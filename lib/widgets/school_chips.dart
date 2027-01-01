@@ -4,7 +4,7 @@
 /// 选中的流派只影响解读口径，不改变盘面事实。
 library;
 
-import 'package:flutter/material.dart';
+import '../ui_kit.dart';
 
 import '../data/schools.dart';
 import '../design/tokens.dart';

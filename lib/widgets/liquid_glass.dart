@@ -8,7 +8,8 @@ library;
 
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import '../ui_kit.dart';
+import '../state/haptics.dart';
 import 'package:flutter/services.dart';
 
 import '../app_flavor.dart';
@@ -315,7 +316,7 @@ class _MjGlassPanelState extends State<MjGlassPanel> {
             if (_pressed != h) setState(() => _pressed = h);
           },
           onTap: () {
-            HapticFeedback.selectionClick();
+            MjHaptics.selection();
             widget.onTap?.call();
           },
           child: surface,
@@ -454,7 +455,7 @@ class _MjPressableState extends State<MjPressable> {
         onTapUp: enabled
             ? (_) {
                 setState(() => _pressed = false);
-                if (widget.haptic) HapticFeedback.lightImpact();
+                if (widget.haptic) MjHaptics.light();
                 widget.onTap?.call();
               }
             : null,

@@ -4,7 +4,7 @@
 /// 来因宫辅参。分析与追问调 /api/shushu/ziwei-buqua。
 library;
 
-import 'package:flutter/material.dart';
+import '../ui_kit.dart';
 import 'package:flutter/services.dart';
 
 import '../design/tokens.dart';

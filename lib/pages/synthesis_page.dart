@@ -7,7 +7,8 @@
 /// 每条结论都带证据（哪一宫、哪颗星、什么亮度），不做无来源断言。
 library;
 
-import 'package:flutter/material.dart';
+import '../ui_kit.dart';
+import '../state/haptics.dart';
 import 'package:flutter/services.dart';
 
 import '../design/tokens.dart';
@@ -38,7 +39,7 @@ String composeSynthesisText(SynthesisReport r) {
       ..writeln()
       ..writeln('维度：');
     for (final f in r.facets) {
-      buf.writeln('· ${f.label} ${f.score} · ${f.grade} — ${f.evidence}');
+      buf.writeln('· ${f.label} ${f.score} · ${f.grade}');
     }
   }
   if (r.directions.isNotEmpty) {
@@ -75,14 +76,6 @@ String composeSynthesisText(SynthesisReport r) {
       buf.writeln('· $f');
     }
   }
-  if (r.basis.isNotEmpty) {
-    buf
-      ..writeln()
-      ..writeln('推导依据：');
-    for (final b in r.basis) {
-      buf.writeln('· $b');
-    }
-  }
   buf
     ..writeln()
     ..writeln(r.caveat);
@@ -110,7 +103,6 @@ class _SynthesisPageState extends State<SynthesisPage> {
     'chapters': GlobalKey(),
     'blocks': GlobalKey(),
     'flags': GlobalKey(),
-    'basis': GlobalKey(),
   };
 
   @override
@@ -165,7 +157,7 @@ class _SynthesisPageState extends State<SynthesisPage> {
     if (state != null) {
       state.triggerHaptic();
     } else {
-      HapticFeedback.lightImpact();
+      MjHaptics.light();
     }
   }
 
@@ -343,7 +335,6 @@ class _SynthesisPageState extends State<SynthesisPage> {
                 chip('提醒', () => _jump('flags')),
                 const SizedBox(width: MjGrid.s2),
               ],
-              chip('依据', () => _jump('basis')),
             ],
           ),
         ),
@@ -466,8 +457,6 @@ class _SynthesisPageState extends State<SynthesisPage> {
                     const SizedBox(height: MjGrid.s3),
                     KeyedSubtree(key: _anchors['flags'], child: _flags(r.flags)),
                   ],
-                  const SizedBox(height: MjGrid.s6),
-                  KeyedSubtree(key: _anchors['basis'], child: _basis(r)),
                   const SizedBox(height: MjGrid.s4),
                   MjDisclaimer(r.caveat),
                   const SizedBox(height: MjGrid.s8),
@@ -497,7 +486,7 @@ class _SynthesisPageState extends State<SynthesisPage> {
             text: r.title,
             style: TextStyle(
               fontFamily: MjFont.serif,
-              fontSize: 30 * _scale,
+              fontSize: 30,
               height: 1.25,
               color: _titleColor,
             ),
@@ -509,7 +498,7 @@ class _SynthesisPageState extends State<SynthesisPage> {
           r.headline,
           style: TextStyle(
             fontFamily: MjFont.serif,
-            fontSize: 16 * _scale,
+            fontSize: 16,
             height: 1.5,
             color: MjColors.goldLine,
           ),
@@ -519,7 +508,7 @@ class _SynthesisPageState extends State<SynthesisPage> {
           r.summary,
           style: TextStyle(
             fontFamily: MjFont.sans,
-            fontSize: 13 * _scale,
+            fontSize: 13,
             height: 1.8,
             color: _bodyColor,
           ),
@@ -541,7 +530,7 @@ class _SynthesisPageState extends State<SynthesisPage> {
               r.aside!,
               style: TextStyle(
                 fontFamily: MjFont.sans,
-                fontSize: 12 * _scale,
+                fontSize: 12,
                 height: 1.7,
                 color: MjColors.textMuted,
               ),
@@ -578,7 +567,7 @@ class _SynthesisPageState extends State<SynthesisPage> {
                         f.label,
                         style: TextStyle(
                           fontFamily: MjFont.serif,
-                          fontSize: 16 * _scale,
+                          fontSize: 16,
                           color: _titleColor,
                         ),
                       ),
@@ -639,18 +628,6 @@ class _SynthesisPageState extends State<SynthesisPage> {
                       ],
                     ),
                   ),
-                  if (f.evidence.isNotEmpty) ...[
-                    const SizedBox(height: 6),
-                    Text(
-                      f.evidence,
-                      style: TextStyle(
-                        fontFamily: MjFont.sans,
-                        fontSize: 11 * _scale,
-                        height: 1.6,
-                        color: MjColors.textMuted,
-                      ),
-                    ),
-                  ],
                   if (f.note != null) ...[
                     const SizedBox(height: 4),
                     Text(
@@ -882,7 +859,7 @@ class _SynthesisPageState extends State<SynthesisPage> {
                           chapters[i].title,
                           style: TextStyle(
                             fontFamily: MjFont.serif,
-                            fontSize: 16 * _scale,
+                            fontSize: 16,
                             color: _titleColor,
                           ),
                         ),
@@ -914,7 +891,7 @@ class _SynthesisPageState extends State<SynthesisPage> {
                     chapters[i].body,
                     style: TextStyle(
                       fontFamily: MjFont.sans,
-                      fontSize: 13 * _scale,
+                      fontSize: 13,
                       height: 1.85,
                       color: _bodyColor,
                     ),
@@ -969,7 +946,7 @@ class _SynthesisPageState extends State<SynthesisPage> {
             b.title,
             style: TextStyle(
               fontFamily: MjFont.serif,
-              fontSize: 14.5 * _scale,
+              fontSize: 14.5,
               color: MjColors.goldBright,
             ),
           ),
@@ -978,7 +955,7 @@ class _SynthesisPageState extends State<SynthesisPage> {
             b.body,
             style: TextStyle(
               fontFamily: MjFont.sans,
-              fontSize: 12.5 * _scale,
+              fontSize: 12.5,
               height: 1.85,
               color: _bodyColor,
             ),
@@ -1035,7 +1012,7 @@ class _SynthesisPageState extends State<SynthesisPage> {
                       f,
                       style: TextStyle(
                         fontFamily: MjFont.sans,
-                      fontSize: 12 * _scale,
+                      fontSize: 12,
                       height: 1.75,
                       color: _bodyColor,
                       ),
@@ -1046,38 +1023,6 @@ class _SynthesisPageState extends State<SynthesisPage> {
             ),
         ],
       ),
-    );
-  }
-
-  // ── 依据 ──────────────────────────────────────────────
-  Widget _basis(SynthesisReport r) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          '推导依据',
-          style: TextStyle(
-            fontFamily: MjFont.sans,
-            fontSize: 10.5,
-            letterSpacing: 1.4,
-            color: MjColors.textMuted.withValues(alpha: 0.9),
-          ),
-        ),
-        const SizedBox(height: 6),
-        for (final b in r.basis)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 3),
-            child: Text(
-              '· $b',
-              style: TextStyle(
-                fontFamily: MjFont.sans,
-                fontSize: 10.5 * _scale,
-                height: 1.7,
-                color: MjColors.textMuted,
-              ),
-            ),
-          ),
-      ],
     );
   }
 }

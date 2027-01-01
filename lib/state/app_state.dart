@@ -29,6 +29,7 @@ import '../remote/history_api.dart';
 import '../core/smart_model_select.dart';
 import 'stores.dart';
 import 'perf.dart';
+import 'haptics.dart';
 import 'l10n.dart';
 
 /// 命盘记录上的置顶、分组标签与术数来源。旧 JSON 缺字段时全部回落到默认值。
@@ -448,7 +449,7 @@ class AppState extends ChangeNotifier {
         _themeStyle = sp.getString('mj.themeStyle') == 'light'
             ? MjThemeStyle.light
             : MjThemeStyle.ink;
-        MjColors.apply(_themeStyle);
+        MjColors.apply(_themeStyle, eyeCare: _eyeCareMode);
       } catch (_) {}
       try {
         _readingFontScale = _snapReadingFontScale(
@@ -457,6 +458,7 @@ class AppState extends ChangeNotifier {
       } catch (_) {}
       try {
         _hapticEnabled = sp.getBool('mj.hapticEnabled') ?? true;
+        MjHaptics.enabled = _hapticEnabled;
       } catch (_) {}
       try {
         _eyeCareMode = sp.getBool('mj.eyeCareMode') ?? false;
@@ -1203,7 +1205,7 @@ class AppState extends ChangeNotifier {
   Future<void> setThemeStyle(MjThemeStyle style) async {
     if (_themeStyle == style) return;
     _themeStyle = style;
-    MjColors.apply(style);
+    MjColors.apply(style, eyeCare: _eyeCareMode);
     await _prefs?.setString('mj.themeStyle', style.id);
     notifyListeners();
   }
@@ -1266,6 +1268,7 @@ class AppState extends ChangeNotifier {
   Future<void> setHapticEnabled(bool value) async {
     if (_hapticEnabled == value) return;
     _hapticEnabled = value;
+    MjHaptics.enabled = value;
     await _prefs?.setBool('mj.hapticEnabled', value);
     notifyListeners();
   }
@@ -1273,6 +1276,7 @@ class AppState extends ChangeNotifier {
   Future<void> setEyeCareMode(bool value) async {
     if (_eyeCareMode == value) return;
     _eyeCareMode = value;
+    MjColors.apply(_themeStyle, eyeCare: value);
     await _prefs?.setBool('mj.eyeCareMode', value);
     notifyListeners();
   }

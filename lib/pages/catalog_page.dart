@@ -5,7 +5,7 @@
 /// 未完成的标"正在开发 / 资料收集中 / 暂不开放"，不伪造功能。
 library;
 
-import 'package:flutter/material.dart';
+import '../ui_kit.dart';
 
 import '../data/catalog.dart';
 import '../design/tokens.dart';

@@ -5,7 +5,7 @@
 ///   播放由全局控制器承担，展开收起、切页都不中断。
 library;
 
-import 'package:flutter/material.dart';
+import '../ui_kit.dart';
 
 import '../design/tokens.dart';
 import '../music/player_controller.dart';

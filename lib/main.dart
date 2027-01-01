@@ -15,7 +15,7 @@ library;
 import 'dart:async';
 
 import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
-import 'package:flutter/material.dart';
+import './ui_kit.dart';
 import 'package:flutter/services.dart';
 import 'package:mojing_hot_update/mojing_hot_update.dart'
     show MojingHotUpdate, SoftRestartScope;
@@ -145,8 +145,9 @@ class _MojingAppState extends State<MojingApp> with WidgetsBindingObserver {
       child: ListenableBuilder(
         listenable: widget.state,
         builder: (context, _) {
-          final theme = MjTheme.build(widget.state.themeStyle);
-          final isInk = widget.state.themeStyle != MjThemeStyle.light;
+          final eyeCare = widget.state.eyeCareMode;
+          final theme = MjTheme.build(widget.state.themeStyle, eyeCare);
+          final isInk = widget.state.themeStyle != MjThemeStyle.light && !eyeCare;
           return MjPerfScope(
             flags: widget.state.perfFlags,
             child: MaterialApp(
@@ -167,8 +168,10 @@ class _MojingAppState extends State<MojingApp> with WidgetsBindingObserver {
                 final safeScale = rawScale.isFinite
                     ? rawScale.clamp(0.85, 1.3).toDouble()
                     : 1.0;
+                // 阅读与交互偏好：正文字号倍率在全局根节点统一生效，所有页面一致缩放。
+                final readingScale = widget.state.readingFontScale;
                 final clamped = mq.copyWith(
-                  textScaler: TextScaler.linear(safeScale),
+                  textScaler: TextScaler.linear(safeScale * readingScale),
                 );
                 return MediaQuery(
                   data: clamped,

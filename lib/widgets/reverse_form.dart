@@ -5,7 +5,7 @@
 /// 体征只用于同分排序，不参与主分——页面里必须写明，免得用户当成定盘依据。
 library;
 
-import 'package:flutter/material.dart';
+import '../ui_kit.dart';
 
 import '../design/tokens.dart';
 import '../engine/bazi/hour_reverse.dart';

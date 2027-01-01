@@ -8,7 +8,7 @@
 /// - 禁止：大圆盘、星空、重复入口、文字被挡。
 library;
 
-import 'package:flutter/material.dart';
+import '../ui_kit.dart';
 
 import '../data/catalog.dart';
 import '../state/remote_config.dart';

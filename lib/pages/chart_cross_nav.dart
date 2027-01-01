@@ -6,7 +6,7 @@
 ///   其余需手动起卦/抽牌/拍照的术数诚实标注并干净跳转入口，不造假数据。
 library;
 
-import 'package:flutter/material.dart';
+import '../ui_kit.dart';
 
 import '../design/tokens.dart';
 import '../engine/types.dart';

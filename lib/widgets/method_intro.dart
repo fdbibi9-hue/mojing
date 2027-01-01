@@ -4,7 +4,7 @@
 /// 各门通过 [kMethodStyles] 取自己的门色与口径，做到逐门个性化。
 library;
 
-import 'package:flutter/material.dart';
+import '../ui_kit.dart';
 
 import '../data/method_style.dart';
 import '../design/tokens.dart';

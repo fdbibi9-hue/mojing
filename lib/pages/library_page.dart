@@ -4,7 +4,7 @@
 /// 这里只做检索与原文展示，不做任何命理推断；所有文字都带书名、章节与段号。
 library;
 
-import 'package:flutter/material.dart';
+import '../ui_kit.dart';
 
 import '../data/classics.dart';
 import '../design/tokens.dart';

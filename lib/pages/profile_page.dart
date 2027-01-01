@@ -7,7 +7,7 @@
 /// 这里不重复排盘逻辑，也不上传出生资料；只有登录、签到、积分流水与检查更新联网。
 library;
 
-import 'package:flutter/material.dart';
+import '../ui_kit.dart';
 import 'package:flutter/services.dart';
 import 'package:mojing_hot_update/mojing_hot_update.dart'
     show MojingHotUpdate, ResourceVersionPage;
@@ -19,6 +19,7 @@ import '../data/legal_docs.dart';
 import '../design/tokens.dart';
 import '../engine/types.dart';
 import '../state/remote_config.dart';
+import '../remote/api_client.dart' show MjHttp, MjApiException;
 import '../remote/auth_api.dart' show AuthApi, MjPointTx, MjRewards, MjUser, fmtPoints;
 import '../state/app_state.dart';
 import '../state/l10n.dart';
@@ -256,6 +257,8 @@ class _ProfilePageState extends State<ProfilePage> {
           const _ModelGroupCard(),
           const SizedBox(height: MjGrid.s3),
           const _MembershipCard(),
+          const SizedBox(height: MjGrid.s3),
+          const _RedeemCodeCard(),
           const SizedBox(height: MjGrid.s3),
           const MjRemoteAnnouncements(placement: 'profile'),
 
@@ -1579,7 +1582,7 @@ class _ReadingPrefsCard extends StatelessWidget {
               '实时预览：命宫主星与四化会按当前字号展开，方便确认阅读舒适度。',
               style: TextStyle(
                 fontFamily: MjFont.sans,
-                fontSize: 13.5 * state.readingFontScale,
+                fontSize: 13.5,
                 height: 1.7,
                 color: state.eyeCareMode
                     ? MjColors.eyeCareInk
@@ -3121,6 +3124,267 @@ class _PricingBlock extends StatelessWidget {
 
 
 /// 「我的」页会员入口（v2.7.4）：展示当前会员等级与到期时间。
+class _RedeemCodeCard extends StatelessWidget {
+  const _RedeemCodeCard();
+
+  Future<void> _openSheet(BuildContext context) async {
+    final state = AppScope.read(context);
+    if (state.token == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('请先登录后再兑换兑换码')),
+      );
+      return;
+    }
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => _RedeemCodeSheet(state: state),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return MjInkPaper(
+      radius: MjRadius.outer,
+      padding: const EdgeInsets.all(MjGrid.s4),
+      child: InkWell(
+        key: const ValueKey('profile-redeem-code-card'),
+        borderRadius: BorderRadius.circular(MjRadius.inner),
+        onTap: () => _openSheet(context),
+        child: Row(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(12),
+                color: MjColors.goldLine.withValues(alpha: 0.12),
+              ),
+              child: Icon(
+                Icons.confirmation_number_outlined,
+                size: 18,
+                color: MjColors.goldBright,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    L10n.t('兑换码兑换', 'Redeem Code'),
+                    style: TextStyle(
+                      fontFamily: MjFont.serif,
+                      fontSize: 16,
+                      color: MjColors.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    L10n.t('输入兑换码，领取积分或会员权益', 'Enter a code for points or membership'),
+                    style: TextStyle(
+                      fontFamily: MjFont.sans,
+                      fontSize: 11,
+                      color: MjColors.textMuted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Text(
+              L10n.t('去兑换', 'Redeem'),
+              style: TextStyle(
+                fontFamily: MjFont.sans,
+                fontSize: 12,
+                color: MjColors.goldBright,
+              ),
+            ),
+            Icon(Icons.chevron_right_rounded, size: 18, color: MjColors.textMuted),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _RedeemCodeSheet extends StatefulWidget {
+  const _RedeemCodeSheet({required this.state});
+  final AppState state;
+
+  @override
+  State<_RedeemCodeSheet> createState() => _RedeemCodeSheetState();
+}
+
+class _RedeemCodeSheetState extends State<_RedeemCodeSheet> {
+  final _ctrl = TextEditingController();
+  bool _busy = false;
+  String? _error;
+  String? _success;
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  String _humanize(Object e) {
+    if (e is MjApiException) {
+      try {
+        final m = RegExp(r'"message"\s*:\s*"([^"]+)"').firstMatch(e.body);
+        if (m != null) return m.group(1)!;
+      } catch (_) {}
+      if (e.statusCode == 422) return '兑换码无效、已过期或已被用完';
+      if (e.statusCode == 409) return '该兑换码已被使用过';
+      if (e.needsAuth) return '登录已过期，请重新登录';
+    }
+    return '兑换失败，请检查兑换码后重试';
+  }
+
+  Future<void> _submit() async {
+    final code = _ctrl.text.trim();
+    if (code.isEmpty) {
+      setState(() => _error = '请输入兑换码');
+      return;
+    }
+    final token = widget.state.token;
+    if (token == null) {
+      setState(() => _error = '请先登录后再兑换');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+      _success = null;
+    });
+    try {
+      final res = await MjHttp.instance.postJson(
+        '/api/auth/v1/rewards/redeem',
+        token: token,
+        body: {'code': code},
+      );
+      final map = res is Map ? res.cast<String, dynamic>() : <String, dynamic>{};
+      final points = map['amount'] ?? map['points'] ?? 0;
+      final vipDays = map['vipDays'] ?? 0;
+      final vipLevel = map['vipLevel'] ?? 0;
+      final parts = <String>[];
+      if (points is num && points > 0) parts.add('+${points.toInt()} 积分');
+      if (vipDays is num && vipDays > 0) {
+        parts.add(vipLevel is num && vipLevel > 0 ? '${vipLevel.toInt()} 级会员 +${vipDays.toInt()} 天' : '会员 +${vipDays.toInt()} 天');
+      }
+      final msg = parts.isEmpty ? '兑换成功，权益已到账' : '兑换成功：${parts.join('，')}';
+      try {
+        await widget.state.refreshUser();
+      } catch (_) {}
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _success = msg;
+        _error = null;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = _humanize(e);
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      child: Container(
+        decoration: BoxDecoration(
+          color: MjColors.dialogFace,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+          border: Border.all(color: MjColors.hairline),
+        ),
+        padding: const EdgeInsets.fromLTRB(20, 14, 20, 22),
+        child: SafeArea(
+          top: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: MjColors.goldLine.withValues(alpha: 0.35),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Text(
+                L10n.t('兑换码兑换', 'Redeem Code'),
+                style: TextStyle(
+                  fontFamily: MjFont.serif,
+                  fontSize: 18,
+                  color: MjColors.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                L10n.t('兑换成功后积分与会员权益立即到账；会员到期自动收回。',
+                    'Points and membership activate immediately; membership expires automatically.'),
+                style: TextStyle(
+                  fontFamily: MjFont.sans,
+                  fontSize: 11,
+                  color: MjColors.textMuted,
+                ),
+              ),
+              const SizedBox(height: 14),
+              TextField(
+                key: const ValueKey('redeem-code-input'),
+                controller: _ctrl,
+                textCapitalization: TextCapitalization.characters,
+                style: TextStyle(color: MjColors.textPrimary),
+                decoration: InputDecoration(
+                  hintText: L10n.t('请输入兑换码', 'Enter your code'),
+                  hintStyle: TextStyle(color: MjColors.textMuted),
+                  filled: true,
+                  fillColor: MjColors.surfaceSubtle,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(color: MjColors.hairline),
+                  ),
+                ),
+              ),
+              if (_error != null) ...[
+                const SizedBox(height: 8),
+                Text(_error!, style: TextStyle(color: MjColors.error, fontSize: 12)),
+              ],
+              if (_success != null) ...[
+                const SizedBox(height: 8),
+                Text(_success!,
+                    style: TextStyle(color: MjColors.goldBright, fontSize: 12)),
+              ],
+              const SizedBox(height: 14),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  key: const ValueKey('redeem-code-submit'),
+                  onPressed: _busy ? null : _submit,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: MjColors.goldBright,
+                    foregroundColor: MjColors.textOnGold,
+                  ),
+                  child: Text(_busy ? '兑换中…' : '立即兑换'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _MembershipCard extends StatelessWidget {
   const _MembershipCard();
 

@@ -4,7 +4,7 @@
 /// 24 小时本机缓存兜底；页面只做阅读与检索，不在这里排盘或自动触发解读。
 library;
 
-import 'package:flutter/material.dart';
+import '../ui_kit.dart';
 
 import '../design/tokens.dart';
 import '../remote/knowledge_api.dart';

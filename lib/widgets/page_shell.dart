@@ -11,7 +11,8 @@ library;
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import '../ui_kit.dart';
+import '../state/haptics.dart';
 import 'package:flutter/services.dart';
 
 import '../app_flavor.dart';
@@ -312,7 +313,7 @@ class _DiscNavBody extends StatelessWidget {
           if (showBackButton) ...[
             MjPressable(
               onTap: () {
-                HapticFeedback.selectionClick();
+                MjHaptics.selection();
                 Navigator.of(context).maybePop();
               },
               child: Container(

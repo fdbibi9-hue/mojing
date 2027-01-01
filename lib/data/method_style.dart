@@ -5,7 +5,7 @@
 /// 等中式色系，不使用蓝色。
 library;
 
-import 'package:flutter/material.dart';
+import '../ui_kit.dart';
 
 class MethodStyle {
   const MethodStyle({

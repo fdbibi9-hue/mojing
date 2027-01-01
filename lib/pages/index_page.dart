@@ -5,7 +5,7 @@
 /// 不做"你们一定会复合"这种断言——权重和宫位都在，读者自己可以复核。
 library;
 
-import 'package:flutter/material.dart';
+import '../ui_kit.dart';
 
 import '../design/tokens.dart';
 import '../engine/iztro/chart_builder.dart';
@@ -184,88 +184,11 @@ class _IndexPageState extends State<IndexPage> {
                 ),
                 const SizedBox(height: MjGrid.s5),
 
-                const MjSectionTitle(index: '01', title: '参与计算的宫位'),
-                const SizedBox(height: MjGrid.s3),
-                for (final row in r.rows)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: MjGrid.s2),
-                    child: Row(
-                      children: [
-                        SizedBox(
-                          width: 52,
-                          child: Text(
-                            row.palace,
-                            style: TextStyle(
-                              fontFamily: MjFont.serif,
-                              fontSize: 14,
-                              color: MjColors.textPrimary,
-                            ),
-                          ),
-                        ),
-                        Expanded(
-                          child: Text(
-                            row.stars,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontFamily: MjFont.sans,
-                              fontSize: 12.5,
-                              color: MjColors.textSecondary,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: MjGrid.s2),
-                        SizedBox(
-                          width: 96,
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(999),
-                            child: LinearProgressIndicator(
-                              value: row.part / 100,
-                              minHeight: 3,
-                              backgroundColor:
-                                  MjColors.goldLine.withValues(alpha: 0.15),
-                              valueColor: AlwaysStoppedAnimation(
-                                row.part >= 65
-                                    ? MjColors.jade
-                                    : row.part >= 50
-                                        ? MjColors.goldLine
-                                        : MjColors.error,
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: MjGrid.s2),
-                        SizedBox(
-                          width: 26,
-                          child: Text(
-                            '${row.part}',
-                            textAlign: TextAlign.right,
-                            style: TextStyle(
-                              fontFamily: MjFont.mono,
-                              fontSize: 12,
-                              color: MjColors.textMuted,
-                              fontFeatures: MjFont.tabularNums,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                const SizedBox(height: MjGrid.s5),
-                Text(
-                  r.note,
-                  style: TextStyle(
-                    fontFamily: MjFont.sans,
-                    fontSize: 11,
-                    height: 1.8,
-                    color: MjColors.textMuted,
-                  ),
-                ),
+                const SizedBox(height: MjGrid.s4),
                 const SizedBox(height: MjGrid.s4),
                 Text(
-                  '指数是宫位强度的加权和，反映的是"这一块在盘上的先天厚薄"，'
-                  '不是对具体某个人或某件事的预测。两段关系能否成，取决于两个人的选择与时序。',
+                  '指数反映的是这一块在命盘上的先天底色，'
+                  '不是对具体某个人或某件事的预测。关系能否成，取决于两个人的选择与时序。',
                   style: TextStyle(
                     fontFamily: MjFont.sans,
                     fontSize: 11,

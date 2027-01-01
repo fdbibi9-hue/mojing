@@ -1,12 +1,12 @@
 /// /comprehensive — 综合：严格绑定单人已排盘命主的全景档案中心（v2.7.1 吸顶跳转）。
 ///
 /// 设计结构：
-/// - 顶部：当前人物选择器 + 吸顶横向胶囊快捷跳转（今日 / 运势 / 性格 / 事业 / 感情 / 健康 / 开运 / 对照）
+/// - 顶部：单人 / 双人合盘切换 + 当前人物选择器 + 吸顶横向胶囊快捷跳转（今日 / 运势 / 性格 / 事业 / 健康 / 开运 / 对照）
 /// - 点击胶囊平滑滚到对应板块，滚动时自动高亮当前胶囊
 /// - 每个板块默认只展示 1 张核心卡片，次要细节收入「展开更多细节」
 library;
 
-import 'package:flutter/material.dart';
+import '../ui_kit.dart';
 
 import '../design/tokens.dart';
 import '../state/remote_config.dart';
@@ -17,6 +17,7 @@ import '../engine/iztro/chart_builder.dart';
 import '../engine/lifekline.dart';
 import '../engine/lifekline_more.dart';
 import '../engine/synthesis.dart';
+import '../engine/comprehensive_extras_engine.dart';
 import '../engine/synthesis_index.dart';
 import '../engine/types.dart';
 import '../engine/vedic/vedic_engine.dart';
@@ -48,12 +49,13 @@ String _klineLabel(KLineSystem s) => switch (s) {
       KLineSystem.qizheng => '七政四余',
     };
 
+enum _CompMode { single, couple }
+
 enum _CompJump {
   today('today', '今日'),
   fortune('fortune', '运势'),
   talent('talent', '性格'),
   career('career', '事业'),
-  love('love', '感情'),
   health('health', '健康'),
   lucky('lucky', '开运'),
   compare('compare', '对照');
@@ -79,7 +81,9 @@ class ComprehensivePage extends StatefulWidget {
 class _ComprehensivePageState extends State<ComprehensivePage> {
   KLineSystem _system = KLineSystem.ziwei;
   bool _othersOpen = false;
+  _CompMode _mode = _CompMode.single;
   int _activeHistory = 0;
+  int? _couplePartner;
   int? _klineYear;
   LifeKLineData? _klineCache;
   String? _klineStamp;
@@ -257,7 +261,9 @@ class _ComprehensivePageState extends State<ComprehensivePage> {
 
     return MjPageShell(
       title: L10n.t('综合', 'Overview'),
-      subtitle: L10n.t('单人命盘全景档案', 'Full natal archive'),
+      subtitle: _mode == _CompMode.couple
+          ? L10n.t('双人合盘 · 关系全景', 'Synastry · Relationship overview')
+          : L10n.t('单人命盘全景档案', 'Full natal archive'),
       scroll: activeBirth == null,
       child: activeBirth == null
           ? Column(
@@ -270,29 +276,51 @@ class _ComprehensivePageState extends State<ComprehensivePage> {
           : Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _buildPersonPicker(history),
+                _buildModeSwitch(),
                 const SizedBox(height: MjGrid.s2),
-                _buildJumpBar(),
-                const SizedBox(height: MjGrid.s2),
-                Expanded(
-                  child: SingleChildScrollView(
-                    controller: _listController,
-                    physics: const BouncingScrollPhysics(
-                      parent: AlwaysScrollableScrollPhysics(),
-                    ),
-                    padding: EdgeInsets.only(
-                      bottom: MjGrid.s12 + 76 + bottomInset,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: _buildSections(
-                        birth: activeBirth,
-                        history: history,
-                        synastryDone: synastryDone,
+                if (_mode == _CompMode.single) ...[
+                  _buildPersonPicker(history),
+                  const SizedBox(height: MjGrid.s2),
+                  _buildJumpBar(),
+                  const SizedBox(height: MjGrid.s2),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      controller: _listController,
+                      physics: const BouncingScrollPhysics(
+                        parent: AlwaysScrollableScrollPhysics(),
+                      ),
+                      padding: EdgeInsets.only(
+                        bottom: MjGrid.s12 + 76 + bottomInset,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: _buildSections(
+                          birth: activeBirth,
+                          history: history,
+                          synastryDone: synastryDone,
+                        ),
                       ),
                     ),
                   ),
-                ),
+                ] else
+                  Expanded(
+                    child: SingleChildScrollView(
+                      controller: _listController,
+                      physics: const BouncingScrollPhysics(
+                        parent: AlwaysScrollableScrollPhysics(),
+                      ),
+                      padding: EdgeInsets.only(
+                        bottom: MjGrid.s12 + 76 + bottomInset,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: _buildCoupleSections(
+                          primary: activeBirth,
+                          history: history,
+                        ),
+                      ),
+                    ),
+                  ),
               ],
             ),
     );
@@ -357,44 +385,6 @@ class _ComprehensivePageState extends State<ComprehensivePage> {
           birth: birth,
           onAskAi: (q) => _askAiForBirth(birth, q),
         ),
-      ),
-      _sectionWrap(
-        _CompJump.love,
-        title: '感情',
-        core: QuickPairMatchCard(
-          primary: birth,
-          allBirths: history,
-          onOpenHeming: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(builder: (_) => const HemingPage()),
-          ),
-        ),
-        extrasBuilder: () => [
-          _FeatureEntryCard(
-            title: '紫微合盘 · 深度双人关系',
-            desc: '把两张命盘叠在一起，看夫妻宫、福德宫与四化如何互相触发',
-            badgeLabel: synastryDone ? '已出结果 · 查看' : '本地免费 · 可选 AI',
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => const HemingPage()),
-            ),
-          ),
-          const SizedBox(height: MjGrid.s3),
-          _pairGrid(
-            _indexCard(IndexKind.affinity, birth, synastryDone),
-            _indexCard(IndexKind.reunion, birth, synastryDone),
-          ),
-          const SizedBox(height: MjGrid.s3),
-          _pairGrid(
-            _indexCard(IndexKind.business, birth, synastryDone),
-            _indexCard(IndexKind.friend, birth, synastryDone),
-          ),
-          const SizedBox(height: MjGrid.s3),
-          _FeatureEntryCard(
-            title: '命定三人',
-            desc: '按大限给夫妻宫打分，挑出人生三个关键关系窗口期',
-            isAi: false,
-            onTap: () => _openSynthesis(birth, SynthKind.encounters),
-          ),
-        ],
       ),
       _sectionWrap(
         _CompJump.health,
@@ -551,7 +541,7 @@ class _ComprehensivePageState extends State<ComprehensivePage> {
               ),
               const SizedBox(height: MjGrid.s3),
               Text(
-                '综合页的每一项分析都严格绑定单个已排盘的人。首次使用只需填出生日期即可排盘，无需注册登录。排好后可按今日、运势、性格、事业、感情、健康、开运、对照八个板块查看。',
+                '综合页的每一项分析都严格绑定单个已排盘的人。首次使用只需填出生日期即可排盘，无需注册登录。排好后可在顶部切换单人综合或双人合盘：单人看今日、运势、性格、事业、健康、开运、对照；双人看合盘指数、关系对照与深度合盘。',
                 style: TextStyle(
                   fontFamily: MjFont.sans,
                   fontSize: 13,
@@ -565,7 +555,6 @@ class _ComprehensivePageState extends State<ComprehensivePage> {
                 '运势 · 年度走势',
                 '性格 · 五行与气质',
                 '事业 · 工作与财运',
-                '感情 · 关系快测',
                 '健康 · 作息提醒',
                 '开运 · 吉日与幸运提示',
                 '对照 · 多术数印证',
@@ -802,16 +791,531 @@ class _ComprehensivePageState extends State<ComprehensivePage> {
     );
   }
 
-  Widget _indexCard(IndexKind kind, BirthInfo birth, bool synastryDone) {
+  Widget _indexCard(IndexKind kind, BirthInfo birth) {
     return _FeatureEntryCard(
       title: kind.label,
       desc: kind.blurb,
-      badgeLabel: synastryDone ? '本地免费 · 查看' : '需先完成合盘',
-      enabled: synastryDone,
+      badgeLabel: '本地免费 · 查看',
       onTap: () => Navigator.of(context).push(
         MaterialPageRoute<void>(
           builder: (_) => IndexPage(kind: kind, birth: birth),
         ),
+      ),
+    );
+  }
+
+  Widget _buildModeSwitch() {
+    Widget item(_CompMode mode, String zh, String en, IconData icon) {
+      final active = _mode == mode;
+      return Expanded(
+        child: GestureDetector(
+          key: ValueKey(mode == _CompMode.single ? 'comp-mode-single' : 'comp-mode-couple'),
+          onTap: () => setState(() {
+            _mode = mode;
+            _expanded.clear();
+            _activeJump.value = _CompJump.today;
+            if (_listController.hasClients) _listController.jumpTo(0);
+          }),
+          child: AnimatedContainer(
+            duration: MjMotion.micro,
+            curve: MjMotion.softOut,
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(MjRadius.pill),
+              color: active
+                  ? MjColors.goldBright.withValues(alpha: 0.18)
+                  : Colors.transparent,
+              border: Border.all(
+                color: active
+                    ? MjColors.goldBright
+                    : MjColors.goldLine.withValues(alpha: 0.24),
+              ),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, size: 15, color: active ? MjColors.goldBright : MjColors.textMuted),
+                const SizedBox(width: 6),
+                Text(
+                  L10n.t(zh, en),
+                  style: TextStyle(
+                    fontFamily: MjFont.serif,
+                    fontSize: 13.5,
+                    fontWeight: active ? FontWeight.w600 : FontWeight.w400,
+                    color: active ? MjColors.goldBright : MjColors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+    return MjPaperCard(
+      key: const ValueKey('comp-mode-switch'),
+      padding: const EdgeInsets.all(6),
+      child: Row(
+        children: [
+          item(_CompMode.single, '单人模式', 'Single', Icons.person_outline_rounded),
+          const SizedBox(width: 8),
+          item(_CompMode.couple, '双人合盘', 'Couple', Icons.favorite_border_rounded),
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _buildCoupleSections({
+    required BirthInfo primary,
+    required List<BirthInfo> history,
+  }) {
+    final others = <int>[
+      for (var i = 0; i < history.length; i++)
+        if (i != _activeHistory.clamp(0, history.length - 1)) i,
+    ];
+    if (others.isEmpty) {
+      return [
+        _GroupHeading(title: '双人合盘'),
+        MjPaperCard(
+          key: const ValueKey('comp-couple-empty'),
+          padding: const EdgeInsets.all(MjGrid.s4),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '还需要另一张命盘',
+                style: TextStyle(
+                  fontFamily: MjFont.serif,
+                  fontSize: 16,
+                  color: MjColors.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                '双人合盘至少需要两张已排盘的命盘：先在「紫微合盘」录入伴侣、亲友或合作方的生辰，或再为另一位新排一张盘。',
+                style: TextStyle(
+                  fontFamily: MjFont.sans,
+                  fontSize: 12,
+                  height: 1.65,
+                  color: MjColors.textSecondary,
+                ),
+              ),
+              const SizedBox(height: MjGrid.s3),
+              MjPillButton(
+                label: '去紫微合盘录入另一位 →',
+                expand: true,
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => const HemingPage()),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ];
+    }
+    final partnerIdx = (_couplePartner != null && others.contains(_couplePartner))
+        ? _couplePartner!
+        : others.first;
+    final partner = history[partnerIdx];
+    final match = ComprehensiveExtrasEngine.buildQuickPairMatch(primary, partner);
+    final chartA = generateChart(
+      primary,
+      lunar: AppScope.read(context).lunar,
+      now: DateTime.now(),
+      options: ChartOptions(leapMonth: AppScope.read(context).leapPolicy),
+    );
+    final chartB = generateChart(
+      partner,
+      lunar: AppScope.read(context).lunar,
+      now: DateTime.now(),
+      options: ChartOptions(leapMonth: AppScope.read(context).leapPolicy),
+    );
+    final indicesA = {
+      for (final k in IndexKind.values) k: buildIndex(chart: chartA, kind: k),
+    };
+    final indicesB = {
+      for (final k in IndexKind.values) k: buildIndex(chart: chartB, kind: k),
+    };
+    final elA = ComprehensiveExtrasEngine.buildFiveElementsBalance(primary);
+    final elB = ComprehensiveExtrasEngine.buildFiveElementsBalance(partner);
+    final complement = (match.score - 72);
+    int pairScore(IndexKind k, {int bonus = 0}) {
+      final a = indicesA[k]!.score;
+      final b = indicesB[k]!.score;
+      return ((a + b) / 2 + bonus).round().clamp(5, 98);
+    }
+    final pairCards = <(String, int, String)>[
+      ('缘分合盘指数', pairScore(IndexKind.affinity, bonus: complement ~/ 3), '综合双方夫妻宫、福德宫与五行吸引度'),
+      ('默契指数', match.score.clamp(5, 98), match.elementNote),
+      ('互补指数', (60 + (elA.strongest == elB.weakest || elB.strongest == elA.weakest ? 28 : (elA.dayMasterElement == elB.dayMasterElement ? 14 : 10)) + (match.score >= 80 ? 6 : 2)).clamp(5, 98), '甲喜${elA.favorableElement} · 乙喜${elB.favorableElement}，看双方五行能否互相补位'),
+      ('稳定指数', pairScore(IndexKind.reunion, bonus: complement ~/ 4), '综合双方夫妻、命宫与福德，评估长期相处的稳定度'),
+    ];
+    return [
+      _buildCouplePairPicker(history, primary, partnerIdx, others),
+      const SizedBox(height: MjGrid.s3),
+      _GroupHeading(title: '双人合盘总览'),
+      MjPaperCard(
+        key: const ValueKey('comp-couple-hero'),
+        padding: const EdgeInsets.all(MjGrid.s4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Text(
+                  '${match.score}',
+                  style: TextStyle(
+                    fontFamily: MjFont.mono,
+                    fontSize: 40,
+                    height: 1,
+                    fontWeight: FontWeight.w700,
+                    color: MjColors.goldBright,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Padding(
+                  padding: const EdgeInsets.only(top: 18),
+                  child: Text(
+                    '/ 100 · ${match.level}',
+                    style: TextStyle(
+                      fontFamily: MjFont.sans,
+                      fontSize: 12,
+                      color: MjColors.textMuted,
+                    ),
+                  ),
+                ),
+                const Spacer(),
+                Icon(Icons.favorite_rounded, color: MjColors.goldBright, size: 20),
+              ],
+            ),
+            const SizedBox(height: MjGrid.s3),
+            Text(
+              match.harmonyPoint,
+              style: TextStyle(
+                fontFamily: MjFont.serif,
+                fontSize: 14,
+                height: 1.6,
+                color: MjColors.textPrimary,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              match.tip,
+              style: TextStyle(
+                fontFamily: MjFont.sans,
+                fontSize: 11.5,
+                height: 1.65,
+                color: MjColors.textSecondary,
+              ),
+            ),
+            const SizedBox(height: MjGrid.s3),
+            MjPillButton(
+              key: const ValueKey('comp-couple-open-heming'),
+              label: '进入紫微合盘 · 深度双人分析 →',
+              expand: true,
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const HemingPage()),
+              ),
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: MjGrid.s4),
+      _GroupHeading(title: '合盘指数'),
+      for (var i = 0; i < pairCards.length; i += 2) ...[
+        _pairGrid(
+          _coupleIndexTile(pairCards[i]),
+          i + 1 < pairCards.length
+              ? _coupleIndexTile(pairCards[i + 1])
+              : const SizedBox.shrink(),
+        ),
+        const SizedBox(height: MjGrid.s3),
+      ],
+      _GroupHeading(title: '双方六类关系指数对照'),
+      MjPaperCard(
+        key: const ValueKey('comp-couple-index-board'),
+        padding: const EdgeInsets.all(MjGrid.s4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(child: Text('指数', style: _miniHeader())),
+                SizedBox(width: 46, child: Text('甲方', textAlign: TextAlign.center, style: _miniHeader())),
+                SizedBox(width: 46, child: Text('乙方', textAlign: TextAlign.center, style: _miniHeader())),
+                const SizedBox(width: 46),
+              ],
+            ),
+            const SizedBox(height: 6),
+            for (final k in IndexKind.values) ...[
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            k.label,
+                            style: TextStyle(
+                              fontFamily: MjFont.serif,
+                              fontSize: 13,
+                              color: MjColors.textPrimary,
+                            ),
+                          ),
+                          Text(
+                            k.blurb,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontFamily: MjFont.sans,
+                              fontSize: 10,
+                              height: 1.4,
+                              color: MjColors.textMuted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    _indexScoreChip(indicesA[k]!.score, () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(builder: (_) => IndexPage(kind: k, birth: primary)),
+                    )),
+                    _indexScoreChip(indicesB[k]!.score, () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(builder: (_) => IndexPage(kind: k, birth: partner)),
+                    )),
+                    SizedBox(
+                      width: 46,
+                      child: Text(
+                        '${((indicesA[k]!.score + indicesB[k]!.score) / 2).round()}',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontFamily: MjFont.mono,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: MjColors.goldBright,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Divider(color: MjColors.goldLine.withValues(alpha: 0.12), height: 1),
+            ],
+            const SizedBox(height: 6),
+            Text(
+              '甲方 / 乙方为各自命盘的关系指数，最右列为双方平均参考分；点击分数可查看指数详情。',
+              style: TextStyle(
+                fontFamily: MjFont.sans,
+                fontSize: 10.5,
+                height: 1.55,
+                color: MjColors.textMuted,
+              ),
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: MjGrid.s4),
+      _GroupHeading(title: '深度合盘与延伸'),
+      _FeatureEntryCard(
+        title: '紫微合盘 · 深度双人关系',
+        desc: '把两张命盘叠在一起，看夫妻宫、福德宫与四化如何互相触发（可继续 AI 解读）',
+        badgeLabel: '本地免费 · 可选 AI',
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => const HemingPage()),
+        ),
+      ),
+      const SizedBox(height: MjGrid.s3),
+      _pairGrid(
+        _FeatureEntryCard(
+          title: '命定三人',
+          desc: '按大限给夫妻宫打分，挑出人生三个关键关系窗口期',
+          badgeLabel: '本地免费 · 查看',
+          onTap: () => _openSynthesis(primary, SynthKind.encounters),
+        ),
+        _FeatureEntryCard(
+          title: '命理体检',
+          desc: '健康、关系、事业、财务四维打分与弱宫提醒',
+          badgeLabel: '本地免费 · 查看',
+          onTap: () => _openSynthesis(primary, SynthKind.checkup),
+        ),
+      ),
+      const SizedBox(height: MjGrid.s4),
+      _buildDisclaimer(),
+    ];
+  }
+
+  TextStyle _miniHeader() => TextStyle(
+        fontFamily: MjFont.mono,
+        fontSize: 9,
+        letterSpacing: 1.2,
+        color: MjColors.textMuted,
+      );
+
+  Widget _indexScoreChip(int score, VoidCallback onTap) {
+    return SizedBox(
+      width: 46,
+      child: Center(
+        child: GestureDetector(
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(MjRadius.pill),
+              color: MjColors.goldBright.withValues(alpha: 0.12),
+              border: Border.all(color: MjColors.goldLine.withValues(alpha: 0.25)),
+            ),
+            child: Text(
+              '$score',
+              style: TextStyle(
+                fontFamily: MjFont.mono,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: MjColors.goldBright,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _coupleIndexTile((String, int, String) data) {
+    final (label, score, desc) = data;
+    return MjPaperCard(
+      padding: const EdgeInsets.all(MjGrid.s4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                '$score',
+                style: TextStyle(
+                  fontFamily: MjFont.mono,
+                  fontSize: 26,
+                  height: 1,
+                  fontWeight: FontWeight.w700,
+                  color: MjColors.goldBright,
+                ),
+              ),
+              const SizedBox(width: 4),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 2),
+                child: Text(
+                  '/100',
+                  style: TextStyle(
+                    fontFamily: MjFont.mono,
+                    fontSize: 10,
+                    color: MjColors.textMuted,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            label,
+            style: TextStyle(
+              fontFamily: MjFont.serif,
+              fontSize: 13.5,
+              color: MjColors.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            desc,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontFamily: MjFont.sans,
+              fontSize: 10.5,
+              height: 1.5,
+              color: MjColors.textMuted,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCouplePairPicker(
+    List<BirthInfo> history,
+    BirthInfo primary,
+    int partnerIdx,
+    List<int> others,
+  ) {
+    return MjPaperCard(
+      key: const ValueKey('comp-couple-pickers'),
+      padding: const EdgeInsets.all(MjGrid.s4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.favorite_border_rounded, size: 16, color: MjColors.goldBright),
+              const SizedBox(width: 6),
+              Text(
+                '选择合盘双方',
+                style: TextStyle(
+                  fontFamily: MjFont.serif,
+                  fontSize: 14.5,
+                  color: MjColors.textPrimary,
+                ),
+              ),
+              const Spacer(),
+              TextButton(
+                onPressed: _openChartForNew,
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                child: Text(
+                  '+ 新排盘',
+                  style: TextStyle(
+                    fontFamily: MjFont.sans,
+                    fontSize: 12,
+                    color: MjColors.goldBright,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text('甲方', style: TextStyle(fontFamily: MjFont.sans, fontSize: 11, color: MjColors.textMuted)),
+          const SizedBox(height: 4),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (var i = 0; i < history.length && i < 8; i++)
+                MjInkCapsule(
+                  label: _historyLabel(history[i]),
+                  active: _activeHistory.clamp(0, history.length - 1) == i,
+                  onTap: () => setState(() {
+                    _activeHistory = i;
+                    if (_couplePartner == i) _couplePartner = null;
+                  }),
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text('乙方', style: TextStyle(fontFamily: MjFont.sans, fontSize: 11, color: MjColors.textMuted)),
+          const SizedBox(height: 4),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final i in others.take(8))
+                MjInkCapsule(
+                  label: _historyLabel(history[i]),
+                  active: partnerIdx == i,
+                  onTap: () => setState(() => _couplePartner = i),
+                ),
+            ],
+          ),
+        ],
       ),
     );
   }

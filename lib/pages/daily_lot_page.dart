@@ -1,7 +1,7 @@
 /// 每日灵签 · 墨荆一签。
 library;
 
-import 'package:flutter/material.dart';
+import '../ui_kit.dart';
 import 'package:flutter/services.dart';
 
 import '../data/daily_lots.dart';

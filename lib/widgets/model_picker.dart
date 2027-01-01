@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import '../ui_kit.dart';
 
 import '../core/smart_model_select.dart';
 import '../data/model_tiers.dart';
@@ -531,7 +531,7 @@ class _ModelSheetState extends State<_ModelSheet> {
             ),
             const SizedBox(height: MjGrid.s2),
             Text(
-              '纯按模型基础能力、群组权重、当前场景与积分策略评分排序；真实请求遇忙自动顺延下一位。',
+              '系统会根据你的问题与可用模型自动选择合适的一位；遇到繁忙会自动切换，不需要手动挑选。',
               style: TextStyle(
                 fontFamily: MjFont.sans,
                 fontSize: 11,

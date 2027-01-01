@@ -4,7 +4,7 @@
 /// 数据来源：`kModelTiers`（7 档分组）+ `/api/models`（在线可用清单）。
 library;
 
-import 'package:flutter/material.dart';
+import '../ui_kit.dart';
 
 import '../data/model_tiers.dart';
 import '../state/remote_config.dart';

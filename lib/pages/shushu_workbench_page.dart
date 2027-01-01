@@ -10,7 +10,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import '../ui_kit.dart';
+import '../state/haptics.dart';
 import 'package:flutter/services.dart';
 import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
@@ -1093,11 +1094,11 @@ class _ShushuWorkbenchPageState extends State<ShushuWorkbenchPage> {
           ],
         ),
         ShushuSection(
-          title: '命中依据',
+          title: '可参考的年份',
           rows: [
-            for (final h in top.hits) ShushuRow('${h.year}', h.detail),
+            for (final h in top.hits) ShushuRow('${h.year}', '与所填大事较为贴合'),
           ],
-          note: top.hits.isEmpty ? '这一时辰没有事件命中，通常可以排除。' : null,
+          note: top.hits.isEmpty ? '这一时辰没有明显对应的年份，通常可以排除。' : null,
         ),
         if (top.missed.isNotEmpty)
           ShushuSection(
@@ -2052,7 +2053,7 @@ class _ShushuWorkbenchPageState extends State<ShushuWorkbenchPage> {
     if (state != null) {
       state.triggerHaptic();
     } else {
-      HapticFeedback.lightImpact();
+      MjHaptics.light();
     }
   }
 
@@ -2288,9 +2289,7 @@ class _ShushuWorkbenchPageState extends State<ShushuWorkbenchPage> {
         ),
         MediaQuery(
           data: MediaQuery.of(context).copyWith(
-            textScaler: TextScaler.linear(
-              MediaQuery.textScalerOf(context).scale(1) * scale,
-            ),
+            textScaler: MediaQuery.textScalerOf(context),
           ),
           child: DecoratedBox(
             decoration: BoxDecoration(

@@ -66,6 +66,57 @@ export const MEMBERSHIP_PLANS: MembershipPlanDef[] = [
   },
 ];
 
+export type MembershipPeriodId = 'month' | 'quarter' | 'year';
+
+export const MEMBERSHIP_PERIODS: Array<{ id: MembershipPeriodId; name: string; months: number; days: number; discount: number; discountLabel: string }> = [
+  { id: 'month', name: '月卡', months: 1, days: 30, discount: 1, discountLabel: '' },
+  { id: 'quarter', name: '季卡', months: 3, days: 90, discount: 0.3, discountLabel: '3 折' },
+  { id: 'year', name: '年卡', months: 12, days: 365, discount: 0.6, discountLabel: '6 折' },
+];
+
+export function normalizeMembershipPeriod(raw: unknown): MembershipPeriodId {
+  return raw === 'quarter' || raw === 'year' ? raw : 'month';
+}
+
+function money2(n: number): string {
+  return (Math.round(n * 100) / 100).toFixed(2);
+}
+
+function buildPeriodQuote(def: MembershipPlanDef, periodId: MembershipPeriodId, firstMonthEligible: boolean) {
+  const period = MEMBERSHIP_PERIODS.find((p) => p.id === periodId) || MEMBERSHIP_PERIODS[0];
+  const monthly = Number(def.renewPrice) || 0;
+  const original = monthly * period.months;
+  if (period.id === 'month') {
+    const first = firstMonthEligible;
+    const price = first ? def.firstPrice : def.renewPrice;
+    return {
+      id: period.id,
+      name: period.name,
+      months: 1,
+      days: 30,
+      price,
+      originalPrice: def.renewPrice,
+      discountLabel: '',
+      firstMonthEligible: first,
+      firstTag: def.firstTag,
+      priceLabel: first ? `${def.firstTag}，之后 ${def.renewPrice} 元/月` : `${def.renewPrice} 元/月`,
+    };
+  }
+  const price = money2(original * period.discount);
+  return {
+    id: period.id,
+    name: period.name,
+    months: period.months,
+    days: period.days,
+    price,
+    originalPrice: money2(original),
+    discountLabel: period.discountLabel,
+    firstMonthEligible: false,
+    firstTag: '',
+    priceLabel: `${period.discountLabel} · 原价 ¥${money2(original)}`,
+  };
+}
+
 function parseEnvFile(file: string): Record<string, string> {
   const out: Record<string, string> = {};
   try {
@@ -215,7 +266,9 @@ export async function getPlansForUser(userId: number | null) {
     const isSameActive = membership.active && membership.level === def.level;
     const firstMonthEligible = paidCount === 0 && !isSameActive;
     const higherActive = membership.active && membership.level > def.level;
-    const price = firstMonthEligible ? def.firstPrice : def.renewPrice;
+    const periods = MEMBERSHIP_PERIODS.map((p) => buildPeriodQuote(def, p.id, firstMonthEligible));
+    const monthQuote = periods[0];
+    const price = monthQuote.price;
     const purchasable = !higherActive;
     plans.push({
       level: def.level,
@@ -236,7 +289,8 @@ export async function getPlansForUser(userId: number | null) {
       purchasable,
       disabledReason: higherActive ? '当前二级会员有效期内无需购买一级会员' : '',
       benefits: def.benefits,
-      priceLabel: firstMonthEligible ? `${def.firstTag}，之后 ${def.renewPrice} 元/月` : `${def.renewPrice} 元/月`,
+      priceLabel: monthQuote.priceLabel,
+      periods,
     });
   }
   return {
@@ -251,10 +305,27 @@ export async function getPlansForUser(userId: number | null) {
   };
 }
 
-export async function getPlanOrderQuote(userId: number, level: number) {
+export async function getPlanOrderQuote(userId: number, level: number, periodRaw: unknown = 'month') {
+  const periodId = normalizeMembershipPeriod(periodRaw);
   const data = await getPlansForUser(userId);
   const plan = data.plans.find((p) => p.level === level);
-  return plan || null;
+  if (!plan) return null;
+  const periods = (plan as { periods?: Array<Record<string, unknown>> }).periods || [];
+  const selected = periods.find((p) => p.id === periodId) || periods[0];
+  if (!selected) return null;
+  return {
+    ...plan,
+    period: String(selected.id || 'month'),
+    periodName: String(selected.name || '月卡'),
+    months: Number(selected.months || 1),
+    days: Number(selected.days || plan.days || 30),
+    price: String(selected.price || plan.price),
+    originalPrice: String(selected.originalPrice || plan.renewPrice),
+    discountLabel: String(selected.discountLabel || ''),
+    firstMonthEligible: selected.firstMonthEligible === true,
+    firstTag: String(selected.firstTag || ''),
+    priceLabel: String(selected.priceLabel || plan.priceLabel || ''),
+  };
 }
 
 export async function selectVip1Groups(userId: number, rawGroups: unknown) {

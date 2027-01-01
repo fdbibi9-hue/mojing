@@ -6,7 +6,7 @@
 /// - 零蓝色，遵循墨金暖色与同心圆角（16px）规范。
 library;
 
-import 'package:flutter/material.dart';
+import '../ui_kit.dart';
 
 import '../design/tokens.dart';
 import '../state/app_state.dart';

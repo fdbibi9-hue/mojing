@@ -4,7 +4,7 @@
 /// 任何页面与组件只能引用这里，禁止散落硬编码色值，严格零蓝色。
 library;
 
-import 'package:flutter/material.dart';
+import '../ui_kit.dart';
 
 // ===========================================================================
 // 一、色彩：墨韵暗色（默认） / 宣纸浅色（双主题，严格零蓝色）
@@ -92,11 +92,18 @@ class MjPalette {
 /// 全站严格零蓝色，仅使用墨黑 / 宣纸暖白 / 暖灰 / 鎏金 / 玉翠 / 朱砂等东方雅致色系。
 abstract final class MjColors {
   static MjThemeStyle _style = MjThemeStyle.ink;
+  static bool _eyeCare = false;
 
   /// 当前风格
   static MjThemeStyle get style => _style;
-  static bool get isLight => _style == MjThemeStyle.light;
-  static void apply(MjThemeStyle style) => _style = style;
+  static bool get isLight => _style == MjThemeStyle.light || _eyeCare;
+  static bool get isEyeCare => _eyeCare;
+
+  /// 应用主题色板；eyeCare=true 时全站切换到护眼暖纸色板。
+  static void apply(MjThemeStyle style, {bool eyeCare = false}) {
+    _style = style;
+    _eyeCare = eyeCare;
+  }
 
   /// 墨韵暗色（默认）：温润黑曜墨底 + 鎏金发丝线 + 象牙暖白主字。
   static const MjPalette _ink = MjPalette(
@@ -156,7 +163,38 @@ abstract final class MjColors {
     liquidTint: Color(0xFFF8F4EC),
   );
 
-  static MjPalette get _p => _style == MjThemeStyle.light ? _light : _ink;
+  /// 护眼暖纸：全站所有界面统一使用暖纸底、墨色正文与柔和暖金。
+  static const MjPalette _eyeCarePalette = MjPalette(
+    inkDeepest: Color(0xFFE2D2AE),
+    inkBase: Color(0xFFF3E7C9),
+    inkCard: Color(0xF7F8EFD9),
+    inkRaised: Color(0xFFFCF6E7),
+    goldLine: Color(0xFFBFA36E),
+    goldBright: Color(0xFF6B4A1D),
+    textPrimary: Color(0xFF342616),
+    textSecondary: Color(0xFF5A4730),
+    textMuted: Color(0xFF7D684C),
+    textOnGold: Color(0xFFFFF9EC),
+    jade: Color(0xFF4F7A63),
+    amber: Color(0xFF8F5F23),
+    error: Color(0xFFA63C2C),
+    glassFace: Color(0xE8F8EFD9),
+    glassHighlight: Color(0x2E9C8A70),
+    shadowWarm: Color(0x1F2A2014),
+    glowGold: Color(0x148E6A38),
+    glowUmber: Color(0x109E8B70),
+    glowInk: Color(0x0C3A3228),
+    liquidGold: Color(0xFF6B4A1D),
+    liquidPearl: Color(0xFFFFFDF6),
+    liquidCopper: Color(0xFF9C7B58),
+    liquidJade: Color(0xFF586E64),
+    liquidRose: Color(0xFFB28F88),
+    liquidTint: Color(0xFFF8F1DF),
+  );
+
+  static MjPalette get _p => _eyeCare
+      ? _eyeCarePalette
+      : (_style == MjThemeStyle.light ? _light : _ink);
 
   static Color get inkDeepest => _p.inkDeepest;
   static Color get inkBase => _p.inkBase;
@@ -211,12 +249,15 @@ abstract final class MjColors {
       : const Color(0xEB1A140F);
 
   /// 沉浸光场三段底色（上 / 中 / 下）。
-  static Color get backdropTop =>
-      isLight ? const Color(0xFFF8F5EE) : const Color(0xFF0E0A07);
-  static Color get backdropMid =>
-      isLight ? const Color(0xFFF4EFE4) : const Color(0xFF130E0A);
-  static Color get backdropBottom =>
-      isLight ? const Color(0xFFECE5D8) : const Color(0xFF090604);
+  static Color get backdropTop => _eyeCare
+      ? const Color(0xFFF6EBD0)
+      : (isLight ? const Color(0xFFF8F5EE) : const Color(0xFF0E0A07));
+  static Color get backdropMid => _eyeCare
+      ? const Color(0xFFF0E2C2)
+      : (isLight ? const Color(0xFFF4EFE4) : const Color(0xFF130E0A));
+  static Color get backdropBottom => _eyeCare
+      ? const Color(0xFFE8D7B2)
+      : (isLight ? const Color(0xFFECE5D8) : const Color(0xFF090604));
 
   /// 卡片柔和阴影色。
   static Color get cardShadow => isLight
@@ -269,8 +310,8 @@ abstract final class MjColors {
       isLight ? const Color(0xFF342616) : const Color(0xFFF2E2BC);
 
   /// 对话框 / 确认框纸面。
-  static Color get dialogFace =>
-      isLight ? _light.inkRaised : const Color(0xFF1D1610);
+  static Color get dialogFace //
+      => isLight ? _light.inkRaised : const Color(0xFF1D1610);
 
   /// 纸面纯白/象牙高光。
   static Color get paperWhite =>
@@ -417,9 +458,9 @@ abstract final class MjPerf {
 // ===========================================================================
 
 abstract final class MjTheme {
-  static ThemeData build([MjThemeStyle style = MjThemeStyle.ink]) {
-    MjColors.apply(style);
-    final light = style == MjThemeStyle.light;
+  static ThemeData build([MjThemeStyle style = MjThemeStyle.ink, bool eyeCare = false]) {
+    MjColors.apply(style, eyeCare: eyeCare);
+    final light = eyeCare || style == MjThemeStyle.light;
     final scheme = ColorScheme(
       brightness: light ? Brightness.light : Brightness.dark,
       primary: MjColors.goldBright,

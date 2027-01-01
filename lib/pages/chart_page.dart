@@ -4,7 +4,7 @@
 /// 因为用户来这里第一眼要看的是盘，不是解读按钮。
 library;
 
-import 'package:flutter/material.dart';
+import '../ui_kit.dart';
 
 import '../data/schools.dart';
 import '../data/local_templates.dart';

@@ -9,7 +9,7 @@ import {
   mpayCreate,
   payConfigured,
 } from '@/lib/purchase/mpay';
-import { getPlanOrderQuote, membershipErrorResponse } from '@/lib/membership/server';
+import { getPlanOrderQuote, membershipErrorResponse, normalizeMembershipPeriod } from '@/lib/membership/server';
 
 function clientIp(req: Request): string {
   const xff = req.headers.get('x-forwarded-for') || '';
@@ -23,22 +23,24 @@ export async function POST(req: Request): Promise<Response> {
   if (!payConfigured()) {
     return Response.json({ error: 'pay_unavailable', message: '支付通道暂未开通，请稍后再试或联系客服。' }, { status: 503 });
   }
-  let body: { level?: number; payType?: string } = {};
+  let body: { level?: number; payType?: string; period?: string } = {};
   try { body = await req.json(); } catch { /* ignore */ }
   const level = Number(body?.level) === 2 ? 2 : Number(body?.level) === 1 ? 1 : 0;
   if (!level) return Response.json({ error: 'bad_level', message: '请选择要开通的会员等级。' }, { status: 400 });
   const payType = body.payType === 'wxpay' ? 'wxpay' : 'alipay';
+  const period = normalizeMembershipPeriod(body?.period);
 
   try {
-    const quote = await getPlanOrderQuote(user.id, level);
+    const quote = await getPlanOrderQuote(user.id, level, period);
     if (!quote) return Response.json({ error: 'bad_level', message: '会员套餐不存在。' }, { status: 400 });
     if (!quote.purchasable) {
       return Response.json({ error: 'higher_membership_active', message: quote.disabledReason || '当前会员等级更高，无需购买该套餐。' }, { status: 409 });
     }
     const rand = crypto.randomBytes(3).toString('hex').toUpperCase();
     const outTradeNo = `MJVIP${Date.now()}${rand}`;
-    const packageId = level === 2 ? 'VIP2' : 'VIP1';
-    const title = `${quote.name}·${quote.days}天`;
+    const periodTag = quote.period === 'year' ? 'Y' : quote.period === 'quarter' ? 'Q' : 'M';
+    const packageId = `${level === 2 ? 'VIP2' : 'VIP1'}-${periodTag}`;
+    const title = `${quote.name}·${quote.periodName}·${quote.days}天`;
     try {
       await createPendingOrder({
         outTradeNo,
@@ -79,8 +81,12 @@ export async function POST(req: Request): Promise<Response> {
         payType,
         status: 'pending',
         membershipLevel: level,
+        period: quote.period,
+        periodName: quote.periodName,
+        months: quote.months,
         days: quote.days,
         promo: quote.firstMonthEligible,
+        originalPrice: quote.originalPrice,
         firstMonthEligible: quote.firstMonthEligible,
         renewPrice: quote.renewPrice,
       },

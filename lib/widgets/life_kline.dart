@@ -9,7 +9,8 @@ library;
 
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import '../ui_kit.dart';
+import '../state/haptics.dart';
 import 'package:flutter/services.dart';
 
 import '../design/tokens.dart';
@@ -165,7 +166,7 @@ void _klineHaptic(BuildContext context) {
   if (state != null) {
     state.triggerHaptic();
   } else {
-    HapticFeedback.lightImpact();
+    MjHaptics.light();
   }
 }
 

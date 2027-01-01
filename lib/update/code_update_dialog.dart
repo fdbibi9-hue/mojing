@@ -7,7 +7,7 @@ library;
 
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import '../ui_kit.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../design/tokens.dart';

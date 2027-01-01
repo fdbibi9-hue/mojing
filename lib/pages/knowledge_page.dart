@@ -6,7 +6,7 @@
 /// - 卡片：只保留标题、一句话中文用途与精简元信息，去掉冗余装饰、英文标签与信息堆砌。
 library;
 
-import 'package:flutter/material.dart';
+import '../ui_kit.dart';
 
 import '../data/catalog.dart';
 import '../data/classics.dart';

@@ -1,7 +1,7 @@
 /// 「带我看懂这张盘」分步导读：轻量底部弹层，可随时退出。
 library;
 
-import 'package:flutter/material.dart';
+import '../ui_kit.dart';
 
 import '../design/tokens.dart';
 import 'surface.dart';

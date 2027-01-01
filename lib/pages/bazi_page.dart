@@ -4,7 +4,7 @@
 /// 所以四柱可以做得很大——一屏之内看完最好。
 library;
 
-import 'package:flutter/material.dart';
+import '../ui_kit.dart';
 import 'package:flutter/services.dart';
 
 import '../design/tokens.dart';
@@ -420,7 +420,7 @@ class _BaziPageState extends State<BaziPage> {
                 lines: [
                   '八字以节气立年月（与紫微的农历口径分开）。'
                   '${c.startAgeEstimated ? '起运岁为估算值（3 岁折中），未取精确交节时刻。' : '起运岁按交节时刻计算。'}'
-                  '五行权重：本气 1.0、中气 0.5、余气 0.3。'
+                  '五行按四柱干支汇总，作为阅读参考。'
                   '强弱只做粗略参考，不给唯一标准答案——各流派看法不同，请结合自身情况理解。',
                 ],
               ),

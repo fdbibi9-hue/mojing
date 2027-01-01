@@ -3,7 +3,7 @@
 /// 各门仍保留独立页面类与路由，卷首视觉与原先逐文件复制的版本一致。
 library;
 
-import 'package:flutter/material.dart';
+import '../../ui_kit.dart';
 
 import '../../data/method_style.dart';
 import '../../design/tokens.dart';

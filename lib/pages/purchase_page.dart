@@ -13,7 +13,7 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:flutter/material.dart';
+import '../ui_kit.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../design/tokens.dart';

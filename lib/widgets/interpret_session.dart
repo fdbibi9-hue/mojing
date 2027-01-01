@@ -4,7 +4,7 @@
 /// 切换档位只更新选择，必须由用户点击「开始解读」才发起请求。
 library;
 
-import 'package:flutter/material.dart';
+import '../ui_kit.dart';
 
 import '../core/smart_model_select.dart';
 import '../design/tokens.dart';

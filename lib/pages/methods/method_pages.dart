@@ -4,7 +4,7 @@
 /// 不再共用一套带风格参数的通用工作台外壳。
 library;
 
-import 'package:flutter/material.dart';
+import '../../ui_kit.dart';
 
 import '../../engine/types.dart';
 import '../shushu_workbench_page.dart';

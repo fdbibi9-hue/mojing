@@ -333,8 +333,7 @@ ShushuResult heMing({
             accent: true,
           ),
         ],
-        note: '算法：一方某五行偏弱（<1.0）时，累加另一方该五行的权重。'
-            '数值是相对量，不是吉凶分数。',
+        note: '按双方五行搭配给出参考，数值是相对量，不是吉凶分数。',
       ),
       ShushuSection(
         title: '支的关系',

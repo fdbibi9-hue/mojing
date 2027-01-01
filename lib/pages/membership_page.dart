@@ -10,7 +10,7 @@ library;
 
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import '../ui_kit.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../design/tokens.dart';
@@ -72,6 +72,24 @@ class _MemberSummary {
   }
 }
 
+class _MemberPeriod {
+  _MemberPeriod.fromJson(Map<String, dynamic> m)
+      : id = '${m['id'] ?? 'month'}',
+        name = '${m['name'] ?? '月卡'}',
+        months = _MemberSummary._int(m['months']),
+        days = _MemberSummary._int(m['days']),
+        price = '${m['price'] ?? ''}',
+        originalPrice = '${m['originalPrice'] ?? ''}',
+        discountLabel = '${m['discountLabel'] ?? ''}',
+        firstMonthEligible = m['firstMonthEligible'] == true,
+        firstTag = '${m['firstTag'] ?? ''}',
+        priceLabel = '${m['priceLabel'] ?? ''}';
+
+  final String id, name, price, originalPrice, discountLabel, firstTag, priceLabel;
+  final int months, days;
+  final bool firstMonthEligible;
+}
+
 class _MemberPlan {
   _MemberPlan.fromJson(Map<String, dynamic> m)
       : level = _MemberSummary._int(m['level']),
@@ -89,6 +107,10 @@ class _MemberPlan {
         disabledReason = '${m['disabledReason'] ?? ''}',
         benefits = ((m['benefits'] as List?) ?? const [])
             .map((e) => '$e')
+            .toList(growable: false),
+        periods = ((m['periods'] as List?) ?? const [])
+            .whereType<Map>()
+            .map((e) => _MemberPeriod.fromJson(e.cast<String, dynamic>()))
             .toList(growable: false);
 
   final int level;
@@ -97,6 +119,23 @@ class _MemberPlan {
   final bool firstMonthEligible, isCurrent, purchasable;
   final String disabledReason;
   final List<String> benefits;
+  final List<_MemberPeriod> periods;
+
+  List<_MemberPeriod> get safePeriods => periods.isNotEmpty
+      ? periods
+      : [
+          _MemberPeriod.fromJson({
+            'id': 'month',
+            'name': '月卡',
+            'months': 1,
+            'days': days > 0 ? days : 30,
+            'price': price,
+            'originalPrice': renewPrice,
+            'discountLabel': '',
+            'firstMonthEligible': firstMonthEligible,
+            'firstTag': firstTag,
+          }),
+        ];
 }
 
 class _MemberGroup {
@@ -138,6 +177,7 @@ class _MembershipPageState extends State<MembershipPage>
   List<_MemberPlan> _plans = const [];
   List<_MemberGroup> _groups = const [];
   int _selectedLevel = 1;
+  String _selectedPeriod = 'month';
   String _payType = 'alipay';
   bool _submitting = false;
   bool _paid = false;
@@ -223,6 +263,25 @@ class _MembershipPageState extends State<MembershipPage>
     return _plans.isEmpty ? null : _plans.first;
   }
 
+  _MemberPeriod _periodOf(_MemberPlan p) {
+    final ps = p.safePeriods;
+    for (final x in ps) {
+      if (x.id == _selectedPeriod) return x;
+    }
+    return ps.first;
+  }
+
+  String _periodLabel(String id) {
+    switch (id) {
+      case 'quarter':
+        return L10n.t('季卡 · 3 个月', 'Quarter · 3 months');
+      case 'year':
+        return L10n.t('年卡 · 12 个月', 'Year · 12 months');
+      default:
+        return L10n.t('月卡 · 1 个月', 'Monthly · 1 month');
+    }
+  }
+
   String _humanize(Object e) {
     if (e is MjApiException) {
       try {
@@ -256,6 +315,7 @@ class _MembershipPageState extends State<MembershipPage>
     }
     final plan = _plan;
     if (plan == null || _submitting || !plan.purchasable) return;
+    final period = _periodOf(plan);
     final payName = _payType == 'wxpay'
         ? L10n.t('微信支付', 'WeChat Pay')
         : L10n.t('支付宝', 'Alipay');
@@ -273,9 +333,9 @@ class _MembershipPageState extends State<MembershipPage>
         ),
         content: Text(
           L10n.t(
-            '即将开通「${plan.name}」，支付金额 ¥${plan.price}，支付方式：$payName。\n\n'
+            '即将开通「${plan.name} · ${period.name}」，有效期 ${period.days} 天，支付金额 ¥${period.price}，支付方式：$payName。\n\n'
                 '支付成功后会员权益自动生效；到期后自动收回，不会自动续费。',
-            'Activate ${plan.name} for ¥${plan.price} via $payName?\n\n'
+            'Activate ${plan.name} · ${period.name} for ¥${period.price} (${period.days} days) via $payName?\n\n'
                 'Benefits start automatically after payment and expire at the end of the period.',
           ),
           style: TextStyle(
@@ -315,7 +375,11 @@ class _MembershipPageState extends State<MembershipPage>
       final res = await MjHttp.instance.postJson(
         '/api/membership/order',
         token: state.token,
-        body: {'level': plan.level, 'payType': _payType},
+        body: {
+          'level': plan.level,
+          'period': period.id,
+          'payType': _payType,
+        },
       );
       final map = res is Map ? res.cast<String, dynamic>() : <String, dynamic>{};
       final order = _MemberOrder.fromJson(map);
@@ -495,6 +559,7 @@ class _MembershipPageState extends State<MembershipPage>
               ),
             ),
             const SizedBox(height: MjGrid.s3),
+            _buildPeriodPicker(),
             for (final p in _plans) ...[
               _buildPlanCard(p),
               const SizedBox(height: MjGrid.s3),
@@ -531,8 +596,8 @@ class _MembershipPageState extends State<MembershipPage>
             const SizedBox(height: MjGrid.s3),
             Text(
               L10n.t(
-                '说明：会员到期后权益自动收回，不会自动续费。一级会员首次开通后，续费按原价 59 元/月；'
-                    '二级会员首次开通后，续费按原价 128 元/月。每日免费解读额度当日有效，不累计到次日。',
+                '说明：会员到期后权益自动收回，不会自动续费。一级会员原价 59 元/月，二级会员原价 128 元/月；'
+                    '季卡按原价 3 折，年卡按原价 6 折，首月特惠仅适用于月卡。每日免费解读额度当日有效，不累计到次日。',
                 'Membership expires automatically and does not renew by itself. '
                     'Renewals are billed at the regular monthly price. Daily free reads reset each day.',
               ),
@@ -633,11 +698,89 @@ class _MembershipPageState extends State<MembershipPage>
     );
   }
 
+  Widget _buildPeriodPicker() {
+    const ids = ['month', 'quarter', 'year'];
+    return Padding(
+      padding: const EdgeInsets.only(bottom: MjGrid.s3),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            L10n.t('选择会员时长', 'Choose a billing period'),
+            style: TextStyle(
+              fontFamily: MjFont.serif,
+              fontSize: 15,
+              color: MjColors.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              for (var i = 0; i < ids.length; i++) ...[
+                if (i > 0) const SizedBox(width: 8),
+                Expanded(
+                  child: GestureDetector(
+                    key: ValueKey('membership-period-${ids[i]}'),
+                    onTap: () => setState(() => _selectedPeriod = ids[i]),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 4),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(MjRadius.pill),
+                        color: _selectedPeriod == ids[i]
+                            ? MjColors.goldBright.withValues(alpha: 0.16)
+                            : MjColors.surfaceSubtle,
+                        border: Border.all(
+                          color: _selectedPeriod == ids[i]
+                              ? MjColors.goldBright
+                              : MjColors.goldLine.withValues(alpha: 0.28),
+                        ),
+                      ),
+                      child: Text(
+                        ids[i] == 'month'
+                            ? L10n.t('月卡', '1 Month')
+                            : ids[i] == 'quarter'
+                                ? L10n.t('季卡 3 折', '3 Months · 30%')
+                                : L10n.t('年卡 6 折', '1 Year · 60%'),
+                        style: TextStyle(
+                          fontFamily: MjFont.sans,
+                          fontSize: 12,
+                          fontWeight: _selectedPeriod == ids[i] ? FontWeight.w600 : FontWeight.w400,
+                          color: _selectedPeriod == ids[i]
+                              ? MjColors.goldBright
+                              : MjColors.textSecondary,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            L10n.t(
+              '提示：季卡按原价 3 折，年卡按原价 6 折；首月特惠仅适用于月卡。',
+              'Quarter is 30% of the monthly rate; yearly is 60%. First-month promo applies to monthly only.',
+            ),
+            style: TextStyle(
+              fontFamily: MjFont.sans,
+              fontSize: 10.5,
+              color: MjColors.textMuted,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildPlanCard(_MemberPlan p) {
     final selected = _selectedLevel == p.level;
-    final price = _fmtPrice(p.price);
+    final period = _periodOf(p);
+    final price = _fmtPrice(period.price);
     final renew = _fmtPrice(p.renewPrice);
     final first = _fmtPrice(p.firstPrice);
+    final original = _fmtPrice(period.originalPrice);
     return MjInkPaper(
       radius: MjRadius.outer,
       padding: const EdgeInsets.all(MjGrid.s4),
@@ -717,7 +860,7 @@ class _MembershipPageState extends State<MembershipPage>
               Padding(
                 padding: const EdgeInsets.only(bottom: 3),
                 child: Text(
-                  L10n.t('/ ${p.days} 天', '/ ${p.days} days'),
+                  L10n.t('/ ${period.days} 天', '/ ${period.days} days'),
                   style: TextStyle(
                     fontFamily: MjFont.sans,
                     fontSize: 11,
@@ -726,9 +869,18 @@ class _MembershipPageState extends State<MembershipPage>
                 ),
               ),
               const Spacer(),
-              if (p.firstMonthEligible)
+              if (period.id != 'month' && period.discountLabel.isNotEmpty)
                 Text(
-                  L10n.t('${p.firstTag} · 原价 ¥$renew', '${p.firstTag} · Reg. ¥$renew'),
+                  L10n.t('${period.discountLabel} · 原价 ¥$original', '${period.discountLabel} · Reg. ¥$original'),
+                  style: TextStyle(
+                    fontFamily: MjFont.sans,
+                    fontSize: 10.5,
+                    color: MjColors.goldBright,
+                  ),
+                )
+              else if (period.firstMonthEligible)
+                Text(
+                  L10n.t('${period.firstTag} · 原价 ¥$renew', '${period.firstTag} · Reg. ¥$renew'),
                   style: TextStyle(
                     fontFamily: MjFont.sans,
                     fontSize: 10.5,
@@ -746,12 +898,25 @@ class _MembershipPageState extends State<MembershipPage>
                 ),
             ],
           ),
-          if (p.firstMonthEligible)
+          if (period.id == 'month' && period.firstMonthEligible)
             Padding(
               padding: const EdgeInsets.only(top: 4),
               child: Text(
                 L10n.t('首月 ¥$first，之后恢复原价 ¥$renew/月',
                     'First month ¥$first, then ¥$renew/month'),
+                style: TextStyle(
+                  fontFamily: MjFont.sans,
+                  fontSize: 11,
+                  color: MjColors.textSecondary,
+                ),
+              ),
+            )
+          else if (period.id != 'month')
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                L10n.t('${period.name} ¥$price，折合 ¥${((double.tryParse(period.price) ?? 0) / (period.months <= 0 ? 1 : period.months)).toStringAsFixed(2)}/月',
+                    '${period.name} ¥$price, about ¥${((double.tryParse(period.price) ?? 0) / (period.months <= 0 ? 1 : period.months)).toStringAsFixed(2)}/month'),
                 style: TextStyle(
                   fontFamily: MjFont.sans,
                   fontSize: 11,
@@ -945,12 +1110,14 @@ class _MembershipPageState extends State<MembershipPage>
           ? plan.disabledReason
           : L10n.t('当前等级更高，无需购买', 'Higher plan is active');
     }
+    final period = _periodOf(plan);
+    final price = _fmtPrice(period.price);
     if (plan.isCurrent) {
-      return L10n.t('续费 ¥${_fmtPrice(plan.price)}', 'Renew ¥${_fmtPrice(plan.price)}');
+      return L10n.t('续费 ${period.name} ¥$price', 'Renew ${period.name} · ¥$price');
     }
     return L10n.t(
-      '${plan.firstMonthEligible ? '首月开通' : '立即开通'} ¥${_fmtPrice(plan.price)}',
-      '${plan.firstMonthEligible ? 'Start now' : 'Subscribe'} ¥${_fmtPrice(plan.price)}',
+      '${period.id == 'month' && period.firstMonthEligible ? '首月开通' : '立即开通'} ${period.name} ¥$price',
+      '${period.id == 'month' && period.firstMonthEligible ? 'Start now' : 'Subscribe'} · ${period.name} ¥$price',
     );
   }
 }

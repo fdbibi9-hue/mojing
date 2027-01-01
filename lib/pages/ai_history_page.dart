@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import '../ui_kit.dart';
 import 'package:flutter/services.dart';
 
 import '../design/tokens.dart';
@@ -398,7 +398,6 @@ class _AiHistoryPageState extends State<AiHistoryPage> {
       backgroundColor: Colors.transparent,
       builder: (ctx) {
         final state = AppScope.maybeOf(ctx) ?? AppScope.maybeOf(context);
-        final scale = state?.readingFontScale ?? 1.0;
         final eyeCare = state?.eyeCareMode ?? false;
         final paper = eyeCare ? MjColors.eyeCarePaper : null;
         final ink = eyeCare ? MjColors.eyeCareInk : MjColors.textSecondary;
@@ -482,7 +481,7 @@ class _AiHistoryPageState extends State<AiHistoryPage> {
                           e.text,
                           style: TextStyle(
                             fontFamily: MjFont.sans,
-                            fontSize: 13.5 * scale,
+                            fontSize: 13.5,
                             height: 1.8,
                             color: ink,
                           ),

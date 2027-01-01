@@ -5,7 +5,7 @@
 /// 线上专有论断库不在开源范围，这里不伪造断语；每段原文都带书名、章节与段号。
 library;
 
-import 'package:flutter/material.dart';
+import '../ui_kit.dart';
 
 import '../data/classics.dart';
 import '../data/knowledge.dart';

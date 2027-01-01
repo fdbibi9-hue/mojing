@@ -1,7 +1,7 @@
 /// 每日黄历「人物选择胶囊」：大众黄历 + 已排盘历史人物。
 library;
 
-import 'package:flutter/material.dart';
+import '../ui_kit.dart';
 
 import '../design/tokens.dart';
 import '../engine/personal_almanac.dart';

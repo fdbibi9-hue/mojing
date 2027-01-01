@@ -1,7 +1,7 @@
 /// 本地结论卡：结果页顶部先给白话总结、倾向与 2–3 条重点。
 library;
 
-import 'package:flutter/material.dart';
+import '../ui_kit.dart';
 
 import '../design/tokens.dart';
 import '../engine/local_conclusion.dart';

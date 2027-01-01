@@ -3,7 +3,8 @@
 /// 全部色彩统一引用 `MjColors`，严格零硬编码色值与零实时 BackdropFilter。
 library;
 
-import 'package:flutter/material.dart';
+import '../ui_kit.dart';
+import '../state/haptics.dart';
 import 'package:flutter/services.dart';
 
 import '../app_flavor.dart';
@@ -247,7 +248,7 @@ class _MjLiquidButtonState extends State<_MjLiquidButton> {
           },
           onTap: enabled
               ? () {
-                  HapticFeedback.lightImpact();
+                  MjHaptics.light();
                   widget.onPressed?.call();
                 }
               : null,

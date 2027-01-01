@@ -16,7 +16,7 @@
 /// grid 主字 14、表格 12、成段文字 12.5/行高 1.9。只把配色换回墨金。
 library;
 
-import 'package:flutter/material.dart';
+import '../ui_kit.dart';
 
 import '../design/tokens.dart';
 import '../engine/local_conclusion.dart';

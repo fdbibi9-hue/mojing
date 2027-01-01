@@ -5,7 +5,7 @@
 /// 跳转登录页由上层页面注入，避免 widgets 反向依赖 pages。
 library;
 
-import 'package:flutter/material.dart';
+import '../ui_kit.dart';
 
 import '../design/tokens.dart';
 import '../state/app_state.dart';

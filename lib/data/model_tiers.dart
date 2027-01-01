@@ -1,8 +1,5 @@
-/// 模型分档（7 档）：只按「适合什么场景」把模型名字分组，
-/// 不调整任何思考强度 / 推理预算——选中某档里的某个模型，就还是那个模型本身。
-///
-/// 与 `ModelPickerButton` 共用；`/api/models` 返回的 label 与这里一一对应，
-/// 未来服务端新增模型（未列在档位里）会落到末尾的「其他」组，不丢模型。
+/// 模型分档（7 档）：面向客户端的场景分组；内部评分为服务端排序用，不在这里展示。
+/// 与服务端 `data/app-remote-config.json` 的 `modelTiers` 保持一致。
 library;
 
 class MjModelTier {
@@ -13,67 +10,150 @@ class MjModelTier {
     required this.labels,
   });
 
-  /// 档位名（两字，墨金风格）
   final String name;
-
-  /// 一字印章
   final String seal;
-
-  /// 适合什么（一句话，写在档位标题下）
   final String fit;
-
-  /// 该档包含的模型显示名（对应 /api/models 的 label）
   final List<String> labels;
 }
 
 const List<MjModelTier> kModelTiers = [
   MjModelTier(
-    name: '轻羽',
-    seal: '轻',
-    fit: '快问快答：一句话小占、随手一问，几秒出字',
+    name: '旗舰',
+    seal: '岳',
+    fit: '深度旗舰：复杂格局、多盘合参，最见功力',
     labels: [
-      'Gemini 3.5 Flash Lite',
-      'Claude Haiku 5.5',
-      'DeepSeek V4.1 Flash 0731',
-      'DeepSeek V4.1 Flash 1214',
-      'Hy4 Flash',
-      'Mimo V2.6 Flash',
+      'Claude Opus 5.5',
+      'Claude Opus 5',
+      'GPT-6.3 Astra',
+      'Claude Fable 5.2',
+      'Claude Opus 4.8',
+      'GPT-6.2 Sol',
+      'Gemini 4 Neon',
+      'Claude Fable 5.1',
+      'Claude Opus 4.7',
+      'Claude Fable 5',
+      'Claude Opus 4.6',
+      'Gemini 4 H',
+      'Claude Opus 4.5',
+      'Gemini Helium',
     ],
   ),
   MjModelTier(
-    name: '衡山',
-    seal: '衡',
-    fit: '日常主力：排盘速读、看盘要点，均衡稳妥',
-    labels: ['Qwen 4 Max', 'MiniMax M4', 'DeepSeek V4.1 Flash 1017', 'Qwen 3.8 27B'],
+    name: '长文',
+    seal: '文',
+    fit: '长文思辨：完整解读、命书长文与前后对照',
+    labels: [
+      'GPT-6.2 Astra',
+      'GPT-6 Sol',
+      'GPT-6.1 Sol',
+      'Claude Sonnet 5.5',
+      'GPT-6 Astra',
+      'Claude Sonnet 5',
+      'Claude Sonnet 4.6',
+      'Claude Sonnet 4.5',
+      'GPT-5.6 Sol',
+      'Gemini 3.1 Pro',
+      'Gemini 2.5 Pro',
+    ],
   ),
   MjModelTier(
-    name: '长河',
-    seal: '长',
-    fit: '长文思辨：完整解读、命书长文、前后对照',
-    labels: ['Claude Sonnet 4.5', 'GPT 6.3 Astra', 'GPT 6.1 Sol'],
-  ),
-  MjModelTier(
-    name: '重岳',
-    seal: '岳',
-    fit: '深度旗舰：复杂格局、多盘合参，最见功力',
-    labels: ['Claude Opus 4.5', 'GPT 6.2 Sol'],
-  ),
-  MjModelTier(
-    name: '星槎',
+    name: '多模',
     seal: '星',
-    fit: '灵感多模：图文并看、跨体系联想，思路开阔',
-    labels: ['Gemini 3.8 Flash', 'Gemini 3.6 Flash'],
+    fit: '多模灵感：跨体系联想与图文并看，思路开阔',
+    labels: [
+      'Gemini 3.8 Flash',
+      'Gemini 3.6 Flash',
+      'Gemini 3.1 Flash',
+      'Gemini 3.5 Flash Lite',
+      'Gemini 3 Flash',
+      'Gemini 3.1 Flash Lite',
+    ],
   ),
   MjModelTier(
-    name: '磐石',
-    seal: '磐',
-    fit: '稳线专备：高峰期限流时的稳定替代通道',
-    labels: ['Gemini 4 neon'],
-  ),
-  MjModelTier(
-    name: '汉风',
+    name: '国学',
     seal: '汉',
-    fit: '中文家学：成语典故、古籍语感最贴近中文母语',
-    labels: ['GLM 5.4', 'Kimi K3.1 Pro', 'GLM 5.3', 'Kimi K3'],
+    fit: '中文家学：成语典故、古籍语感更贴近中文母语',
+    labels: [
+      'GLM-5.4',
+      'Kimi K3.1 Pro',
+      'Qwen 4 Max',
+      'MiniMax M4',
+      'GLM-5.3',
+      'Kimi K3',
+      'Qwen 4 35B',
+      'Qwen 4 35B A3B',
+      'Step 5 Preview',
+      'GLM-5.3 Flash',
+      'HY-4.1 Flash',
+      'Qwen 3.8 27B',
+    ],
+  ),
+  MjModelTier(
+    name: '日常',
+    seal: '衡',
+    fit: '日常主力：均衡稳妥，排盘速读与看盘要点都合适',
+    labels: [
+      'GPT-6.1 Terra',
+      'DeepSeek V4.1 Flash 1017',
+      'DeepSeek V4.1 Flash',
+      'X DeepSeek V4.1 Flash',
+      'GPT-5.6 Terra',
+      'Gemma 4 31B',
+    ],
+  ),
+  MjModelTier(
+    name: '轻问',
+    seal: '轻',
+    fit: '快问快答：轻量模型，小占与随手一问更快出字',
+    labels: [
+      'DeepSeek V4.1 Flash 1214',
+      'DeepSeek V4.1 Flash 0731',
+      'Claude Haiku 5.5',
+      'GPT-6 Luna',
+      'DeepSeek V4 Flash',
+      'Claude Haiku 4.5',
+      'GPT-5.6 Luna',
+      'MiniMax M3.1 Flash',
+      'Qwen 3.8 Flash Next',
+      'HY-4 Flash',
+      'MiMo V2.6 Flash',
+    ],
+  ),
+  MjModelTier(
+    name: '备用',
+    seal: '备',
+    fit: '稳线专备：高峰限流或临时故障时自动接续',
+    labels: [
+      'GPT-6.3 Astra（备用2）',
+      'GPT-6.3 Astra（备用3）',
+      'GPT-6.3 Astra（备用）',
+      'GPT-6.2 Sol（备用2）',
+      'GPT-6.2 Sol（备用）',
+      'Gemini 4 Neon（备用）',
+      'Gemini 4 H（备用）',
+      'GPT-6.1 Sol（备用2）',
+      'GPT-6.1 Sol（备用3）',
+      'GPT-6.1 Sol（备用）',
+      'Gemini Helium（备用）',
+      'Gemini 3.8 Flash（备用2）',
+      'Gemini 3.8 Flash（备用）',
+      'DeepSeek V4.1 Flash 1214（备用2）',
+      'DeepSeek V4.1 Flash 1214（备用）',
+      'Gemini 3.6 Flash（备用）',
+      'Gemini 3.1 Pro（备用2）',
+      'Gemini 3.1 Pro（备用）',
+      'DeepSeek V4.1 Flash 0731（备用）',
+      'DeepSeek V4.1 Flash（备用2）',
+      'DeepSeek V4.1 Flash（备用）',
+      'DeepSeek v4.1 1017（备用）',
+      'Claude Haiku 5.5（备用）',
+      'GPT-6 Luna（备用）',
+      'Gemini 3.5 Flash Lite（备用）',
+      'Gemini 3 Flash（备用2）',
+      'Gemini 3 Flash（备用）',
+      'GLM-5.3 Flash（备用）',
+      'MiMo V2.6 Flash（备用）',
+      'Qwen 3.8 27B（备用）',
+    ],
   ),
 ];

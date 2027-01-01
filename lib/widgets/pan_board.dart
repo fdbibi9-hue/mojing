@@ -12,7 +12,7 @@
 /// 页面只组装这些件，不再各写各的卡片。
 library;
 
-import 'package:flutter/material.dart';
+import '../ui_kit.dart';
 
 import '../design/tokens.dart';
 
