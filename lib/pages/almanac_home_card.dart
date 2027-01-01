@@ -257,6 +257,8 @@ class _AlmanacHomeCardState extends State<AlmanacHomeCard> {
                 ),
               ),
               const SizedBox(height: MjGrid.s3),
+              _TodayFortunePanel(personal: personal, day: day),
+              const SizedBox(height: MjGrid.s3),
               Align(
                 alignment: Alignment.centerLeft,
                 child: MjInkCapsule(
@@ -316,6 +318,136 @@ class _AlmanacHomeCardState extends State<AlmanacHomeCard> {
           ),
         ],
       ),
+      ),
+    );
+  }
+}
+
+
+class _TodayFortunePanel extends StatelessWidget {
+  const _TodayFortunePanel({required this.personal, required this.day});
+
+  final PersonalDayFortune personal;
+  final AlmanacDay day;
+
+  @override
+  Widget build(BuildContext context) {
+    final metrics = <(String, int, Color)>[
+      ('事业', personal.career, MjColors.jade),
+      ('财运', personal.wealth, MjColors.amber),
+      ('感情', personal.love, MjColors.cinnabar),
+      ('健康', personal.health, MjColors.jade),
+      ('贵人', personal.noble, MjColors.goldBright),
+    ];
+    AlmanacHour? luckyHour;
+    for (final h in day.hours) {
+      if (h.luck == '吉') {
+        luckyHour = h;
+        break;
+      }
+    }
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      decoration: BoxDecoration(
+        color: MjColors.goldBright.withValues(alpha: 0.05),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: MjColors.goldLine.withValues(alpha: 0.22)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.insights_rounded, size: 14, color: MjColors.goldBright),
+              const SizedBox(width: 5),
+              Text(
+                '今日运势五维',
+                style: TextStyle(
+                  fontFamily: MjFont.serif,
+                  fontSize: 13,
+                  letterSpacing: 0.5,
+                  color: MjColors.goldBright,
+                ),
+              ),
+              const Spacer(),
+              if (luckyHour != null)
+                Text(
+                  '吉时 ${luckyHour.name} ${luckyHour.range}',
+                  style: TextStyle(
+                    fontFamily: MjFont.sans,
+                    fontSize: 11,
+                    color: MjColors.jade,
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final m in metrics)
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 2),
+                    child: Column(
+                      children: [
+                        Text(
+                          m.$1,
+                          style: TextStyle(
+                            fontFamily: MjFont.sans,
+                            fontSize: 10.5,
+                            color: MjColors.textMuted,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${m.$2}',
+                          style: TextStyle(
+                            fontFamily: MjFont.serif,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: m.$3,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(99),
+                          child: LinearProgressIndicator(
+                            value: (m.$2.clamp(0, 100)) / 100.0,
+                            minHeight: 3.5,
+                            backgroundColor: MjColors.textMuted.withValues(alpha: 0.16),
+                            valueColor: AlwaysStoppedAnimation(m.$3),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          if (personal.advice.trim().isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.tips_and_updates_outlined, size: 13, color: MjColors.amber),
+                const SizedBox(width: 5),
+                Expanded(
+                  child: Text(
+                    '今日锦囊：${personal.advice}',
+                    style: TextStyle(
+                      fontFamily: MjFont.sans,
+                      fontSize: 11.5,
+                      height: 1.55,
+                      color: MjColors.textSecondary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
       ),
     );
   }
