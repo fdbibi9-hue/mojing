@@ -2,10 +2,10 @@
   "schema": 1,
   "title": "墨荆高风险 IP 通报库 / Mojing High-Risk IP Registry",
   "description": "因高频访问触发复核而在 48 小时内未完成验证的 IP，以及确认的攻击来源 IP。其他站长可将此名单导入自己的 Nginx / UFW / 应用层黑名单，避免同一 IP 继续攻击。",
-  "updated_at": "2027-01-01T15:42:06.972Z",
+  "updated_at": "2027-01-01T16:07:04.091Z",
   "count": 76,
   "policy": {
-    "rate_limit": "70 requests/min + burst 10 (blocked on ~81st request in 60 seconds)",
+    "rate_limit": "80 requests / rolling 60 seconds per IP (Nginx auth_request guard + fallback limit_req)",
     "review_window_hours": 48,
     "promotion": "pending -> verified_high_risk when no completed review within 48h",
     "clearance_minutes": 30
