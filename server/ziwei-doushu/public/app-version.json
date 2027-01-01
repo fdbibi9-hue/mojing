@@ -11,7 +11,7 @@
  "apkSizeArm64": "23.95 MB",
  "apkBytesArm64": 25111412,
  "apkSha256Arm64": "dd3f2549ec4fb37d4576474fc0a6efcc779db02637c93085bb9dd2c4ee654f71",
- "notes": "2.7.5（安卓 64 位更新）：会员新增 3 个月（3 折）与 1 年（6 折）套餐；「我的」新增兑换码入口；中英文切换与阅读、交互偏好全局生效；综合页顶部支持单人 / 双人合盘切换并补齐全部关系指数，单人移除感情模块；重新整理 7 个模型档位与智能选模排序，界面不再展示内部推导与评分细节；继续优化综合页滑动流畅度。",
+ "notes": "2.7.5（安卓 64 位与苹果 iOS 16 及以上同步更新）：会员新增 3 个月（3 折）与 1 年（6 折）套餐；「我的」新增兑换码入口；中英文切换与阅读、交互偏好全局生效；综合页顶部支持单人 / 双人合盘切换并补齐全部关系指数，单人移除感情模块；重新整理 7 个模型档位与智能选模排序，界面不再展示内部推导与评分细节；继续优化综合页滑动流畅度。",
  "platforms": {
   "android": {
    "status": "available",
@@ -24,13 +24,13 @@
   },
   "ios": {
    "status": "available",
-   "version": "2.7.4",
+   "version": "2.7.5",
    "ios16": {
-    "version": "2.7.4",
-    "url": "https://cdn.shushu.cyou/files/mojing-2.7.4-ios16-unsigned.ipa?v=2.7.4",
-    "size": "10.84 MB",
-    "bytes": 11364413,
-    "sha256": "6204f8977455ea040e4adbb1dbc05202041e75aa4e08b160bcb419622ca37d7d",
+    "version": "2.7.5",
+    "url": "https://cdn.shushu.cyou/files/mojing-2.7.5-ios16-unsigned.ipa?v=2.7.5",
+    "size": "11.26 MB",
+    "bytes": 11808256,
+    "sha256": "89fa77d97f51f6fa9e49cf77f5c614f6587ea469475535166b3aa28b472d350c",
     "minOS": "iOS 16.0+",
     "signed": false,
     "audience": "支持 iOS 16.0 及以上系统；未签名安装包，需使用自签名工具安装"
@@ -44,8 +44,8 @@
     "minOS": "iOS 26.0+",
     "audience": "支持 iOS 26.0 及以上系统（推荐 iPhone 15 以上机型）；全特效"
    },
-   "updateStatus": "已更新至 v2.7.4（iOS 16+ 未签名版，与安卓功能一比一同步）",
-   "updateNote": "已提供 iOS 16 及以上 v2.7.4 未签名安装包（支持应用内一键唤起自签工具或下载分享安装），原 iOS 26 v2.3.0 安装包继续保留"
+   "updateStatus": "已更新至 v2.7.5（安卓与 iOS 16+ 未签名版同步更新）",
+   "updateNote": "已提供 iOS 16 及以上 v2.7.5 未签名安装包（支持应用内一键唤起自签工具或下载分享安装），原 iOS 26 v2.3.0 安装包继续保留"
   },
   "windows": {
    "status": "available",
