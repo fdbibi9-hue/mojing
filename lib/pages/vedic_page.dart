@@ -24,6 +24,7 @@ import '../state/stores.dart';
 import 'chart_cross_nav.dart';
 import '../widgets/forms.dart';
 import '../widgets/page_shell.dart';
+import '../widgets/vip1_group_dialog.dart';
 import '../widgets/pan_board.dart';
 import '../widgets/states.dart';
 import '../widgets/surface.dart';
@@ -122,6 +123,9 @@ class _VedicPageState extends State<VedicPage> {
         _chart = chart;
         _busy = false;
       });
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) maybeShowVip1GroupPicker(context);
+      });
     } catch (e) {
       setState(() {
         _error = '排盘失败：$e';
@@ -135,18 +139,6 @@ class _VedicPageState extends State<VedicPage> {
     if (chart == null) return;
     final m = mode ?? _mode;
     final state = AppScope.read(context);
-    if (m == InterpretMode.local) {
-      final localText = _localTemplate(chart);
-      setState(() => _interp.setSuccess(m, localText));
-      AiHistoryStore.add(
-        method: 'vedic',
-        title: '吠陀占星',
-        mode: 'local',
-        text: localText,
-        scope: state.user?.id ?? 'guest',
-      );
-      return;
-    }
     if (!state.isLoggedIn) {
       setState(() => _interp.setError(m, '解读需要登录'));
       return;
@@ -205,7 +197,6 @@ class _VedicPageState extends State<VedicPage> {
   }
 
   /// 本地模板（离线，不耗积分）：交给共用的长文模板（≥1000 字）。
-  String _localTemplate(VedicChart c) => vedicLocalText(c);
 
   Future<void> _copyChart(VedicChart c) async {
     AppScope.read(context).triggerHaptic();
@@ -468,7 +459,6 @@ class _VedicPageState extends State<VedicPage> {
           followUp: (!aiBusy &&
                   aiText != null &&
                   aiText.trim().isNotEmpty &&
-                  _mode != InterpretMode.local &&
                   _chart != null)
               ? FollowUpPanel(
                   key: ValueKey('vedic-followup-${_mode.key}-${aiText.hashCode}'),

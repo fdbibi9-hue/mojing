@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 
 import '../design/tokens.dart';
 import '../engine/bazi/bazi_engine.dart';
+import '../data/chart_knowledge.dart';
 import '../engine/iztro/constants.dart'
     show kHeavenlyStems, kHourNames, fixIndex;
 import '../engine/types.dart';
@@ -23,6 +24,9 @@ import '../state/stores.dart';
 import 'chart_cross_nav.dart';
 import '../widgets/forms.dart';
 import '../widgets/page_shell.dart';
+import '../widgets/vip1_group_dialog.dart';
+import '../widgets/chart_knowledge_links.dart';
+import 'dataset_page.dart';
 import '../widgets/pan_board.dart';
 import '../widgets/states.dart';
 import '../widgets/surface.dart';
@@ -119,6 +123,9 @@ class _BaziPageState extends State<BaziPage> {
         _chart = chart;
         _busy = false;
       });
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) maybeShowVip1GroupPicker(context);
+      });
     } on MjEngineException catch (e) {
       setState(() {
         _error = e.message;
@@ -132,23 +139,29 @@ class _BaziPageState extends State<BaziPage> {
     }
   }
 
+  Future<void> _copyChart(BaziChart c) async {
+    AppScope.read(context).triggerHaptic();
+    await copyToClipboard(composeBaziChartText(c));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text(
+            '已复制八字盘面摘要',
+            style: TextStyle(fontFamily: MjFont.sans, fontSize: 12.5),
+          ),
+          duration: Duration(milliseconds: 1400),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+  }
+
   Future<void> _interpret({InterpretMode? mode}) async {
     final chart = _chart;
     if (chart == null) return;
     final m = mode ?? _mode;
     final state = AppScope.read(context);
-    if (m == InterpretMode.local) {
-      final localText = _localTemplate(chart);
-      setState(() => _interp.setSuccess(m, localText));
-      AiHistoryStore.add(
-        method: 'bazi',
-        title: '四柱八字',
-        mode: 'local',
-        text: localText,
-        scope: state.user?.id ?? 'guest',
-      );
-      return;
-    }
     if (!state.isLoggedIn) {
       setState(() => _interp.setError(m, '解读需要登录'));
       return;
@@ -203,25 +216,7 @@ class _BaziPageState extends State<BaziPage> {
   }
 
   /// 本地模板（离线，不耗积分）：交给共用的长文模板（≥1000 字）。
-  String _localTemplate(BaziChart c) => baziLocalText(c);
 
-  Future<void> _copyChart(BaziChart c) async {
-    AppScope.read(context).triggerHaptic();
-    await copyToClipboard(composeBaziChartText(c));
-    if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(
-          content: Text(
-            '已复制八字盘面摘要',
-            style: TextStyle(fontFamily: MjFont.sans, fontSize: 12.5),
-          ),
-          duration: Duration(milliseconds: 1400),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-  }
 
   /// 切换解读档位：只切换展示，已有结果直接显示；绝不自动发起解读。
   void _switchMode(InterpretMode m) {
@@ -463,7 +458,6 @@ class _BaziPageState extends State<BaziPage> {
           followUp: (!aiBusy &&
                   aiText != null &&
                   aiText.trim().isNotEmpty &&
-                  _mode != InterpretMode.local &&
                   _chart != null)
               ? FollowUpPanel(
                   key: ValueKey('bazi-followup-${_mode.key}-${aiText.hashCode}'),
@@ -501,8 +495,24 @@ class _BaziPageState extends State<BaziPage> {
                 )
               : null,
         ),
+        const SizedBox(height: MjGrid.s4),
+        ChartKnowledgeLinks(
+          terms: baziKnowledgeTerms(_chart!),
+          onTap: _openKnowledgeTerm,
+        ),
         const SizedBox(height: MjGrid.s8),
       ],
+    );
+  }
+
+  void _openKnowledgeTerm(ChartKnowledgeTerm term) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => DatasetPage(
+          initialId: term.datasetId ?? 'bazi',
+          initialQuery: term.query,
+        ),
+      ),
     );
   }
 }

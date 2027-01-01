@@ -8,12 +8,12 @@ void main() {
   group('解读结果缓存', () {
     test('三档各自独立，互不覆盖', () {
       final cache = InterpretCache();
-      cache.setSuccess(InterpretMode.local, '本地正文');
       cache.setSuccess(InterpretMode.quick, '快速正文');
       cache.setSuccess(InterpretMode.full, '完整正文');
-      expect(cache.textFor(InterpretMode.local), '本地正文');
+      cache.setSuccess(InterpretMode.exclusive, '专属正文');
       expect(cache.textFor(InterpretMode.quick), '快速正文');
       expect(cache.textFor(InterpretMode.full), '完整正文');
+      expect(cache.textFor(InterpretMode.exclusive), '专属正文');
     });
 
     test('忙碌 / 错误 / 请求号按档位隔离，重试复用请求号', () {
@@ -62,11 +62,11 @@ void main() {
     });
     test('clear 清空所有档位', () {
       final cache = InterpretCache();
-      cache.setSuccess(InterpretMode.local, '本地正文');
+      cache.setSuccess(InterpretMode.quick, '本地正文');
       cache.setError(InterpretMode.quick, '错误');
       cache.setBusy(InterpretMode.full, true);
       cache.clear();
-      expect(cache.textFor(InterpretMode.local), isNull);
+      expect(cache.textFor(InterpretMode.quick), isNull);
       expect(cache.errorFor(InterpretMode.quick), isNull);
       expect(cache.isBusy(InterpretMode.full), isFalse);
     });

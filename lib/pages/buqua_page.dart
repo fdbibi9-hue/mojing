@@ -26,6 +26,7 @@ import '../engine/local_conclusion.dart';
 import '../widgets/local_conclusion_card.dart';
 import '../widgets/followup_panel.dart';
 import '../widgets/page_shell.dart';
+import '../widgets/vip1_group_dialog.dart';
 import '../widgets/surface.dart';
 import '../state/copy_text.dart';
 
@@ -143,6 +144,9 @@ class _BuquaPageState extends State<BuquaPage> {
         _casting = false;
         _interp.clear();
       });
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) maybeShowVip1GroupPicker(context);
+      });
     } catch (e) {
       setState(() {
         _error = '起盘失败：$e';
@@ -158,18 +162,6 @@ class _BuquaPageState extends State<BuquaPage> {
     if (chart == null || meta == null) return;
     final m = _mode;
     final category = kHoraryCategories.firstWhere((c) => c.id == _category);
-    if (m == InterpretMode.local) {
-      final localText = _localTemplate();
-      setState(() => _interp.setSuccess(m, localText));
-      AiHistoryStore.add(
-        method: 'buqua',
-        title: '紫微卜卦',
-        mode: 'local',
-        text: localText,
-        scope: state.user?.id ?? 'guest',
-      );
-      return;
-    }
     setState(() {
       _interp.setBusy(m, true);
       _interp.setError(m, null);
@@ -227,18 +219,7 @@ class _BuquaPageState extends State<BuquaPage> {
     }
   }
 
-  /// 本地模板（离线，不耗积分）：问事时刻的长文盘面模板（≥1000 字）。
-  String _localTemplate() {
-    final cat = kHoraryCategories.firstWhere((x) => x.id == _category);
-    final at = _castMeta!.at;
-    String pad(int v) => v.toString().padLeft(2, '0');
-    return ziweiLocalText(
-      _chart!,
-      title: '紫微卜卦',
-      intro: '所问：${cat.label}（用神宫：${cat.palace}）；问事时刻：'
-          '${at.year}-${pad(at.month)}-${pad(at.day)} ${pad(at.hour)}:${pad(at.minute)}。',
-    );
-  }
+
 
   void _haptic() => AppScope.read(context).triggerHaptic();
 
@@ -608,8 +589,7 @@ class _BuquaPageState extends State<BuquaPage> {
                 title: '紫微卜卦 · ${_mode.label}',
                 text: analysis,
               ),
-              if (_mode != InterpretMode.local)
-                FollowUpPanel(
+              FollowUpPanel(
                   key: ValueKey('buqua-followup-${_mode.key}-${analysis.hashCode}'),
                   title: '针对这件事继续追问',
                   subtitle: '沿用这一卦的盘面与上文结论，继续问具体细节',

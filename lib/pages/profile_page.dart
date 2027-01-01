@@ -18,6 +18,7 @@ import '../data/changelog.dart';
 import '../data/legal_docs.dart';
 import '../design/tokens.dart';
 import '../engine/types.dart';
+import '../engine/personal_almanac.dart';
 import '../state/remote_config.dart';
 import '../remote/api_client.dart' show MjHttp, MjApiException;
 import '../remote/auth_api.dart' show AuthApi, MjPointTx, MjRewards, MjUser, fmtPoints;
@@ -40,6 +41,7 @@ import 'purchase_page.dart';
 import 'model_group_purchase_page.dart';
 import 'membership_page.dart';
 import 'music_page.dart';
+import 'my_chart_page.dart';
 import 'ai_history_page.dart';
 import '../state/copy_text.dart';
 
@@ -259,6 +261,8 @@ class _ProfilePageState extends State<ProfilePage> {
           const _MembershipCard(),
           const SizedBox(height: MjGrid.s3),
           const _RedeemCodeCard(),
+          const SizedBox(height: MjGrid.s3),
+          const _MyChartCard(),
           const SizedBox(height: MjGrid.s3),
           const MjRemoteAnnouncements(placement: 'profile'),
 
@@ -1154,6 +1158,86 @@ class _AccountCard extends StatelessWidget {
 }
 
 /// 本地优先说明卡：出生资料不上传，入口直达资料总目。
+class _MyChartCard extends StatelessWidget {
+  const _MyChartCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    final chart = state.myChart;
+    final natal = chart == null ? null : buildPersonalNatal(chart);
+    return MjPaperCard(
+      key: const ValueKey('profile-my-chart-card'),
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => const MyChartPage()),
+      ),
+      padding: const EdgeInsets.fromLTRB(
+        MjGrid.s4,
+        MjGrid.s3,
+        MjGrid.s4,
+        MjGrid.s3,
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 34,
+            height: 34,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(11),
+              color: MjColors.goldBright.withValues(alpha: 0.12),
+              border: Border.all(
+                color: MjColors.goldBright.withValues(alpha: 0.4),
+              ),
+            ),
+            child: Icon(
+              Icons.person_pin_circle_outlined,
+              size: 18,
+              color: MjColors.goldBright,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '我的命盘',
+                  style: TextStyle(
+                    fontFamily: MjFont.serif,
+                    fontSize: 15,
+                    color: MjColors.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  natal == null
+                      ? '选择或添加命盘，QQ 机器人可查个人黄历与今日运势'
+                      : '${natal.displayName} · ${natal.genderLabel} · ${natal.birthLine}',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: MjFont.sans,
+                    fontSize: 11.5,
+                    height: 1.5,
+                    color: MjColors.textMuted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 6),
+          Icon(
+            Icons.chevron_right_rounded,
+            size: 20,
+            color: MjColors.goldBright,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _LocalFirstCard extends StatelessWidget {
   const _LocalFirstCard({required this.onOpenKnowledge});
 
@@ -1188,7 +1272,7 @@ class _LocalFirstCard extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            '出生资料不上传服务器；排盘、本地解读与人生走势线都在设备内完成。'
+            '出生资料不上传服务器；排盘与人生走势线都在设备内完成。'
             '只有 AI 解读与资料检索需要联网。',
             style: TextStyle(
               fontFamily: MjFont.sans,
@@ -3021,7 +3105,6 @@ class _PricingBlock extends StatelessWidget {
     final discountLabel = _n(r.discountRate * 10);
     final rows = <(String, String)>[
       ('排盘 · 盘面', '${_n(r.chart)} 积分'),
-      ('本地解读', '免费'),
       (
         '快速解读',
         '${_n(r.quick)} 积分（验证邮箱 ${_n(r.quick * r.discountRate)}）',
@@ -3038,6 +3121,10 @@ class _PricingBlock extends StatelessWidget {
           quick: r.ziweiQuick,
           full: r.ziweiFull,
         ),
+      ),
+      (
+        '墨荆专属解读',
+        '仅紫微斗数 · ${_n(r.ziweiExclusive)} 积分（完整解读 2 倍）',
       ),
       (
         '双人合盘',

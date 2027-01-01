@@ -108,10 +108,14 @@ class DatasetPage extends StatefulWidget {
   const DatasetPage({
     super.key,
     this.initialId = 'tarot',
+    this.initialQuery,
     this.onOpenRoute,
   });
 
   final String initialId;
+
+  /// 从命盘关键词/知识库快捷入口带入的初始检索词；空则正常浏览。
+  final String? initialQuery;
   final void Function(String route)? onOpenRoute;
 
   @override
@@ -141,7 +145,9 @@ class _DatasetPageState extends State<DatasetPage> {
       orElse: () => kDatasetSets.first,
     );
     _setId = initialMeta.id;
-    _loadCatalogAndDataset();
+    final q = (widget.initialQuery ?? '').trim();
+    if (q.isNotEmpty) _query.text = q;
+    _loadCatalogAndDataset(initialQuery: q.isEmpty ? null : q);
   }
 
   @override
@@ -150,12 +156,12 @@ class _DatasetPageState extends State<DatasetPage> {
     super.dispose();
   }
 
-  Future<void> _loadCatalogAndDataset() async {
+  Future<void> _loadCatalogAndDataset({String? initialQuery}) async {
     _api.listDatasets().then((list) {
       if (!mounted) return;
       if (list.isNotEmpty) setState(() => _sets = list);
     });
-    await _load();
+    await _load(remoteQuery: initialQuery);
   }
 
   DatasetMeta get _meta =>
@@ -170,6 +176,10 @@ class _DatasetPageState extends State<DatasetPage> {
     setState(() {
       if (remoteQuery != null) {
         _searching = true;
+        _loading = false;
+        _items = const [];
+        _limit = 30;
+        _open.clear();
       } else {
         _loading = true;
         _items = const [];

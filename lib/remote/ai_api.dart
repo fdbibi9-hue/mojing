@@ -49,20 +49,28 @@ class AiModel {
       );
 }
 
-/// 解读档位（与网页版一致：本地 / 快速 / 完整）
+/// 解读档位：快速 / 完整 / 墨荆专属（仅紫微斗数）。
 enum InterpretMode {
-  /// 本地兜底：不联网，用内置规则生成，不耗积分
-  local('local', '本地'),
-
-  /// 快速：基础盘面充实解读（不少于 1000 字，约 45–100 秒）
+  /// 快速：只依据这张盘的基本信息解读（不少于 1000 字）。
   quick('quick', '快速'),
 
-  /// 完整：全量资料系统长文（不少于 5000 字，约 3分30秒–5分30秒）
-  full('full', '完整');
+  /// 完整：基础盘面 + 本门古籍资料目录与原文（不少于 5000 字）。
+  full('full', '完整'),
+
+  /// 墨荆专属：完整基础上加入墨荆紫微数据集，仅紫微斗数可用，价格 = 完整 × 2。
+  exclusive('exclusive', '墨荆专属');
 
   const InterpretMode(this.key, this.label);
   final String key;
   final String label;
+
+  /// 完整/专属都走长文模型场景与长文预算。
+  bool get isFullLike => this != InterpretMode.quick;
+
+  /// 紫微接口的 mode 字段：fast / full / exclusive。
+  String get apiMode => this == InterpretMode.quick
+      ? 'fast'
+      : (this == InterpretMode.exclusive ? 'exclusive' : 'full');
 }
 
 /// 解读结果
@@ -161,7 +169,7 @@ class AiApi {
         'messages': followUp && history != null && history.isNotEmpty
             ? history
             : [_userMessage(question)],
-        'mode': mode == InterpretMode.full ? 'full' : 'fast',
+        'mode': mode.apiMode,
         if (followUp) 'followUp': true,
         if (modelId != null && modelId.isNotEmpty) 'model': modelId,
       }, requestId: requestId, onProgress: onProgress);
@@ -187,7 +195,7 @@ class AiApi {
       'messages': followUp && history != null && history.isNotEmpty
           ? history
           : [_userMessage(question)],
-      'mode': mode == InterpretMode.full ? 'full' : 'fast',
+      'mode': mode == InterpretMode.quick ? 'fast' : 'full',
       if (followUp) 'followUp': true,
       if (modelId != null && modelId.isNotEmpty) 'model': modelId,
     }, requestId: requestId, onProgress: onProgress);
@@ -211,7 +219,7 @@ class AiApi {
       'messages': followUp && history != null && history.isNotEmpty
           ? history
           : [_userMessage(question)],
-      'mode': mode == InterpretMode.full ? 'full' : 'fast',
+      'mode': mode == InterpretMode.quick ? 'fast' : 'full',
       if (followUp) 'followUp': true,
       if (modelId != null && modelId.isNotEmpty) 'model': modelId,
     }, requestId: requestId, onProgress: onProgress);
@@ -247,7 +255,7 @@ class AiApi {
           for (final m in messages) {'role': m.role, 'content': m.content},
         ],
         // 服务端只认 'fast' / 其余当 'full'；followUp=true 时走追问模式
-        'mode': mode == InterpretMode.full ? 'full' : 'fast',
+        'mode': mode == InterpretMode.quick ? 'fast' : 'full',
         if (followUp) 'followUp': true,
         if (facts != null && facts.isNotEmpty) 'refsText': facts,
         if (modelId != null) 'model': modelId,
@@ -271,7 +279,7 @@ class AiApi {
       _sse('/api/heming', token, {
         'chartA': chartA,
         'chartB': chartB,
-        'mode': mode == InterpretMode.full ? 'full' : 'fast',
+        'mode': mode == InterpretMode.quick ? 'fast' : 'full',
         if (followUp) 'followUp': true,
         if (model != null) 'model': model,
         if (question != null) 'question': question,
@@ -317,7 +325,7 @@ class AiApi {
                 },
                 ...?history,
               ],
-        'mode': mode == InterpretMode.full ? 'full' : 'fast',
+        'mode': mode == InterpretMode.quick ? 'fast' : 'full',
         if (followUp) 'followUp': true,
         if (model != null) 'model': model,
       }, requestId: requestId, onProgress: onProgress);
@@ -353,7 +361,7 @@ class AiApi {
         rt.models = const [];
       }
     }
-    final full0 = body['mode'] == 'full';
+    final full0 = body['mode'] != 'fast' && body['mode'] != 'followup';
     final followUp0 = body['followUp'] == true;
     final scene = followUp0
         ? MjSmartScene.followUp
@@ -406,7 +414,7 @@ class AiApi {
       return m.isEmpty || m == '__smart__' ? null : m;
     }
 
-    final full = body['mode'] == 'full';
+    final full = body['mode'] != 'fast' && body['mode'] != 'followup';
     final followUp = body['followUp'] == true;
     final defaultEta = _estimateWaitSeconds(path, full, followUp: followUp);
     final sw = Stopwatch()..start();
@@ -807,10 +815,16 @@ String friendlyAiError(Object error, {String? fallback}) {
 /// [rw] 是 /rewards 汇总回来的定价；拿不到时用默认价（20 / 50 分）。
 /// 计算本次解读所需积分数（本地摘要返回 0）。
 double? interpretCostPoints(String system, InterpretMode mode, MjRewards? rw) {
-  if (mode == InterpretMode.local) return 0;
   double v;
   if (system == 'ziwei') {
-    v = mode == InterpretMode.quick ? (rw?.ziweiQuick ?? 30) : (rw?.ziweiFull ?? 75);
+    if (mode == InterpretMode.exclusive) {
+      final f = rw?.ziweiFull ?? 75;
+      v = rw?.ziweiExclusive ?? f * 2;
+    } else if (mode == InterpretMode.quick) {
+      v = rw?.ziweiQuick ?? 30;
+    } else {
+      v = rw?.ziweiFull ?? 75;
+    }
   } else if (system == 'heming') {
     v = mode == InterpretMode.quick ? (rw?.hemingQuick ?? 60) : (rw?.hemingFull ?? 150);
   } else {

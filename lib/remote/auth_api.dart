@@ -237,12 +237,12 @@ class MjRewards {
   const MjRewards({
     required this.balance,
     required this.chart,
-    required this.local,
     required this.quick,
     required this.full,
     required this.ziweiChart,
     required this.ziweiQuick,
     required this.ziweiFull,
+    this.ziweiExclusive = 0,
     required this.hemingChart,
     required this.hemingQuick,
     required this.hemingFull,
@@ -265,8 +265,8 @@ class MjRewards {
   });
 
   final double balance;
-  final double chart, local, quick, full;
-  final double ziweiChart, ziweiQuick, ziweiFull;
+  final double chart, quick, full;
+  final double ziweiChart, ziweiQuick, ziweiFull, ziweiExclusive;
   final double hemingChart, hemingQuick, hemingFull;
   final double ziweiSurcharge, hemingSurcharge, discountRate;
   final bool emailVerified;
@@ -304,12 +304,12 @@ class MjRewards {
     return MjRewards(
       balance: _d(m['balance']),
       chart: _d(p['chart']),
-      local: _d(p['local']),
       quick: _d(p['quick']),
       full: _d(p['full']),
       ziweiChart: _d(z['chart']),
       ziweiQuick: _d(z['quick']),
       ziweiFull: _d(z['full']),
+      ziweiExclusive: _d(z['exclusive']) > 0 ? _d(z['exclusive']) : _d(z['full']) * 2,
       hemingChart: _d(h['chart']),
       hemingQuick: _d(h['quick']),
       hemingFull: _d(h['full']),

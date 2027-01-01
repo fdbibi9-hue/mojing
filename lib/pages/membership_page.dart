@@ -468,9 +468,9 @@ class _MembershipPageState extends State<MembershipPage>
   Future<void> _saveGroups() async {
     final state = AppScope.maybeRead(context);
     if (state == null || state.token == null || _savingGroups) return;
-    if (_pickedGroups.isEmpty || _pickedGroups.length > 3) {
+    if (_pickedGroups.length != 3) {
       setState(() => _error =
-          L10n.t('请选择 1-3 个模型群组。', 'Please choose 1-3 model groups.'));
+          L10n.t('请选择 3 个模型群组。', 'Please choose exactly 3 model groups.'));
       return;
     }
     setState(() {
@@ -967,6 +967,7 @@ class _MembershipPageState extends State<MembershipPage>
   Widget _buildVip1GroupPicker(_MemberSummary summary) {
     final selectable =
         _groups.where((g) => g.vip1Selectable).toList(growable: false);
+    final locked = summary.selectedGroups.isNotEmpty;
     return Padding(
       padding: const EdgeInsets.only(bottom: MjGrid.s3),
       child: MjPaperCard(
@@ -984,10 +985,15 @@ class _MembershipPageState extends State<MembershipPage>
             ),
             const SizedBox(height: 4),
             Text(
-              L10n.t(
-                '已选 ${_pickedGroups.length}/3（不含免费的 DeepSeek）。保存后立即解锁，会员到期自动收回。',
-                'Selected ${_pickedGroups.length}/3 (DeepSeek is always free). Saved groups unlock now and expire with membership.',
-              ),
+              locked
+                  ? L10n.t(
+                      '已选定 ${_pickedGroups.length}/3 个模型群组；选择后以后不能更改，会员到期自动收回。',
+                      'Selected ${_pickedGroups.length}/3 model groups. This choice is final and expires with membership.',
+                    )
+                  : L10n.t(
+                      '已选 ${_pickedGroups.length}/3（不含免费的 DeepSeek）。选择后以后不能更改，请谨慎选择。',
+                      'Selected ${_pickedGroups.length}/3 (DeepSeek is always free). This choice cannot be changed later.',
+                    ),
               style: TextStyle(
                 fontFamily: MjFont.sans,
                 fontSize: 11,
@@ -1004,30 +1010,33 @@ class _MembershipPageState extends State<MembershipPage>
                   MjInkCapsule(
                     label: _kPayGroupNames[g.id] ?? g.name,
                     active: _pickedGroups.contains(g.id),
-                    onTap: () {
-                      setState(() {
-                        if (_pickedGroups.contains(g.id)) {
-                          _pickedGroups.remove(g.id);
-                        } else if (_pickedGroups.length < 3) {
-                          _pickedGroups.add(g.id);
-                        } else {
-                          _error = L10n.t('最多选择 3 个模型群组。',
-                              'You can choose up to 3 groups.');
-                        }
-                      });
-                    },
+                    onTap: locked
+                        ? null
+                        : () {
+                            setState(() {
+                              if (_pickedGroups.contains(g.id)) {
+                                _pickedGroups.remove(g.id);
+                              } else if (_pickedGroups.length < 3) {
+                                _pickedGroups.add(g.id);
+                              } else {
+                                _error = L10n.t('最多选择 3 个模型群组。',
+                                    'You can choose up to 3 groups.');
+                              }
+                            });
+                          },
                   ),
               ],
             ),
             const SizedBox(height: MjGrid.s3),
-            MjPillButton(
-              key: const ValueKey('membership-save-groups'),
-              label: _savingGroups
-                  ? L10n.t('保存中…', 'Saving...')
-                  : L10n.t('保存所选模型', 'Save selected groups'),
-              expand: true,
-              onPressed: _savingGroups ? null : _saveGroups,
-            ),
+            if (!locked)
+              MjPillButton(
+                key: const ValueKey('membership-save-groups'),
+                label: _savingGroups
+                    ? L10n.t('保存中…', 'Saving...')
+                    : L10n.t('确认选择（以后不可更改）', 'Confirm (cannot be changed)'),
+                expand: true,
+                onPressed: _savingGroups ? null : _saveGroups,
+              ),
           ],
         ),
       ),

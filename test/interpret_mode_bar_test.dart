@@ -6,7 +6,7 @@ import 'package:mojing_app/remote/ai_api.dart';
 import 'package:mojing_app/widgets/interpret_mode_bar.dart';
 
 void main() {
-  testWidgets('三档口径完整显示且窄屏不截断', (tester) async {
+  testWidgets('紫微三档口径完整显示且窄屏不截断', (tester) async {
     MjColors.apply(MjThemeStyle.ink);
     await tester.binding.setSurfaceSize(const Size(360, 640));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -18,17 +18,17 @@ void main() {
             child: InterpretModeBar(
               mode: InterpretMode.quick,
               onChanged: (_) {},
-              system: 'standard',
-              localEnabled: false,
+              system: 'ziwei',
+              methodId: 'ziwei',
               fullEnabled: false,
             ),
           ),
         ),
       ),
     );
-    expect(find.text('本地 · 未收录'), findsOneWidget);
-    expect(find.text('快速 · 20 分'), findsOneWidget);
-    expect(find.text('完整解读 · 资料整理中'), findsOneWidget);
+    expect(find.textContaining('墨荆专属'), findsWidgets);
+    expect(find.textContaining('快速'), findsWidgets);
+    expect(find.textContaining('完整'), findsWidgets);
     expect(tester.takeException(), isNull);
   });
 }

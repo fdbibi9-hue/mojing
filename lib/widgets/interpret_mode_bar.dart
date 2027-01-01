@@ -13,8 +13,6 @@ String interpretStartButtonLabel(
 }) {
   if (retry) return '重试解读（不重复扣积分）';
   switch (mode) {
-    case InterpretMode.local:
-      return '查看本地摘要（免费）';
     case InterpretMode.quick:
       return costLabel == null || costLabel.isEmpty
           ? '开始快速解读'
@@ -23,16 +21,18 @@ String interpretStartButtonLabel(
       return costLabel == null || costLabel.isEmpty
           ? '开始完整解读'
           : '开始完整解读（消耗 $costLabel）';
+    case InterpretMode.exclusive:
+      return costLabel == null || costLabel.isEmpty
+          ? '开始墨荆专属解读'
+          : '开始墨荆专属解读（消耗 $costLabel）';
   }
 }
 
-/// 解读三档统一切换条：本地 / 快速 / 完整。
+/// 解读档位切换条：快速 / 完整；紫微斗数额外提供「墨荆专属」。
 ///
-/// - 本地：本地模板，断网可用，最快，不耗积分；
-/// - 快速：基础盘面充实解读，不少于 1000 字（quick 价）；
-/// - 完整：基础盘面 + 本门口径资料深度长文，不少于 5000 字（full 价）；该门没资料时置灰。
-///
-/// 切换档位只更新当前选择，不会自动发起解读；用户需再点「开始解读」。
+/// - 快速：只依据这张盘的基本信息解读；
+/// - 完整：基础盘面 + 古籍资料目录与原文；
+/// - 墨荆专属：完整基础上加入墨荆紫微数据集，仅紫微斗数可用，价格 = 完整 × 2。
 class InterpretModeBar extends StatelessWidget {
   const InterpretModeBar({
     super.key,
@@ -42,8 +42,6 @@ class InterpretModeBar extends StatelessWidget {
     this.rewards,
     this.fullEnabled = true,
     this.fullHint = '本门暂未收录完整口径资料',
-    this.localEnabled = true,
-    this.localHint = '本门暂未收录本地模板',
     this.methodId,
   });
 
@@ -58,18 +56,16 @@ class InterpretModeBar extends StatelessWidget {
   final bool fullEnabled;
   final String fullHint;
 
-  /// 有没有写本地模板；false → 本地按钮置灰（没写本地解读的门）
-  final bool localEnabled;
-  final String localHint;
-
   /// 门类 id。传入后，完整解读是否可用、按钮文字和提示语以线上配置为准。
   final String? methodId;
 
-  static const List<InterpretMode> _all = [
-    InterpretMode.local,
-    InterpretMode.quick,
-    InterpretMode.full,
-  ];
+  bool get _supportsExclusive => system == 'ziwei' && methodId == 'ziwei';
+
+  List<InterpretMode> get _all => [
+        InterpretMode.quick,
+        InterpretMode.full,
+        if (_supportsExclusive) InterpretMode.exclusive,
+      ];
 
   bool _fullOn(MjFullInterpretConfig cfg) {
     final id = methodId;
@@ -89,6 +85,7 @@ class InterpretModeBar extends StatelessWidget {
     final cfg = RemoteConfigService.instance.config.fullInterpret;
     final fullOn = _fullOn(cfg);
     final fullHintText = cfg.disabledHint;
+    final modes = _all;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -101,13 +98,13 @@ class InterpretModeBar extends StatelessWidget {
           ),
           child: Row(
             children: [
-              for (final m in _all)
+              for (final m in modes)
                 Expanded(
                   child: Padding(
                     padding: EdgeInsets.only(
-                      right: m == _all.last ? 0 : 4,
+                      right: m == modes.last ? 0 : 4,
                     ),
-                    child: _chip(context, m),
+                    child: _chip(context, m, cfg, fullOn, fullHintText),
                   ),
                 ),
             ],
@@ -115,9 +112,14 @@ class InterpretModeBar extends StatelessWidget {
         ),
         const SizedBox(height: MjGrid.s2),
         Text(
-          mode == InterpretMode.local
-              ? '当前模式：本地摘要。确认后点击下方按钮查看，不会自动开始。'
-              : '当前模式：${mode.label}解读。确认后点击下方「开始解读」，不会自动发起请求。',
+          switch (mode) {
+            InterpretMode.quick =>
+              '当前模式：快速解读。只依据这张盘的基本信息做重点解读，确认后点击下方「开始解读」，不会自动发起请求。',
+            InterpretMode.full =>
+              '当前模式：完整解读。在基础盘面之上带入古籍资料目录与原文，确认后点击下方「开始解读」，不会自动发起请求。',
+            InterpretMode.exclusive =>
+              '当前模式：墨荆专属解读。完整解读基础上再加入墨荆紫微数据集，价格是完整解读的 2 倍，确认后点击下方「开始解读」。',
+          },
           style: TextStyle(
             fontFamily: MjFont.sans,
             fontSize: MjFont.tiny,
@@ -125,47 +127,46 @@ class InterpretModeBar extends StatelessWidget {
             color: MjColors.textMuted,
           ),
         ),
-        if (!fullOn || !localEnabled) ...[
+        if (_supportsExclusive) ...[
+          const SizedBox(height: 4),
+          Text(
+            '「墨荆专属解读」只有紫微斗数有，其他术数暂不提供。',
+            style: TextStyle(
+              fontFamily: MjFont.sans,
+              fontSize: MjFont.tiny,
+              height: 1.6,
+              color: MjColors.goldLine,
+            ),
+          ),
+        ],
+        if (!fullOn) ...[
           const SizedBox(height: MjGrid.s2),
-          if (!localEnabled)
-            Text(
-              '$localHint，本地档暂不可用；可切换「快速」或「完整」由 AI 解读。',
-              style: TextStyle(
-                fontFamily: MjFont.sans,
-                fontSize: MjFont.tiny,
-                height: 1.7,
-                color: MjColors.textMuted,
-              ),
+          Text(
+            fullHintText,
+            style: TextStyle(
+              fontFamily: MjFont.sans,
+              fontSize: MjFont.tiny,
+              height: 1.7,
+              color: MjColors.textMuted,
             ),
-          if (!fullOn)
-            Text(
-              fullHintText,
-              style: TextStyle(
-                fontFamily: MjFont.sans,
-                fontSize: MjFont.tiny,
-                height: 1.7,
-                color: MjColors.textMuted,
-              ),
-            ),
+          ),
         ],
       ],
     );
   }
 
-  Widget _chip(BuildContext context, InterpretMode m) {
-    final localOff = m == InterpretMode.local && !localEnabled;
-    final cfg = RemoteConfigService.instance.config.fullInterpret;
-    final fullOn = _fullOn(cfg);
-    final disabled = localOff || (m == InterpretMode.full && !fullOn);
+  Widget _chip(
+    BuildContext context,
+    InterpretMode m,
+    MjFullInterpretConfig cfg,
+    bool fullOn,
+    String fullHintText,
+  ) {
+    final disabled = m != InterpretMode.quick && !fullOn;
     final selected = mode == m;
-    final label = m == InterpretMode.local
-        ? (localOff ? '本地 · 未收录' : '本地 · 免费')
-        : disabled
+    final label = disabled
         ? cfg.disabledLabel
         : '${m.label} · ${interpretCostLabel(system, m, rewards)}';
-    final hint = localOff
-        ? localHint
-        : cfg.disabledHint;
     final fg = selected
         ? MjColors.textOnGold
         : disabled
@@ -179,7 +180,7 @@ class InterpretModeBar extends StatelessWidget {
             ..showSnackBar(
               SnackBar(
                 content: Text(
-                  hint,
+                  fullHintText,
                   style: const TextStyle(
                     fontFamily: MjFont.sans,
                     fontSize: 12.5,

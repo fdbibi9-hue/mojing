@@ -26,6 +26,7 @@ import '../engine/local_conclusion.dart';
 import '../widgets/local_conclusion_card.dart';
 import '../widgets/followup_panel.dart';
 import '../widgets/page_shell.dart';
+import '../widgets/vip1_group_dialog.dart';
 import '../widgets/states.dart';
 import '../widgets/surface.dart';
 import '../state/copy_text.dart';
@@ -280,6 +281,11 @@ class _HemingPageState extends State<HemingPage> {
       // 双方都起出盘 = 合盘有结果，综合页其余四项随之解锁
       if (_chartA != null && _chartB != null) {
         await state.markSynastryDone();
+        if (mounted) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) maybeShowVip1GroupPicker(context);
+          });
+        }
       }
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -295,18 +301,6 @@ class _HemingPageState extends State<HemingPage> {
     final m = _mode;
     if (chartA == null || chartB == null) {
       setState(() => _interp.setError(m, '请先填写并起盘双方出生信息'));
-      return;
-    }
-    if (m == InterpretMode.local) {
-      final localText = _localTemplate();
-      setState(() => _interp.setSuccess(m, localText));
-      AiHistoryStore.add(
-        method: 'heming',
-        title: '紫微合盘',
-        mode: 'local',
-        text: localText,
-        scope: state.user?.id ?? 'guest',
-      );
       return;
     }
     setState(() {
@@ -374,12 +368,7 @@ class _HemingPageState extends State<HemingPage> {
         },
       };
 
-  /// 本地模板（离线，不耗积分）：两张命盘各出一份长文模板（≥1000 字）。
-  String _localTemplate() {
-    final a = ziweiLocalText(_chartA!, title: '紫微合盘 · 甲方');
-    final b = ziweiLocalText(_chartB!, title: '紫微合盘 · 乙方');
-    return '【本地模板 · 紫微合盘】\n\n$a\n\n$b';
-  }
+
 
   void _haptic() => AppScope.read(context).triggerHaptic();
 
@@ -598,7 +587,7 @@ class _HemingPageState extends State<HemingPage> {
             ),
             const SizedBox(height: MjGrid.s3),
             // 追问面板（多轮上下文，首解原文保持不变）
-            if (_mode != InterpretMode.local && _chartA != null && _chartB != null)
+            if (_chartA != null && _chartB != null)
               Padding(
                 padding: const EdgeInsets.only(top: 4),
                 child: FollowUpPanel(

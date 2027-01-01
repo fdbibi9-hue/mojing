@@ -26,6 +26,7 @@ import '../engine/types.dart';
 import '../remote/api_client.dart';
 import '../remote/auth_api.dart';
 import '../remote/history_api.dart';
+import '../remote/my_chart_api.dart';
 import '../core/smart_model_select.dart';
 import 'stores.dart';
 import 'perf.dart';
@@ -150,6 +151,29 @@ class AppState extends ChangeNotifier {
   List<BirthInfo> get history => List.unmodifiable(_history);
   BirthInfo? get lastBirth => _lastBirth;
   List<BirthTrashEntry> get historyTrash => List.unmodifiable(_historyTrash);
+
+  /// 当前选中的「我的命盘」。QQ 机器人会读取这一张来查个人黄历与今日运势。
+  String _myChartKey = '';
+  Future<void>? _myChartSyncInFlight;
+  static const MyChartApi _myChartApi = MyChartApi();
+
+  /// 当前「我的命盘」；未显式选择时回落到最近一条排盘记录。
+  BirthInfo? get myChart {
+    final key = _myChartKey;
+    if (key.isNotEmpty) {
+      for (final b in _history) {
+        if (_birthKey(b) == key) return b;
+      }
+    }
+    if (_history.isNotEmpty) return _history.first;
+    return _lastBirth;
+  }
+
+  /// 当前命盘的稳定键（供选择器高亮用）。
+  String? get myChartKey {
+    final b = myChart;
+    return b == null ? null : _birthKey(b);
+  }
 
   /// 每日黄历当前人物：`public` 为大众黄历，其余为命盘键。
   static const String almanacPublicKey = 'public';
@@ -539,10 +563,17 @@ class AppState extends ChangeNotifier {
           _almanacPersonKey = person;
         }
       } catch (_) {}
+      try {
+        final myKey = sp.getString('mj.myChartKey');
+        if (myKey != null && myKey.isNotEmpty) _myChartKey = myKey;
+      } catch (_) {}
 
       // 有 token 就补一次账户信息；失败不踢人（可能只是离线）
       if (isLoggedIn) {
-        unawaited(refreshUser().then((_) => syncHistoryFromCloud()));
+        unawaited(refreshUser().then((_) async {
+          await syncHistoryFromCloud();
+          await syncMyChartWithCloud();
+        }));
       }
     } catch (_) {
       // SharedPreferences 整体失败时仍结束启动，避免卡在开屏
@@ -571,6 +602,7 @@ class AppState extends ChangeNotifier {
     await _persistCachedUser();
     notifyListeners();
     unawaited(syncHistoryFromCloud());
+    unawaited(syncMyChartWithCloud());
   }
 
   Future<void> register({
@@ -603,6 +635,7 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     unawaited(refreshUser());
     unawaited(syncHistoryFromCloud());
+    unawaited(syncMyChartWithCloud());
   }
 
   Future<void> logout() async {
@@ -828,6 +861,87 @@ class AppState extends ChangeNotifier {
     } catch (_) {}
   }
 
+  /// 选择「我的命盘」，立即保存并同步到账号（QQ 机器人随后可读取）。
+  Future<void> setMyChart(BirthInfo birth) async {
+    final key = _birthKey(birth);
+    _myChartKey = key;
+    notifyListeners();
+    try {
+      final sp = _prefs ?? await SharedPreferences.getInstance();
+      _prefs ??= sp;
+      await sp.setString('mj.myChartKey', key);
+      await sp.setString('mj.lastBirth', jsonEncode(_encodeBirth(birth)));
+    } catch (_) {}
+    await _pushMyChartToCloud();
+  }
+
+  /// 清除「我的命盘」选择（不删除本地排盘记录）。
+  Future<void> clearMyChart() async {
+    _myChartKey = '';
+    notifyListeners();
+    try {
+      final sp = _prefs ?? await SharedPreferences.getInstance();
+      _prefs ??= sp;
+      await sp.remove('mj.myChartKey');
+    } catch (_) {}
+    await _pushMyChartToCloud();
+  }
+
+  Future<void> _pushMyChartToCloud() async {
+    final t = _token;
+    if ((t ?? '').isEmpty) return;
+    final b = myChart;
+    try {
+      await _myChartApi.save(t!, b == null ? null : _encodeBirth(b));
+    } catch (_) {
+      // 离线时保留本地选择，下次登录/启动时自动补同步
+    }
+  }
+
+  /// 登录/启动后与云端对齐「我的命盘」：云端有而本地没有时采用云端，
+  /// 否则把本地选择（或最近一条排盘）补传到服务器。失败不影响本地使用。
+  Future<void> syncMyChartWithCloud() async {
+    final t = _token;
+    if ((t ?? '').isEmpty) return;
+    final running = _myChartSyncInFlight;
+    if (running != null) return running;
+    late final Future<void> task;
+    task = () async {
+      try {
+        final remote = await _myChartApi.fetch(t!);
+        final rb = remote == null ? null : _decodeBirth(remote);
+        final local = myChart;
+        if (rb != null && local == null) {
+          final key = _birthKey(rb);
+          _myChartKey = key;
+          _history = [rb, ..._history.where((b) => _birthKey(b) != key)];
+          if (_history.length > 50) {
+            _history = _history.sublist(0, 50);
+            final keep = {for (final b in _history) _birthKey(b)};
+            _historyFlags.removeWhere((k, _) => !keep.contains(k));
+          }
+          await _persistHistory();
+          try {
+            final sp = _prefs ?? await SharedPreferences.getInstance();
+            _prefs ??= sp;
+            await sp.setString('mj.myChartKey', key);
+          } catch (_) {}
+          notifyListeners();
+        } else if (local != null) {
+          await _myChartApi.save(t!, _encodeBirth(local));
+        }
+      } catch (_) {
+        // 云端不可用时保持本地数据
+      }
+    }();
+    _myChartSyncInFlight = task;
+    try {
+      await task;
+    } finally {
+      if (identical(_myChartSyncInFlight, task)) _myChartSyncInFlight = null;
+    }
+  }
+
   Future<void> rememberBirth(BirthInfo birth, {String? kind}) async {
     _lastBirth = birth;
     // 同一人（年月日时性别相同）只留最新一条，避免历史页刷屏
@@ -915,6 +1029,8 @@ class AppState extends ChangeNotifier {
   Future<void> removeHistories(Iterable<BirthInfo> births) async {
     final keys = births.map(_birthKey).toSet();
     if (keys.isEmpty) return;
+    final myBefore = myChart;
+    final myRemoved = myBefore != null && keys.contains(_birthKey(myBefore));
     final removed = _history.where((b) => keys.contains(_birthKey(b))).toList();
     if (removed.isEmpty) return;
     final now = DateTime.now().millisecondsSinceEpoch;
@@ -948,8 +1064,17 @@ class AppState extends ChangeNotifier {
         );
       }
     }
+    if (keys.contains(_myChartKey)) {
+      _myChartKey = next.isEmpty ? '' : _birthKey(next.first);
+      if (_myChartKey.isEmpty) {
+        await _prefs?.remove('mj.myChartKey');
+      } else {
+        await _prefs?.setString('mj.myChartKey', _myChartKey);
+      }
+    }
     await _persistHistory();
     notifyListeners();
+    if (myRemoved) unawaited(_pushMyChartToCloud());
   }
 
   /// 从回收站恢复命盘记录；恢复后回到历史列表最前，并保留原来的出生信息。
@@ -1318,6 +1443,10 @@ class AppState extends ChangeNotifier {
       if (flags.kind.isNotEmpty) 'kind': flags.kind,
     };
   }
+
+  /// 供云端同步与测试使用的公开编解码包装。
+  static Map<String, dynamic> encodeBirth(BirthInfo b) => _encodeBirth(b);
+  static BirthInfo? decodeBirth(dynamic json) => _decodeBirth(json);
 
   static Map<String, dynamic> _encodeBirth(BirthInfo b) => {
     'y': b.year,

@@ -54,7 +54,7 @@ const Map<String, MethodStyle> kMethodStyles = {
     seal: '庚',
     accent: _ochre,
     motto: '四柱八字的十神生克，看日主与月令的消长',
-    tips: ['出生时辰不确定可用「八字 · 时辰反推」', '大运顺逆按年干阴阳判定', '可先看本地解读再决定是否用 AI'],
+    tips: ['出生时辰不确定可用「八字 · 时辰反推」', '大运顺逆按年干阴阳判定', '可先看快速解读再决定是否用完整解读'],
     questionHint: '例如：我适合什么行业？',
   ),
   'vedic': MethodStyle(

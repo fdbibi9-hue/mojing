@@ -2439,13 +2439,9 @@ class _ShushuWorkbenchPageState extends State<ShushuWorkbenchPage> {
           fullEnabled: methodNoteOf(def.id) != null,
           methodId: def.id,
           fullHint: '本门暂未收录完整口径资料',
-          localEnabled: false,
-          localHint: '本门暂未收录本地模板',
-          modeHint: _mode == InterpretMode.local
-              ? '本地模式不联网、不耗积分，只显示上面的盘面与口径。'
-              : _mode == InterpretMode.quick
-                  ? '快速：结合盘面事实充实解读（不少于 1000 字），约 1–1.5 分钟，消耗 ${_costLabel(InterpretMode.quick, state.rewards)}。'
-                  : '完整：结合全量资料分章深入（不少于 5000 字），约 3分半–5分半，消耗 ${_costLabel(InterpretMode.full, state.rewards)}。',
+          modeHint: _mode == InterpretMode.quick
+              ? '快速：只依据这张盘的基本信息做重点解读（不少于 1000 字），约 1–1.5 分钟，消耗 ${_costLabel(InterpretMode.quick, state.rewards)}。'
+              : '完整：基础盘面加上古籍资料目录与原文（不少于 5000 字），约 3分半–5分半，消耗 ${_costLabel(InterpretMode.full, state.rewards)}。',
           afterPickerGap: MjGrid.s4,
           error: aiError == null
               ? null
@@ -2468,20 +2464,18 @@ class _ShushuWorkbenchPageState extends State<ShushuWorkbenchPage> {
           progressLabel: '${def.name} · AI 解读生成中',
           text: aiText,
           resultTitle: '${def.name} · ${_mode.label}',
-          startLabel: _mode == InterpretMode.local
-              ? '已在上方显示'
-              : interpretStartButtonLabel(
-                  _mode,
-                  retry: aiError != null,
-                  costLabel: _costLabel(_mode, state.rewards),
-                ),
-          startFilled: _mode != InterpretMode.local,
-          startEnabled: _mode != InterpretMode.local,
+          startLabel: interpretStartButtonLabel(
+            _mode,
+            retry: aiError != null,
+            costLabel: _costLabel(_mode, state.rewards),
+          ),
+          startFilled: true,
+          startEnabled: true,
           onStart: () => _interpret(),
           followUp: (!aiBusy &&
                   aiText != null &&
                   aiText.trim().isNotEmpty &&
-                  _mode != InterpretMode.local)
+                  true)
               ? FollowUpPanel(
                   key: ValueKey(
                     'shushu-followup-${def.id}-${_mode.key}-${aiText.hashCode}',
@@ -2630,7 +2624,6 @@ class _TextLine extends StatelessWidget {
 
 /// 某种 AI 解读模式的积分消耗（服务端 /rewards 定价；拿不到时用默认价）。
 String _costLabel(InterpretMode m, MjRewards? rw) {
-  if (m == InterpretMode.local) return '免费';
   final v = m == InterpretMode.quick ? (rw?.quick ?? 20) : (rw?.full ?? 50);
   final t = v == v.roundToDouble() ? v.round().toString() : v.toStringAsFixed(1);
   return '$t 分';

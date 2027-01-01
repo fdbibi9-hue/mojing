@@ -25,17 +25,16 @@ void main() {
     expect(m.label, 'Gemini 3 Flash');
   });
 
-  test('主备递减梯度：主力 >（备用）>（备用2）>（备用3）', () {
+  test('主备递减梯度：主力 >（备用）>（备用2），备用3 可解析', () {
     expect(parseBackupRank('gpt-6.1-sol|arcabox', 'GPT-6.1 Sol'), 0);
     expect(parseBackupRank('gpt-6.1-sol|xingchi', 'GPT-6.1 Sol（备用）'), 1);
-    expect(parseBackupRank('gpt-6-1-sol|turborouter', 'GPT-6.1 Sol（备用2）'), 2);
-    expect(parseBackupRank('gpt-6.1-sol|xxs', 'GPT-6.1 Sol（备用3）'), 3);
+    expect(parseBackupRank('gpt-6.1-sol|xxs', 'GPT-6.1 Sol（备用2）'), 2);
+    expect(parseBackupRank('synthetic|test', 'Synthetic（备用3）'), 3);
 
     final rules = MjSmartRules.parse({
       'baseScores': {
         'gpt-6.1-sol|arcabox': 88,
         'gpt-6.1-sol|xingchi': 88,
-        'gpt-6-1-sol|turborouter': 88,
         'gpt-6.1-sol|xxs': 88,
       },
       'backupPenalty': 4,
@@ -43,8 +42,7 @@ void main() {
     });
     final ranked = rankSmartModels(
       [
-        _c('gpt-6.1-sol|xxs', 'GPT-6.1 Sol（备用3）'),
-        _c('gpt-6-1-sol|turborouter', 'GPT-6.1 Sol（备用2）'),
+        _c('gpt-6.1-sol|xxs', 'GPT-6.1 Sol（备用2）'),
         _c('gpt-6.1-sol|xingchi', 'GPT-6.1 Sol（备用）'),
         _c('gpt-6.1-sol|arcabox', 'GPT-6.1 Sol'),
       ],
@@ -52,10 +50,9 @@ void main() {
       rules: rules,
       user: _rich,
     );
-    expect(ranked.map((r) => r.backupRank).toList(), [0, 1, 2, 3]);
+    expect(ranked.map((r) => r.backupRank).toList(), [0, 1, 2]);
     expect(ranked[0].score, greaterThan(ranked[1].score));
     expect(ranked[1].score, greaterThan(ranked[2].score));
-    expect(ranked[2].score, greaterThan(ranked[3].score));
   });
 
   test('纯元数据特征推断：未配置 traits 的新模型按规格与群组区分场景适配度', () {

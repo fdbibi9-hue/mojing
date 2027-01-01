@@ -7,6 +7,7 @@ library;
 import '../ui_kit.dart';
 
 import '../data/schools.dart';
+import '../data/chart_knowledge.dart';
 import '../data/local_templates.dart';
 import '../design/tokens.dart';
 import '../engine/iztro/chart_builder.dart';
@@ -22,6 +23,7 @@ import '../widgets/interpret_result.dart';
 import '../widgets/interpret_session.dart';
 import '../widgets/followup_panel.dart';
 import '../widgets/page_shell.dart';
+import '../widgets/vip1_group_dialog.dart';
 import '../widgets/school_chips.dart';
 import '../widgets/states.dart';
 import 'auth_page.dart';
@@ -29,6 +31,8 @@ import 'knowledge_star_page.dart';
 import '../engine/local_conclusion.dart';
 import '../widgets/local_conclusion_card.dart';
 import '../widgets/chart_guide.dart';
+import '../widgets/chart_knowledge_links.dart';
+import 'dataset_page.dart';
 
 class ChartPage extends StatefulWidget {
   const ChartPage({
@@ -115,7 +119,6 @@ class _ChartPageState extends State<ChartPage> {
     return !_interp.isBusy(_mode) &&
         aiText != null &&
         aiText.trim().isNotEmpty &&
-        _mode != InterpretMode.local &&
         _chart != null;
   }
 
@@ -184,6 +187,9 @@ class _ChartPageState extends State<ChartPage> {
         _chart = chart;
         _busy = false;
       });
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) maybeShowVip1GroupPicker(context);
+      });
     } on MjEngineException catch (e) {
       setState(() {
         _error = e.message;
@@ -197,24 +203,39 @@ class _ChartPageState extends State<ChartPage> {
     }
   }
 
+  Map<String, dynamic> _chartPayload(ZiweiChart c) {
+    final j = c.toJson();
+    j['birthInfo'] = {
+      'year': c.birthInfo.year,
+      'month': c.birthInfo.month,
+      'day': c.birthInfo.day,
+      'hour': c.birthInfo.hour,
+      'gender': c.birthInfo.gender,
+      if (c.birthInfo.name != null) 'name': c.birthInfo.name,
+      if (c.birthInfo.city != null) 'city': c.birthInfo.city,
+      if (c.birthInfo.longitude != null) 'longitude': c.birthInfo.longitude,
+    };
+    j['daXians'] = [
+      for (final d in c.daXians)
+        {
+          'startAge': d.startAge,
+          'endAge': d.endAge,
+          'palaceBranch': d.branch,
+          'palaceName': c.palaces
+              .where((p) => p.branch == d.branch)
+              .map((p) => p.name)
+              .fold<String>('', (a, b) => b),
+          'stemIndex': d.stem,
+        },
+    ];
+    return j;
+  }
+
   Future<void> _interpret({InterpretMode? mode}) async {
     final chart = _chart;
     if (chart == null) return;
     final m = mode ?? _mode;
     final state = AppScope.read(context);
-    if (m == InterpretMode.local) {
-      // 本地模板：不联网、不耗积分、最快
-      final localText = _localTemplate(chart);
-      setState(() => _interp.setSuccess(m, localText));
-      AiHistoryStore.add(
-        method: 'ziwei',
-        title: '紫微斗数',
-        mode: 'local',
-        text: localText,
-        scope: state.user?.id ?? 'guest',
-      );
-      return;
-    }
     if (!state.isLoggedIn) {
       setState(() => _interp.setError(m, '解读需要登录'));
       return;
@@ -271,38 +292,7 @@ class _ChartPageState extends State<ChartPage> {
   }
 
   /// 本地模板（离线，不耗积分）：交给共用的长文模板（≥1000 字）。
-  String _localTemplate(ZiweiChart c) => ziweiLocalText(c);
 
-  /// 传给 `/api/interpret` 的完整命盘 JSON：`ZiweiChart.toJson()` + `birthInfo`。
-  /// 服务端 `chartToPromptText()` 需要 birthInfo 与十二宫星曜全量；
-  /// 另附 `ziweiFactsFromChart()` 作为服务端校验失败时的兜底事实层。
-  Map<String, dynamic> _chartPayload(ZiweiChart c) {
-    final j = c.toJson();
-    j['birthInfo'] = {
-      'year': c.birthInfo.year,
-      'month': c.birthInfo.month,
-      'day': c.birthInfo.day,
-      'hour': c.birthInfo.hour,
-      'gender': c.birthInfo.gender,
-      if (c.birthInfo.name != null) 'name': c.birthInfo.name,
-      if (c.birthInfo.city != null) 'city': c.birthInfo.city,
-      if (c.birthInfo.longitude != null) 'longitude': c.birthInfo.longitude,
-    };
-    j['daXians'] = [
-      for (final d in c.daXians)
-        {
-          'startAge': d.startAge,
-          'endAge': d.endAge,
-          'palaceBranch': d.branch,
-          'palaceName': c.palaces
-              .where((p) => p.branch == d.branch)
-              .map((p) => p.name)
-              .fold<String>('', (a, b) => b),
-          'stemIndex': d.stem,
-        },
-    ];
-    return j;
-  }
 
   /// 切换解读档位：只切换展示，已有结果直接显示；绝不自动发起解读。
   void _switchMode(InterpretMode m) {
@@ -466,8 +456,7 @@ class _ChartPageState extends State<ChartPage> {
           followUp: (!aiBusy &&
                   aiText != null &&
                   aiText.trim().isNotEmpty &&
-                  _mode != InterpretMode.local &&
-                  _chart != null)
+                            _chart != null)
               ? KeyedSubtree(
                   key: _followAnchor,
                   child: FollowUpPanel(
@@ -515,9 +504,35 @@ class _ChartPageState extends State<ChartPage> {
                 )
               : null,
         ),
+        const SizedBox(height: MjGrid.s4),
+        ChartKnowledgeLinks(
+          terms: ziweiKnowledgeTerms(_chart!),
+          onTap: _openKnowledgeTerm,
+        ),
         const SizedBox(height: MjGrid.s8),
       ],
     );
   }
 
+  void _openKnowledgeTerm(ChartKnowledgeTerm term) {
+    if (term.kind == 'star' && term.star != null) {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => KnowledgeStarPage(
+            star: term.star!,
+            topicKey: term.topic ?? 'overview',
+          ),
+        ),
+      );
+      return;
+    }
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => DatasetPage(
+          initialId: term.datasetId ?? 'ziwei',
+          initialQuery: term.query,
+        ),
+      ),
+    );
+  }
 }

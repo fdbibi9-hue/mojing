@@ -499,7 +499,7 @@ class _AiHistoryPageState extends State<AiHistoryPage> {
   }
 
   static String _modeLabel(String mode) => switch (mode) {
-    'local' => '本地',
+    'exclusive' => '墨荆专属',
     'full' => '完整',
     _ => '快速',
   };

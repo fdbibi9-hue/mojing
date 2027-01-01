@@ -90,14 +90,14 @@ class InterpretProgressCard extends StatelessWidget {
     final p = progress ??
         AiProgress(
           fraction: 0.04,
-          etaSeconds: followUp ? 45 : (mode == InterpretMode.full ? 260 : 75),
+          etaSeconds: followUp ? 45 : (mode.isFullLike ? 260 : 75),
           elapsedSeconds: 0,
           stage: '正在连接模型…',
         );
     final fraction = p.fraction.clamp(0.0, 1.0).toDouble();
     final percent = (fraction * 100).round();
     final etaText = interpretEtaRangeText(
-      full: mode == InterpretMode.full,
+      full: mode.isFullLike,
       etaSeconds: p.etaSeconds,
       elapsedSeconds: p.elapsedSeconds,
       chars: p.chars,
@@ -214,7 +214,7 @@ class InterpretProgressCard extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            mode == InterpretMode.full
+            mode.isFullLike
                 ? MjUxCopy.interpretFullWait
                 : MjUxCopy.interpretQuickWait,
             style: TextStyle(

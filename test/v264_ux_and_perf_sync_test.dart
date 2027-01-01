@@ -161,7 +161,7 @@ void main() {
     });
 
     test('解读开始按钮明确标出动作与积分消耗', () {
-      expect(interpretStartButtonLabel(InterpretMode.local), '查看本地摘要（免费）');
+      expect(interpretStartButtonLabel(InterpretMode.quick), '开始快速解读');
       expect(
         interpretStartButtonLabel(InterpretMode.quick, costLabel: '20 分'),
         '开始快速解读（消耗 20 分）',

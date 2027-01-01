@@ -382,10 +382,17 @@ class AiHistoryStore {
     try {
       final list = jsonDecode(raw);
       if (list is! List) return const [];
-      return [
-        for (final e in list)
-          if (AiHistoryEntry.tryParse(e) case final x?) x,
-      ];
+      final parsed = <AiHistoryEntry>[];
+      for (final e in list) {
+        final x = AiHistoryEntry.tryParse(e);
+        // 本地解读已下线：旧版本留下的 mode=local 记录直接剔除并回写清理。
+        if (x == null || x.mode == 'local') continue;
+        parsed.add(x);
+      }
+      if (parsed.length != list.length) {
+        await sp.setString(_keyOf(scope), jsonEncode([for (final x in parsed) x.toJson()]));
+      }
+      return parsed;
     } catch (_) {
       return const [];
     }
@@ -399,6 +406,7 @@ class AiHistoryStore {
     String? model,
     String scope = 'guest',
   }) async {
+    if (mode == 'local') return null;
     final t = text.trim();
     if (t.isEmpty) return null;
     final at = DateTime.now().millisecondsSinceEpoch;
