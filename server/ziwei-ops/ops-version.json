@@ -1,12 +1,12 @@
 {
-  "versionCode": 1000009,
-  "versionName": "1.3.1",
+  "versionCode": 1000013,
+  "versionName": "1.3.5",
   "apkUrl": "",
-  "apkSize": "20.0 MB",
-  "sha256": "ca7abde46c04ab55941020fdc026776c187d5a87c8209bb96bc7063822330eb3",
-  "notes": "墨荆运维 v1.3.1：修复「立即探测」未实时刷新（现绕过 120 秒缓存重新探测）；服务端对偶发网络抖动自动重试一次，避免 Android 安装包（CDN）探针误报失败。",
-  "publishedAt": "2026-12-30",
+  "apkSize": "18.93 MB",
+  "sha256": "8b2142dbdb7c084d27f2e8e425c638ece033246765eb57d1a4afd1f8cf5745ef",
+  "notes": "墨荆运维 v1.3.5：兑换码批量生成支持会员体验码与混合礼包码，可填写附赠会员天数与会员等级并真实发放到账；用户管理可查看并设置会员等级与到期时间；修复会员到期自动收回显示。",
+  "publishedAt": "2027-01-01",
   "deprecated": false,
   "webUrl": "https://shushu.cyou/ops/",
-  "updatedAt": "2026-12-30T03:02:02+08:00"
+  "updatedAt": "2027-01-01T16:53:00+08:00"
 }
