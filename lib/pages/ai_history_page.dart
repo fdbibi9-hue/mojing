@@ -25,6 +25,7 @@ class _AiHistoryPageState extends State<AiHistoryPage> {
   final _search = TextEditingController();
   String _query = '';
   String _filter = 'all';
+  String _personFilter = '';
 
   @override
   void didChangeDependencies() {
@@ -91,9 +92,10 @@ class _AiHistoryPageState extends State<AiHistoryPage> {
     return groups;
   }
 
-  List<AiHistoryEntry> get _visible {
+  /// 当前搜索与术数分类下、尚未按人筛选的记录。
+  List<AiHistoryEntry> get _baseFiltered {
     final q = _query.toLowerCase();
-    final filtered = _items.where((e) {
+    return _items.where((e) {
       if (_filter == 'pinned' && !e.pinned) return false;
       if (_filter != 'all' && _filter != 'pinned' && _bucket(e) != _filter) {
         return false;
@@ -103,6 +105,29 @@ class _AiHistoryPageState extends State<AiHistoryPage> {
           '${e.person ?? ''} ${e.title} ${e.method} ${e.snippet} ${e.text} ${e.model ?? ''}'
               .toLowerCase();
       return hay.contains(q);
+    }).toList();
+  }
+
+  List<String> get _people {
+    final counts = <String, int>{};
+    for (final e in _baseFiltered) {
+      final p = _personOf(e);
+      counts[p] = (counts[p] ?? 0) + 1;
+    }
+    final list = counts.keys.toList();
+    list.sort((a, b) {
+      final byCount = (counts[b] ?? 0).compareTo(counts[a] ?? 0);
+      if (byCount != 0) return byCount;
+      if (a == '未命名') return 1;
+      if (b == '未命名') return -1;
+      return a.compareTo(b);
+    });
+    return list;
+  }
+
+  List<AiHistoryEntry> get _visible {
+    final filtered = _baseFiltered.where((e) {
+      return _personFilter.isEmpty || _personOf(e) == _personFilter;
     }).toList();
     return [
       ...filtered.where((e) => e.pinned),
@@ -139,6 +164,39 @@ class _AiHistoryPageState extends State<AiHistoryPage> {
       );
   }
 
+  Future<void> _copyAll() async {
+    final visible = _visible;
+    if (visible.isEmpty) return;
+    final now = DateTime.now();
+    final b = StringBuffer()
+      ..writeln('墨荆 AI 解读历史（${visible.length} 条）')
+      ..writeln('导出时间：${_fmt(now.millisecondsSinceEpoch)}');
+    for (final g in _grouped(visible)) {
+      b.writeln('\n【${g.key}】');
+      for (final e in g.value) {
+        final title = e.title.isEmpty ? e.method : e.title;
+        b.writeln('${_fmt(e.at)} · $title（${_modeLabel(e.mode)}）');
+        b.writeln(e.text.trim());
+        b.writeln('---');
+      }
+    }
+    AppScope.maybeRead(context)?.triggerHaptic();
+    await copyToClipboard(b.toString());
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            '已复制 ${visible.length} 条解读记录',
+            style: const TextStyle(fontFamily: MjFont.sans, fontSize: 12.5),
+          ),
+          duration: const Duration(milliseconds: 1400),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+  }
+
   @override
   Widget build(BuildContext context) {
     final visible = _visible;
@@ -146,6 +204,19 @@ class _AiHistoryPageState extends State<AiHistoryPage> {
       title: 'AI 解读历史',
       subtitle: '按人分组 · 本机保存 · 最多 ${AiHistoryStore.max} 条',
       actions: [
+        if (_visible.isNotEmpty)
+          TextButton(
+            key: const ValueKey('ai-history-copy-all'),
+            onPressed: _copyAll,
+            child: Text(
+              '复制全部',
+              style: TextStyle(
+                fontFamily: MjFont.sans,
+                fontSize: MjFont.caption,
+                color: MjColors.goldBright,
+              ),
+            ),
+          ),
         if (_items.isNotEmpty)
           TextButton(
             onPressed: _clear,
@@ -266,6 +337,23 @@ class _AiHistoryPageState extends State<AiHistoryPage> {
               ],
             ),
           ),
+          if (_people.isNotEmpty) ...[
+            const SizedBox(height: MjGrid.s2),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  _personChip('', '全部人', _baseFiltered.length),
+                  for (final p in _people)
+                    _personChip(
+                      p,
+                      p,
+                      _baseFiltered.where((e) => _personOf(e) == p).length,
+                    ),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: MjGrid.s3),
           if (_loading)
             Padding(
@@ -310,6 +398,51 @@ class _AiHistoryPageState extends State<AiHistoryPage> {
           else
             ..._groupedWidgets(visible),
         ],
+      ),
+    );
+  }
+
+  Widget _personChip(String value, String label, int count) {
+    final active = _personFilter == value;
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: GestureDetector(
+        key: ValueKey('ai-history-person-${value.isEmpty ? 'all' : value}'),
+        onTap: () => setState(() => _personFilter = value),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(MjRadius.pill),
+            color: active
+                ? MjColors.goldBright.withValues(alpha: 0.16)
+                : MjColors.surfaceSubtle.withValues(alpha: 0.55),
+            border: Border.all(
+              color: active
+                  ? MjColors.goldBright
+                  : MjColors.goldLine.withValues(alpha: 0.22),
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.person_outline_rounded,
+                size: 13,
+                color: active ? MjColors.goldBright : MjColors.textMuted,
+              ),
+              const SizedBox(width: 4),
+              Text(
+                '$label $count',
+                style: TextStyle(
+                  fontFamily: MjFont.sans,
+                  fontSize: 11,
+                  fontWeight: active ? FontWeight.w600 : FontWeight.w400,
+                  color: active ? MjColors.goldBright : MjColors.textSecondary,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

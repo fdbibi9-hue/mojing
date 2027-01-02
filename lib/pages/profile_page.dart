@@ -3569,8 +3569,28 @@ class _MembershipCard extends StatelessWidget {
     final lv = r?.interpretLevel ?? 1;
     final lvName = r?.interpretLevelName ?? '初识';
     final lvCount = r?.interpretCount ?? 0;
-    final levelLine = L10n.t('解读等级 Lv.$lv · $lvName · 已解读 $lvCount 次·',
+    final levelLine = L10n.t('解读等级 Lv.$lv · $lvName · 已解读 $lvCount 次',
         'Reading Lv.$lv · ${L10n.auto(lvName)} · $lvCount reads');
+    const thresholds = <int, int>{
+      1: 0, 2: 3, 3: 10, 4: 25, 5: 50,
+      6: 100, 7: 200, 8: 400, 9: 800, 10: 1500,
+    };
+    final nextAt = r?.interpretNextThreshold;
+    final nextLv = r?.interpretNextLevel;
+    final nextName = r?.interpretNextName ?? '';
+    final remaining = r?.interpretRemaining ?? 0;
+    final curMin = thresholds[lv] ?? 0;
+    final progress = r == null
+        ? 0.0
+        : (nextAt == null || nextAt <= curMin
+            ? 1.0
+            : ((lvCount - curMin) / (nextAt - curMin)).clamp(0.0, 1.0));
+    final nextLine = r == null
+        ? L10n.t('登录后自动同步解读等级进度', 'Sign in to sync reading progress')
+        : nextAt == null
+            ? L10n.t('已达到最高等级 · 墨荆宗师', 'Maximum level reached · Mojing Master')
+            : L10n.t('距离 Lv.$nextLv ${L10n.auto(nextName)} 还差 $remaining 次解读',
+                '$remaining more readings to Lv.$nextLv ${L10n.auto(nextName)}');
     final sub = active
         ? L10n.t('每日免费解读剩余 ${r?.dailyFreeRemaining ?? 0}/${r?.dailyFreeLimit ?? 0} 次',
             'Daily free reads ${r?.dailyFreeRemaining ?? 0}/${r?.dailyFreeLimit ?? 0}')
@@ -3633,6 +3653,25 @@ class _MembershipCard extends StatelessWidget {
                       fontFamily: MjFont.sans,
                       fontSize: 10.5,
                       color: MjColors.goldLine,
+                    ),
+                  ),
+                  const SizedBox(height: 5),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(99),
+                    child: LinearProgressIndicator(
+                      value: progress,
+                      minHeight: 4,
+                      backgroundColor: MjColors.surfaceSubtle,
+                      valueColor: AlwaysStoppedAnimation<Color>(MjColors.goldBright),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    nextLine,
+                    style: TextStyle(
+                      fontFamily: MjFont.sans,
+                      fontSize: 10,
+                      color: MjColors.textMuted,
                     ),
                   ),
                 ],

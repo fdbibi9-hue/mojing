@@ -1803,9 +1803,75 @@ class _CraftNote extends StatelessWidget {
 }
 
 
-/// 主页「排盘记录」下方：AI 解读历史快捷入口。
-class _HomeAiHistoryEntry extends StatelessWidget {
+/// 主页「排盘记录」下方：AI 解读历史快捷入口（显示最近一次解读摘要）。
+class _HomeAiHistoryEntry extends StatefulWidget {
   const _HomeAiHistoryEntry();
+
+  @override
+  State<_HomeAiHistoryEntry> createState() => _HomeAiHistoryEntryState();
+}
+
+class _HomeAiHistoryEntryState extends State<_HomeAiHistoryEntry> {
+  List<AiHistoryEntry> _items = const [];
+  String _scope = '';
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final scope = AppScope.maybeOf(context)?.user?.id ?? 'guest';
+    if (scope != _scope) {
+      _scope = scope;
+      _load();
+    }
+  }
+
+  Future<void> _load() async {
+    final items = await AiHistoryStore.load(scope: _scope);
+    if (!mounted) return;
+    setState(() => _items = items);
+  }
+
+  Future<void> _open() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const AiHistoryPage()),
+    );
+    if (mounted) await _load();
+  }
+
+  static String _ago(int ms) {
+    if (ms <= 0) return '';
+    final diff = DateTime.now().difference(
+      DateTime.fromMillisecondsSinceEpoch(ms),
+    );
+    if (diff.isNegative || diff.inMinutes < 1) return '刚刚';
+    if (diff.inMinutes < 60) return '${diff.inMinutes} 分钟前';
+    if (diff.inHours < 24) return '${diff.inHours} 小时前';
+    if (diff.inDays < 7) return '${diff.inDays} 天前';
+    final d = DateTime.fromMillisecondsSinceEpoch(ms);
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${two(d.month)}-${two(d.day)}';
+  }
+
+  String get _subtitle {
+    if (_items.isEmpty) {
+      return L10n.t(
+        '回看之前生成的解读全文，支持单条删除',
+        'Review past AI readings and delete single entries',
+      );
+    }
+    var latest = _items.first;
+    for (final e in _items) {
+      if (e.at > latest.at) latest = e;
+    }
+    final person = (latest.person ?? '').trim().isEmpty
+        ? '未命名'
+        : latest.person!.trim();
+    final title = latest.title.trim().isEmpty ? latest.method : latest.title.trim();
+    return L10n.t(
+      '最近：$person · $title · ${_ago(latest.at)} · 共 ${_items.length} 条',
+      'Latest: $person · $title · ${_ago(latest.at)} · ${_items.length} entries',
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1813,9 +1879,7 @@ class _HomeAiHistoryEntry extends StatelessWidget {
       key: const ValueKey('home-ai-history-entry'),
       radius: MjRadius.outer,
       padding: EdgeInsets.zero,
-      onTap: () => Navigator.of(context).push(
-        MaterialPageRoute<void>(builder: (_) => const AiHistoryPage()),
-      ),
+      onTap: _open,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: MjGrid.s4, vertical: 14),
         child: Row(
@@ -1846,7 +1910,9 @@ class _HomeAiHistoryEntry extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    L10n.t('回看之前生成的解读全文，支持单条删除', 'Review past AI readings and delete single entries'),
+                    _subtitle,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontFamily: MjFont.sans,
                       fontSize: 10.5,
