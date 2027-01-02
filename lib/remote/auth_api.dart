@@ -269,6 +269,16 @@ class MjRewards {
     this.interpretNextName,
     this.interpretNextThreshold,
     this.interpretRemaining = 0,
+    this.interpretLevelOverride,
+    this.levelQuickLimit = 0,
+    this.levelQuickUsed = 0,
+    this.levelQuickRemaining = 0,
+    this.levelFullLimit = 0,
+    this.levelFullUsed = 0,
+    this.levelFullRemaining = 0,
+    this.levelExclusiveLimit = 0,
+    this.levelExclusiveUsed = 0,
+    this.levelExclusiveRemaining = 0,
   });
 
   final double balance;
@@ -297,6 +307,15 @@ class MjRewards {
   final String? interpretNextName;
   final int? interpretNextThreshold;
   final int interpretRemaining;
+
+  /// 解读等级每日免费额度（所有用户，按等级发放；与会员每日免费额度叠加）。
+  final int? interpretLevelOverride;
+  final int levelQuickLimit, levelQuickUsed, levelQuickRemaining;
+  final int levelFullLimit, levelFullUsed, levelFullRemaining;
+  final int levelExclusiveLimit, levelExclusiveUsed, levelExclusiveRemaining;
+
+  int get levelFreeTotalRemaining =>
+      levelQuickRemaining + levelFullRemaining + levelExclusiveRemaining;
 
   static Map<String, dynamic> _levelInfo(dynamic m) {
     final raw = m['interpretLevelInfo'];
@@ -369,7 +388,31 @@ class MjRewards {
       interpretNextName: _levelStr(m, 'nextName'),
       interpretNextThreshold: _levelInt(m, 'nextThreshold'),
       interpretRemaining: _levelInt(m, 'remaining') ?? 0,
+      interpretLevelOverride: intOf(m['interpretLevelOverride'] ?? _levelInfo(m)['overrideLevel']),
+      levelQuickLimit: _modeInt(m, 'quick', 'limit', 0),
+      levelQuickUsed: _modeInt(m, 'quick', 'used', 0),
+      levelQuickRemaining: _modeInt(m, 'quick', 'remaining', 0),
+      levelFullLimit: _modeInt(m, 'full', 'limit', 0),
+      levelFullUsed: _modeInt(m, 'full', 'used', 0),
+      levelFullRemaining: _modeInt(m, 'full', 'remaining', 0),
+      levelExclusiveLimit: _modeInt(m, 'exclusive', 'limit', 0),
+      levelExclusiveUsed: _modeInt(m, 'exclusive', 'used', 0),
+      levelExclusiveRemaining: _modeInt(m, 'exclusive', 'remaining', 0),
     );
+  }
+
+  static int _modeInt(Map<String, dynamic> m, String mode, String field, int fallback) {
+    final lf = _m(m['interpretLevelFree']);
+    final modes = _m(lf['modes']);
+    final item = _m(modes[mode]);
+    final v = intOf(item[field]);
+    if (v != null) return v;
+    final topKey = 'level${mode[0].toUpperCase()}${mode.substring(1)}${field[0].toUpperCase()}${field.substring(1)}';
+    final top = intOf(m[topKey]);
+    if (top != null) return top;
+    // 兼容旧服务端：至少按等级默认值展示（Lv.1=1 快速；Lv.2=2 快速；Lv.3=2 快速+1 完整）
+    if (field == 'remaining') return fallback;
+    return fallback;
   }
 }
 

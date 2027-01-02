@@ -262,6 +262,8 @@ class _ProfilePageState extends State<ProfilePage> {
           const SizedBox(height: MjGrid.s3),
           const _ModelGroupCard(),
           const SizedBox(height: MjGrid.s3),
+          const _InterpretLevelCard(),
+          const SizedBox(height: MjGrid.s3),
           const _MembershipCard(),
           const SizedBox(height: MjGrid.s3),
           const _RedeemCodeCard(),
@@ -3554,6 +3556,169 @@ class _RedeemCodeSheetState extends State<_RedeemCodeSheet> {
   }
 }
 
+/// 解读等级卡（v2.8.1）：面向所有用户，不是会员专属。
+/// 展示当前等级、累计解读次数、升级进度与等级每日免费解读额度（Lv.1 快速×1 /
+/// Lv.2 快速×2 / Lv.3 快速×2 + 完整×1；更高等级已由服务端预留）。
+class _InterpretLevelCard extends StatelessWidget {
+  const _InterpretLevelCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    final r = state.rewards;
+    final lv = (r?.interpretLevel ?? 1).clamp(1, 10);
+    final lvName = r?.interpretLevelName ?? '初识';
+    final lvCount = r?.interpretCount ?? 0;
+    const thresholds = <int, int>{
+      1: 0, 2: 3, 3: 10, 4: 25, 5: 50,
+      6: 100, 7: 200, 8: 400, 9: 800, 10: 1500,
+    };
+    final nextAt = r?.interpretNextThreshold ?? thresholds[lv + 1];
+    final nextLv = r?.interpretNextLevel ?? (lv < 10 ? lv + 1 : null);
+    final nextName = r?.interpretNextName ?? _levelName(lv < 10 ? lv + 1 : 10);
+    final remaining = r?.interpretRemaining ?? (nextAt == null ? 0 : (nextAt - lvCount).clamp(0, 99999));
+    final curMin = thresholds[lv] ?? 0;
+    final progress = r == null
+        ? 0.0
+        : (nextAt == null || nextAt <= curMin
+            ? 1.0
+            : ((lvCount - curMin) / (nextAt - curMin)).clamp(0.0, 1.0));
+    final nextLine = r == null
+        ? L10n.t('登录后自动同步解读等级进度', 'Sign in to sync reading progress')
+        : nextAt == null
+            ? L10n.t('已达到最高等级 · 墨荆宗师', 'Maximum level reached · Mojing Master')
+            : L10n.t('距离 Lv.$nextLv ${L10n.auto(nextName)} 还差 ${remaining < 0 ? 0 : remaining} 次解读',
+                '${remaining < 0 ? 0 : remaining} more readings to Lv.$nextLv ${L10n.auto(nextName)}');
+    final qLimit = r?.levelQuickLimit ?? 0;
+    final qRem = r?.levelQuickRemaining ?? 0;
+    final fLimit = r?.levelFullLimit ?? 0;
+    final fRem = r?.levelFullRemaining ?? 0;
+    final eLimit = r?.levelExclusiveLimit ?? 0;
+    final eRem = r?.levelExclusiveRemaining ?? 0;
+    final perkParts = <String>[
+      if (qLimit > 0)
+        L10n.t('快速解读 $qRem/$qLimit 次', 'Quick $qRem/$qLimit'),
+      if (fLimit > 0)
+        L10n.t('完整解读 $fRem/$fLimit 次', 'Full $fRem/$fLimit'),
+      if (eLimit > 0)
+        L10n.t('深度解读 $eRem/$eLimit 次', 'Deep $eRem/$eLimit'),
+    ];
+    final perkLine = r == null
+        ? L10n.t('登录后查看今日免费解读额度', 'Sign in to view today\'s free quota')
+        : (perkParts.isEmpty
+            ? L10n.t('今日等级免费额度已用完或当前等级暂无额度', 'No level free quota left today')
+            : L10n.t('今日等级免费额度：${perkParts.join(' · ')}', 'Today free: ${perkParts.join(' · ')}'));
+    final overrideOn = r?.interpretLevelOverride != null;
+    return MjInkPaper(
+      radius: MjRadius.outer,
+      padding: const EdgeInsets.all(MjGrid.s4),
+      child: Container(
+        key: const ValueKey('profile-interpret-level-card'),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 36,
+                  height: 36,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(12),
+                    color: MjColors.goldLine.withValues(alpha: 0.12),
+                  ),
+                  child: Icon(Icons.auto_awesome_rounded, size: 18, color: MjColors.goldBright),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        L10n.t('解读等级 · Lv.$lv $lvName', 'Reading Level · Lv.$lv ${L10n.auto(lvName)}'),
+                        style: TextStyle(
+                          fontFamily: MjFont.serif,
+                          fontSize: 16,
+                          color: MjColors.goldBright,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        overrideOn
+                            ? L10n.t('已解读 $lvCount 次 · 等级由管理员调整', '$lvCount reads · Level set by admin')
+                            : L10n.t('已解读 $lvCount 次 · 所有用户都可成长升级', '$lvCount reads · Every user can level up'),
+                        style: TextStyle(fontFamily: MjFont.sans, fontSize: 11, color: MjColors.textMuted),
+                      ),
+                    ],
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(99),
+                    color: MjColors.goldBright.withValues(alpha: 0.14),
+                    border: Border.all(color: MjColors.goldLine.withValues(alpha: 0.5)),
+                  ),
+                  child: Text(
+                    'Lv.$lv',
+                    style: TextStyle(
+                      fontFamily: MjFont.sans,
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: MjColors.goldBright,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(99),
+              child: LinearProgressIndicator(
+                value: progress,
+                minHeight: 5,
+                backgroundColor: MjColors.surfaceSubtle,
+                valueColor: AlwaysStoppedAnimation<Color>(MjColors.goldBright),
+              ),
+            ),
+            const SizedBox(height: 5),
+            Text(
+              nextLine,
+              style: TextStyle(fontFamily: MjFont.sans, fontSize: 11, color: MjColors.textMuted),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              perkLine,
+              style: TextStyle(
+                fontFamily: MjFont.sans,
+                fontSize: 11.5,
+                color: MjColors.goldLine,
+                fontWeight: FontWeight.w500,
+                height: 1.45,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              L10n.t('每日免费额度按自然日刷新，与会员每日免费解读叠加；更高等级额度已预留。',
+                  'Daily quota resets each day and stacks with member free reads; higher levels are reserved.'),
+              style: TextStyle(fontFamily: MjFont.sans, fontSize: 10, color: MjColors.textMuted, height: 1.45),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  static String _levelName(int lv) {
+    const names = <int, String>{
+      1: '初识', 2: '启明', 3: '探微', 4: '通幽', 5: '洞玄',
+      6: '知微', 7: '观澜', 8: '执象', 9: '合道', 10: '墨荆宗师',
+    };
+    return names[lv] ?? '初识';
+  }
+}
+
 class _MembershipCard extends StatelessWidget {
   const _MembershipCard();
 
@@ -3566,36 +3731,11 @@ class _MembershipCard extends StatelessWidget {
     final name = active
         ? (level == 2 ? L10n.t('SVIP', 'SVIP') : L10n.t('VIP', 'VIP'))
         : L10n.t('免费用户', 'Free Plan');
-    final lv = r?.interpretLevel ?? 1;
-    final lvName = r?.interpretLevelName ?? '初识';
-    final lvCount = r?.interpretCount ?? 0;
-    final levelLine = L10n.t('解读等级 Lv.$lv · $lvName · 已解读 $lvCount 次',
-        'Reading Lv.$lv · ${L10n.auto(lvName)} · $lvCount reads');
-    const thresholds = <int, int>{
-      1: 0, 2: 3, 3: 10, 4: 25, 5: 50,
-      6: 100, 7: 200, 8: 400, 9: 800, 10: 1500,
-    };
-    final nextAt = r?.interpretNextThreshold;
-    final nextLv = r?.interpretNextLevel;
-    final nextName = r?.interpretNextName ?? '';
-    final remaining = r?.interpretRemaining ?? 0;
-    final curMin = thresholds[lv] ?? 0;
-    final progress = r == null
-        ? 0.0
-        : (nextAt == null || nextAt <= curMin
-            ? 1.0
-            : ((lvCount - curMin) / (nextAt - curMin)).clamp(0.0, 1.0));
-    final nextLine = r == null
-        ? L10n.t('登录后自动同步解读等级进度', 'Sign in to sync reading progress')
-        : nextAt == null
-            ? L10n.t('已达到最高等级 · 墨荆宗师', 'Maximum level reached · Mojing Master')
-            : L10n.t('距离 Lv.$nextLv ${L10n.auto(nextName)} 还差 $remaining 次解读',
-                '$remaining more readings to Lv.$nextLv ${L10n.auto(nextName)}');
     final sub = active
-        ? L10n.t('每日免费解读剩余 ${r?.dailyFreeRemaining ?? 0}/${r?.dailyFreeLimit ?? 0} 次',
-            'Daily free reads ${r?.dailyFreeRemaining ?? 0}/${r?.dailyFreeLimit ?? 0}')
-        : L10n.t('解锁更多模型 · 每日免费解读 · 签到积分加成',
-            'Unlock more models · Free daily reads · Check-in bonus');
+        ? L10n.t('会员每日免费解读剩余 ${r?.dailyFreeRemaining ?? 0}/${r?.dailyFreeLimit ?? 0} 次',
+            'Member daily free reads ${r?.dailyFreeRemaining ?? 0}/${r?.dailyFreeLimit ?? 0}')
+        : L10n.t('开通 VIP / SVIP · 解锁更多模型群组与会员每日免费解读',
+            'Upgrade to VIP / SVIP · More model groups and daily member free reads');
     return MjInkPaper(
       radius: MjRadius.outer,
       padding: const EdgeInsets.all(MjGrid.s4),
@@ -3637,41 +3777,14 @@ class _MembershipCard extends StatelessWidget {
                       fontWeight: active ? FontWeight.w600 : FontWeight.w400,
                     ),
                   ),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: 3),
                   Text(
                     sub,
                     style: TextStyle(
                       fontFamily: MjFont.sans,
                       fontSize: 11,
                       color: MjColors.textMuted,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    levelLine.replaceAll('·', ' ·'),
-                    style: TextStyle(
-                      fontFamily: MjFont.sans,
-                      fontSize: 10.5,
-                      color: MjColors.goldLine,
-                    ),
-                  ),
-                  const SizedBox(height: 5),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(99),
-                    child: LinearProgressIndicator(
-                      value: progress,
-                      minHeight: 4,
-                      backgroundColor: MjColors.surfaceSubtle,
-                      valueColor: AlwaysStoppedAnimation<Color>(MjColors.goldBright),
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    nextLine,
-                    style: TextStyle(
-                      fontFamily: MjFont.sans,
-                      fontSize: 10,
-                      color: MjColors.textMuted,
+                      height: 1.4,
                     ),
                   ),
                 ],

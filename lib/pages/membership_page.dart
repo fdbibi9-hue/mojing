@@ -56,7 +56,14 @@ class _MemberSummary {
         interpretNextName = _infoStr(m, 'nextName'),
         interpretNextThreshold = _infoInt(m, 'nextThreshold'),
         interpretRemaining = _infoInt(m, 'remaining') ?? 0,
-        interpretProgress = _infoDouble(m, 'progress');
+        interpretProgress = _infoDouble(m, 'progress'),
+        interpretLevelOverride = _int(m['interpretLevelOverride']),
+        levelQuickLimit = _int(m['levelQuickLimit']),
+        levelQuickRemaining = _int(m['levelQuickRemaining']),
+        levelFullLimit = _int(m['levelFullLimit']),
+        levelFullRemaining = _int(m['levelFullRemaining']),
+        levelExclusiveLimit = _int(m['levelExclusiveLimit']),
+        levelExclusiveRemaining = _int(m['levelExclusiveRemaining']);
 
   final int level;
   final bool active;
@@ -69,6 +76,10 @@ class _MemberSummary {
   final int? interpretNextLevel, interpretNextThreshold;
   final String? interpretNextName;
   final double? interpretProgress;
+  final int interpretLevelOverride;
+  final int levelQuickLimit, levelQuickRemaining;
+  final int levelFullLimit, levelFullRemaining;
+  final int levelExclusiveLimit, levelExclusiveRemaining;
 
   static Map<String, dynamic> _info(Map<String, dynamic> m) {
     final raw = m['interpretLevelInfo'];
@@ -661,6 +672,15 @@ class _MembershipPageState extends State<MembershipPage>
     final nextAt = s?.interpretNextThreshold;
     final remaining = s?.interpretRemaining ?? 0;
     final progress = s?.interpretProgress ?? 0.0;
+    final overrideOn = (s?.interpretLevelOverride ?? 0) > 0;
+    final quotaParts = <String>[
+      if ((s?.levelQuickLimit ?? 0) > 0)
+        L10n.t('快速 ${s?.levelQuickRemaining ?? 0}/${s?.levelQuickLimit ?? 0} 次', 'Quick ${s?.levelQuickRemaining ?? 0}/${s?.levelQuickLimit ?? 0}'),
+      if ((s?.levelFullLimit ?? 0) > 0)
+        L10n.t('完整 ${s?.levelFullRemaining ?? 0}/${s?.levelFullLimit ?? 0} 次', 'Full ${s?.levelFullRemaining ?? 0}/${s?.levelFullLimit ?? 0}'),
+      if ((s?.levelExclusiveLimit ?? 0) > 0)
+        L10n.t('深度 ${s?.levelExclusiveRemaining ?? 0}/${s?.levelExclusiveLimit ?? 0} 次', 'Deep ${s?.levelExclusiveRemaining ?? 0}/${s?.levelExclusiveLimit ?? 0}'),
+    ];
     const levels = <(int, String, int)>[
       (1, '初识', 0), (2, '启明', 3), (3, '探微', 10), (4, '通幽', 25),
       (5, '洞玄', 50), (6, '知微', 100), (7, '观澜', 200), (8, '执象', 400),
@@ -703,6 +723,20 @@ class _MembershipPageState extends State<MembershipPage>
                 ? L10n.t('已达到最高等级 · 感谢你一路相伴', 'Maximum level reached · Thank you for reading with us')
                 : L10n.t('距离 Lv.$nextLv ${L10n.auto(nextName ?? '')}（$nextAt 次）还差 $remaining 次', '${remaining} more to Lv.$nextLv ${L10n.auto(nextName ?? '')} ($nextAt readings)'),
             style: TextStyle(fontFamily: MjFont.sans, fontSize: 11.5, color: MjColors.textSecondary, height: 1.5),
+          ),
+          if (overrideOn) ...[
+            const SizedBox(height: 4),
+            Text(
+              L10n.t('当前等级由管理员调整，每日免费额度按当前等级生效。', 'Level set by admin; daily quota follows the current level.'),
+              style: TextStyle(fontFamily: MjFont.sans, fontSize: 10.5, color: MjColors.goldLine),
+            ),
+          ],
+          const SizedBox(height: 6),
+          Text(
+            quotaParts.isEmpty
+                ? L10n.t('今日等级免费解读额度：当前等级暂无额度', 'Today level free quota: none at this level')
+                : L10n.t('今日等级免费解读额度：${quotaParts.join(' · ')}', 'Today level free quota: ${quotaParts.join(' · ')}'),
+            style: TextStyle(fontFamily: MjFont.sans, fontSize: 11.5, color: MjColors.goldLine, fontWeight: FontWeight.w500, height: 1.45),
           ),
           const SizedBox(height: 10),
           Wrap(
